@@ -174,11 +174,11 @@ pre, code, kbd { white-space: pre-wrap; overflow-wrap: anywhere; }
     color: var(--brand, var(--marca, #2563eb)) !important; background: color-mix(in srgb, var(--brand, var(--marca, #2563eb)) 12%, transparent) !important;
   }
   nav.cfx-barra > .on::before, nav.cfx-barra > .activo::before, nav.cfx-barra > .cfx-mas::before { display: none !important; }
-  nav.cfx-barra > .cfx-mas { order: -1; align-self: center !important; width: 52px !important; min-height: 52px !important; height: 52px !important; padding: 0 !important; margin-bottom: 12px !important; border-radius: 50% !important;
-    justify-content: center !important; font-size: 0 !important; background: var(--brand, var(--marca, #2563eb)) !important; color: var(--cfx-mas-ink, #111827) !important; }
-  nav.cfx-barra > .cfx-mas:hover { filter: brightness(1.08); }
-  nav.cfx-barra > .cfx-mas .cfx-ico, nav.cfx-barra > .cfx-mas > svg:first-child, nav.cfx-barra > .cfx-mas > span:first-child { width: 26px !important; height: 26px !important; background: none !important; color: inherit !important; }
-  nav.cfx-barra > .cfx-mas svg { width: 26px !important; height: 26px !important; }
+  /* G177: en computador no va el + redondo. El "Nuevo" que arma el núcleo se quita (cada sección ya tiene su botón de crear);
+     si el + es un botón propio de la app (plus: 'agendar', 'tienda'…) queda como una fila más del menú, con su nombre. */
+  nav.cfx-barra > .cfx-mas[data-k="+"] { display: none !important; }
+  nav.cfx-barra > .cfx-mas { font-size: 0 !important; }
+  nav.cfx-barra > .cfx-mas::after { content: attr(aria-label); font: 600 14px/1.2 var(--cfx-letra); overflow: hidden; text-overflow: ellipsis; }
   nav.cfx-barra .cfx-oculto { display: flex !important; }
   nav.cfx-barra > .cfx-menu { display: none !important; }
   nav.cfx-barra .badge, nav.cfx-barra .punto, nav.cfx-barra .num { position: static !important; margin-left: auto !important; transform: none !important; }
