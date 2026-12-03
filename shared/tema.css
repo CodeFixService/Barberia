@@ -175,11 +175,12 @@ pre, code, kbd { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
   nav.cfx-barra > .on::before, nav.cfx-barra > .activo::before, nav.cfx-barra > .cfx-mas::before { display: none !important; }
   nav.cfx-barra > .cfx-mas { order: -1; align-self: center !important; width: 52px !important; min-height: 52px !important; height: 52px !important; padding: 0 !important; margin-bottom: 12px !important; border-radius: 50% !important;
-    justify-content: center !important; font-size: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; outline: none !important; color: var(--brand, var(--marca, #2563eb)) !important; }
-  nav.cfx-barra > .cfx-mas:hover { filter: none; background: none !important; transform: scale(1.12); }  /* G177: + sin fondo en computador (sin círculo ni recuadro) */
-  /* G177: el + limpio, sin el recuadro (outline cuadrado) que quedaba al tocarlo. */
-  nav.cfx-barra > .cfx-mas:is(:focus, :focus-visible, :active), nav.cfx-barra > .cfx-mas * { outline: none !important; box-shadow: none !important; border: 0 !important; background: none !important; }
-  nav.cfx-barra > .cfx-mas .cfx-ico, nav.cfx-barra > .cfx-mas > svg:first-child, nav.cfx-barra > .cfx-mas > span:first-child { width: 26px !important; height: 26px !important; background: none !important; color: inherit !important; }
+    justify-content: center !important; font-size: 0 !important; background: var(--brand, var(--marca, #2563eb)) !important; border: 0 !important; box-shadow: none !important; outline: none !important; color: var(--cfx-mas-ink, #111827) !important; }
+  nav.cfx-barra > .cfx-mas:hover { filter: brightness(1.08); background: var(--brand, var(--marca, #2563eb)) !important; transform: none; }  /* G178: en PC vuelve el círculo de color (como en el celular) */
+  /* G178: el + de PC limpio: sin sombra difuminada, anillo, marco ni recuadro (también contra el color de barra de ayuda.js). */
+  :root:root:root nav.cfx-barra > .cfx-mas, :root:root:root nav.cfx-barra > .cfx-mas:is(:hover, :focus, :focus-visible, :active), :root:root:root nav.cfx-barra > .cfx-mas * { outline: none !important; box-shadow: none !important; border: 0 !important; }
+  nav.cfx-barra > .cfx-mas *, :root:root:root nav.cfx-barra > .cfx-mas > :first-child { background: none !important; }
+  nav.cfx-barra > .cfx-mas .cfx-ico, nav.cfx-barra > .cfx-mas > svg:first-child, nav.cfx-barra > .cfx-mas > span:first-child { width: 26px !important; height: 26px !important; margin: 0 !important; background: none !important; color: inherit !important; }
   nav.cfx-barra > .cfx-mas svg { width: 26px !important; height: 26px !important; }
   nav.cfx-barra .cfx-oculto { display: flex !important; }
   nav.cfx-barra > .cfx-menu { display: none !important; }
