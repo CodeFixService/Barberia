@@ -1898,8 +1898,26 @@
     if (!on) return;
     x.dataset.cfxVista = '1';
     const r = on.getBoundingClientRect(), rx = x.getBoundingClientRect();
-    if (r.right > rx.right - 8 || r.left < rx.left + 8) { x.scrollLeft += r.left - rx.left - (rx.width - r.width) / 2; marcarTira(x); }
+    x.scrollLeft += r.left - rx.left - (rx.width - r.width) / 2; marcarTira(x);  // G181: la elegida parte al medio
   }
+
+  // G181 (Josué): la opción que tocas queda SIEMPRE al medio de la tira. Solo se corre la tira, nunca la página.
+  function alMedio(x, b) {
+    const r = b.getBoundingClientRect(), rx = x.getBoundingClientRect();
+    if (!rx.width || x.scrollWidth <= x.clientWidth + 4) return;
+    const d = (r.left + r.width / 2) - (rx.left + rx.width / 2);
+    if (Math.abs(d) < 2) return marcarTira(x);
+    x.scrollTo({ left: x.scrollLeft + d, behavior: 'smooth' }); setTimeout(() => marcarTira(x), 400);
+  }
+  document.addEventListener('click', (e) => {
+    const ruta = e.composedPath ? e.composedPath() : [], i = ruta.findIndex((n) => n.classList && n.classList.contains('cfx-desliza'));
+    if (i < 1) return;
+    const x = ruta[i], b = ruta[i - 1];
+    setTimeout(() => {
+      if (b.isConnected && b.parentElement === x && b.offsetParent) return alMedio(x, b);
+      (x.isConnected ? [x] : document.querySelectorAll('.cfx-desliza')).forEach((t) => { if (!t.offsetParent) return; const on = [...t.children].find((h) => h.matches(PEST_ON)); if (on) alMedio(t, on); });
+    }, 60);
+  });
   // ---------- Avisos: se borran deslizando hacia el lado (sin ✕) y se juntan los de abajo ----------
   // Cada app deja su botón "Borrar aviso" (aria-label) con su propia lógica: aquí se esconde y el deslizar lo toca.
   // Así cada persona sigue viendo y borrando solo SUS avisos, igual que antes.
@@ -2190,8 +2208,15 @@
   function degradar() {
     const r = document.documentElement, on = r.classList.contains('cfx-col-deg'), cs = getComputedStyle(r);
     const marcas = new Set(['--brand', '--marca'].map((v) => cs.getPropertyValue(v).trim()).filter((h) => HEX.test(h)).map((h) => 'rgb(' + rgbDe(h).join(', ') + ')'));
-    document.querySelectorAll(on ? 'button,.btn,[role=button],header,.topbar,nav.cfx-barra>.cfx-mas>:first-child,[data-cfx-deg]' : '[data-cfx-deg]').forEach((e) => {
-      const si = on && (e.dataset.cfxDeg ? true : marcas.has(getComputedStyle(e).backgroundColor));
+    const els = [...document.querySelectorAll(on ? 'button,.btn,[role=button],header,.topbar,nav.cfx-barra>.cfx-mas>:first-child,[data-cfx-deg]' : '[data-cfx-deg]')];
+    // G181: se mira SIEMPRE el color de fondo real (background-color no lo tapa el degradado). Antes, una vez pintado quedaba
+    //   pintado para siempre: al cambiar de pestaña/filtro todas las que tocaste seguían marcadas. Se lee sin la transición
+    //   (si no, justo al tocar el color todavía va a medio camino y se pinta la opción anterior).
+    const tr = els.map((e) => { const v = e.style.transition; e.style.transition = 'none'; return v; });
+    const fondos = on ? els.map((e) => getComputedStyle(e).backgroundColor) : [];
+    els.forEach((e, i) => { e.style.transition = tr[i]; });
+    els.forEach((e, i) => {
+      const si = on && marcas.has(fondos[i]);
       if (si && !e.dataset.cfxDeg) { e.dataset.cfxDeg = '1'; e.style.setProperty('background-image', 'linear-gradient(135deg,var(--brand,var(--marca,#2563eb)),var(--cfx-marca2))', 'important'); }
       else if (!si && e.dataset.cfxDeg) { delete e.dataset.cfxDeg; e.style.removeProperty('background-image'); }
     });
@@ -2227,7 +2252,12 @@
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pedirBarraCel); } catch (e) { /* navegador viejo */ }
   pedirBarraCel();
   let degT = 0;
-  new MutationObserver(() => { if (!document.documentElement.classList.contains('cfx-col-deg')) return; clearTimeout(degT); degT = setTimeout(degradar, 150); }).observe(document.documentElement, { childList: true, subtree: true });
+  // G181: también cuando un botón cambia de clase (on/alt al elegir pestaña), para que el degradado se mueva a la elegida.
+  new MutationObserver((ms) => {
+    if (!document.documentElement.classList.contains('cfx-col-deg')) return;
+    const pronto = ms.every((m) => m.type === 'attributes');
+    clearTimeout(degT); degT = setTimeout(degradar, pronto ? 0 : 150);
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   if (document.body) new MutationObserver(() => pintarCols()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => pintarCols()); } catch (e) { /* navegador viejo */ }
   window.CFX_COLORES = { pintar: pintarCols, leer: colLeer, guardar: colGuardar, oscuro: esOscuro, legible, contraste, degradar };

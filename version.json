@@ -1,6 +1,6 @@
 {
-  "version": "3.88",
+  "version": "3.89",
   "bd": "3.31",
-  "notas": "🎨 G178 (núcleo 3.70): en computador el botón + del menú vuelve a ser el círculo del color de la app (el + con el color del ajuste), limpio: sin la sombra difuminada ni el recuadro. En celular sigue igual.",
+  "notas": "🎯 G181: en pestañas y filtros solo la opción elegida queda pintada con el degradado (antes quedaban todas las que tocabas) y siempre se centra en la tira.",
   "funcion": "1.4"
 }

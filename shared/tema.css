@@ -323,7 +323,7 @@ input::placeholder, textarea::placeholder { text-overflow: ellipsis; opacity: .7
 /* Tiras de filtros que no caben: se deslizan de lado y se desvanecen en la orilla (así se nota que hay más). */
 .cfx-desliza { overflow-x: auto !important; flex-wrap: nowrap !important; scrollbar-width: none; scroll-snap-type: x proximity; }
 .cfx-desliza::-webkit-scrollbar { display: none; }
-.cfx-desliza > * { flex: none !important; scroll-snap-align: start; }
+.cfx-desliza > * { flex: none !important; scroll-snap-align: center; }  /* G181: la opción elegida queda al medio */
 .cfx-desliza.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
 .cfx-desliza.cfx-d-izq { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px); mask-image: linear-gradient(90deg, transparent, #000 22px); }
 .cfx-desliza.cfx-d-izq.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
