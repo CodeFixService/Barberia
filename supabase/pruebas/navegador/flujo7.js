@@ -91,6 +91,8 @@ const raizLocal = (u) => u.replace(/^https?:\/\/[^/]+\//, BASE);
     // 3) Una barbería se registra sola con el link de la socia
     const own = await nuevaPagina(browser, 'dueño');
     await own.goto(raizLocal(linkSocia));
+    await own.waitForSelector('#bRubBar', { timeout: 15000 });  // 🌿 paso 1: ¿Qué tienes?
+    await own.click('#bRubBar');
     await own.waitForSelector('#bCrear', { timeout: 15000 });
     ok((await texto(own)).includes('Te invitó'), 'la página de registro muestra quién invita');
     await own.fill('#rB', 'Barbería La Navaja');

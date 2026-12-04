@@ -34,7 +34,7 @@
     location.replace('../cliente/');
     return;
   }
-  K.recordarBarberia({ codigo: V.codigo, nombre: V.nombre, logo: V.logo, whatsapp: V.whatsapp, color: V.color });
+  K.recordarBarberia({ codigo: V.codigo, nombre: V.nombre, logo: V.logo, whatsapp: V.whatsapp, color: V.color, rubro: V.rubro });
   if (V.color) C.aplicarColor(V.color);
   document.title = V.nombre + ' · Reserva tu hora';
 

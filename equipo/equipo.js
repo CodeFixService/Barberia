@@ -1710,7 +1710,7 @@
   async function secInvitar() {
     const z = seccion('🤝 Invita ' + K.t('un_negocio'));
     const dias = K.regla('dias_referido');
-    const zz = P.compartir({ el: z, link: K.linkRegistro(bar().codigo), archivo: 'invita-' + bar().codigo,
+    const zz = P.compartir({ el: z, link: K.linkRegistro(bar().codigo, K.rubro), archivo: 'invita-' + bar().codigo,
       texto: '¿Conoces ' + K.t('otro_negocio') + '? Compártele este link o QR: crea su app en minutos' + (K.regla('dias_regalo') ? ' con ' + K.regla('dias_regalo') + ' días de Premium de regalo' : '') + '.' +
         (dias ? '<br><b>Cuando pague su primer mes, tú ganas ' + dias + ' días de Premium gratis.</b>' : ''),
       mensaje: K.t('emoji') + ' Te recomiendo esta app de reservas para ' + K.t('tu_negocio') + ' (yo la uso en ' + bar().nombre + '). Créala aquí', extra: '<div id="lRef"></div>' });

@@ -48,7 +48,7 @@
     const base = (global.Rubro && global.Rubro.t('color')) || C.COLORES[0][1];  // 🌿 color de partida según el rubro
     C.aplicarColor(color || base);
     try { localStorage.setItem('barb:color', JSON.stringify(color || base).slice(1, -1)); } catch (e) { /* lleno */ }
-    if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null });
+    if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null, rubro: b.rubro });
   }
 
   // Todos los colores y el personalizado: cliente Premium, equipo de barbería Premium o el admin.
@@ -321,7 +321,7 @@
     return { cuenta: await refrescar() };
   }
   // Links para compartir la app (cada perfil tiene el suyo).
-  const linkRegistro = (ref) => C.raiz() + 'registro/' + (ref ? '?ref=' + encodeURIComponent(ref) : '');
+  const linkRegistro = (ref, rubro) => { const q = []; if (ref) q.push('ref=' + encodeURIComponent(ref)); if (rubro === 'spa') q.push('rubro=spa'); return C.raiz() + 'registro/' + (q.length ? '?' + q.join('&') : ''); };
   const linkBarberia = (codigo, barbero) => C.raiz() + 'b/?b=' + encodeURIComponent(codigo) + (barbero ? '&con=' + encodeURIComponent(barbero) : '');
 
   /* ---------- Actualizaciones con botón ---------- */
