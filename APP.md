@@ -48,7 +48,7 @@ Reservas con abono para barberías: agenda, caja, clientes, link/QR para reserva
 planes, planes_info, profiles, barberias, bar_portafolio, bar_giftcards, bar_giftcard_usos, bar_membresias, bar_membresia_usos, bar_productos, user_invites, app_settings, textos, auditoria, app_secrets, push_subscriptions, avisos, licenses, requests, pagos, servicios, bloqueos, ofertas, reservas, calificaciones, lista_negra, lista_espera, caja, messages, blocks, reports, actualizaciones.
 
 ## Versiones
-`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 3.36 · bd 3.14 · enviar 1.4.
+`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 3.91 · bd 3.32 · enviar 1.4.
 Auto-actualizar compara con `bd` de version.json (antes con `version` → se reinstalaba cada 10 min; arreglado en 2.79).
 
 - G95 (3.22 · bd 3.01): la barbería parte FREE (sin dias_regalo) · probar_premium → núcleo cfx_pro_probar (barbería y cliente, 1 vez por correo) · mi_cuenta.prueba_pro → botón 🎁 en Mi plan (shared/perfil.js) · trial_used de antes → cfx_pruebas_usadas. Prueba: SaaS/pruebas/g95.js.
@@ -83,3 +83,7 @@ Auto-actualizar compara con `bd` de version.json (antes con `version` → se rei
 
 ## 📱 G164 (3.82 · bd 3.31, núcleo 3.62)
 - Máx. equipos por cuenta (tope del CM → Control → 📱 Equipos, por defecto 3): núcleo equipos.js en el <head> + sql/equipos.sql (bloque núcleo de instalar.sql). Sin código propio de la app. Mi perfil → Avanzado → 📱 Mis equipos. Prueba SaaS/pruebas/g164.js.
+
+## 🌿 Rubro spa (rama spa-rubro, en curso · cadena de 6 sesiones)
+- Paso 1 ✅ (3.91 · bd 3.32): `barberias.rubro` text 'barberia'|'spa' (default 'barberia', check `barberias_rubro_ck`; trigger `barberias_rubro_fijo` = no se puede cambiar). `rubro_valido(text)`. Se fija al crear: registro → `raw_user_meta_data.rubro` (cuenta.js signUp manda `rubro`), admin/socio → `preparar_invitacion(..., p_rubro default 'barberia')` → `user_invites.extra.rubro` (enviar/index.ts aún no lo pasa: queda 'barberia'). `mi_cuenta().barberia.rubro`, `vista_publica().rubro`, `barberia_publica().rubro`. `bar_fabrica_agregar`: spa → 35 servicios (Masajes, Terapias, Faciales y estética, Corporal, Depilación, Uñas, Pestañas y cejas, Podología, Maquillaje, Paquetes) · `productos_fabrica`: spa → 15 productos stock 0. Prueba: final de supabase/pruebas/prueba.sql.
+- Pasos que vienen: 2 shared/rubro.js + K.t() · 3 login/registro con pestañas · 4 extras de spa (g_spa) · 5 ícono universal · 6 dominio propio.

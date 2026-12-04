@@ -307,7 +307,7 @@
     if (!sb) throw new Error('Falta configurar el servidor');
     if (String(d.clave || '').length < 6) throw new Error('La clave debe tener al menos 6 caracteres');
     const { data, error } = await sb.auth.signUp({ email: d.email.trim().toLowerCase(), password: d.clave,
-      options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '' } } });
+      options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '', rubro: d.rubro === 'spa' ? 'spa' : 'barberia' } } });
     if (error) {
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');

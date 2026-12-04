@@ -693,5 +693,37 @@ select pg_temp.como('juanjosuecastilloloyola@gmail.com');
 select pg_temp.ok((select bool_or(x ->> 'accion' = 'Eliminar cuenta' and x ->> 'quien' = 'Juan Dueño') from jsonb_array_elements(public.admin_auditoria()) x), 'también queda lo que elimina el dueño');
 reset role;
 
+-- 🌿 Rubro spa (bd 3.32): se elige al crear, no cambia; servicios y productos de fábrica según el rubro.
+reset role;
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.barberias where rubro <> 'barberia')$q$), 'las barberías que ya existen quedan como barberia');
+insert into auth.users (email, raw_user_meta_data) values ('spa@test.cl',
+  jsonb_build_object('rol', 'barberia', 'rubro', 'spa', 'barberia', 'Spa Calma', 'nombre', 'Sofía', 'telefono', '+56955556666'));
+select pg_temp.ok(prueba.si($q$(select rubro = 'spa' from public.barberias where nombre = 'Spa Calma')$q$), 'el registro con rubro spa crea un spa');
+select pg_temp.ok(prueba.si($q$(select count(*) between 30 and 40 and count(distinct categoria) = 10 and bool_and(precio > 0 and duracion > 0)
+  and bool_and(categoria in ('Masajes','Terapias','Faciales y estética','Corporal','Depilación','Uñas','Pestañas y cejas','Podología','Maquillaje','Paquetes'))
+  from public.servicios where barberia_id = (select id from public.barberias where nombre = 'Spa Calma'))$q$), 'el spa parte con ~35 servicios de spa en 10 categorías');
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.servicios where barberia_id = (select id from public.barberias where nombre = 'Spa Calma') and nombre ilike '%fade%')$q$), 'el spa no trae cortes de barbería');
+insert into auth.users (email, raw_user_meta_data) values ('barb3@test.cl',
+  jsonb_build_object('rol', 'barberia', 'rubro', 'cualquiera', 'barberia', 'Barbería Tres', 'nombre', 'Tito', 'telefono', '+56955556667'));
+select pg_temp.ok(prueba.si($q$(select b.rubro = 'barberia' and exists (select 1 from public.servicios s where s.barberia_id = b.id and s.nombre = 'Degradado (fade)')
+  from public.barberias b where nombre = 'Barbería Tres')$q$), 'sin rubro válido queda barberia, con sus cortes de fábrica');
+select pg_temp.debe_fallar($$update public.barberias set rubro = 'barberia' where nombre = 'Spa Calma'$$, 'no se puede cambiar');
+select pg_temp.debe_fallar($$update public.barberias set rubro = 'peluqueria' where nombre = 'Barbería Tres'$$, 'no se puede cambiar');
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'rubro') = 'spa', 'mi_cuenta trae el rubro');
+select pg_temp.ok(public.productos_fabrica() = 15, 'productos de fábrica del spa: 15');
+reset role;
+select pg_temp.ok(prueba.si($q$(select count(*) = 15 and bool_and(stock = 0) and bool_or(nombre = 'Aceite de masaje neutro') and not bool_or(nombre = 'Pomada mate')
+  from public.bar_productos where barberia_id = (select id from public.barberias where nombre = 'Spa Calma'))$q$), 'productos de spa con stock 0, sin los de barbería');
+select codigo as spa_cod from public.barberias where nombre = 'Spa Calma' \gset
+set role anon;
+select pg_temp.ok((public.vista_publica(:'spa_cod') ->> 'rubro') = 'spa', 'vista_publica trae el rubro');
+select pg_temp.ok((public.vista_publica(prueba.cod()) ->> 'rubro') = 'barberia', 'y la barbería sigue como barberia');
+reset role;
+select pg_temp.ok((public.barberia_publica((select codigo from public.barberias where nombre = 'Spa Calma')) ->> 'rubro') = 'spa', 'barberia_publica trae el rubro (el cliente lo hereda)');
+select public.preparar_invitacion(prueba.id('juanjosuecastilloloyola@gmail.com'), 'spa2@test.cl', 'Valeria', 'owner', '+56955556668', 'Spa Dos', 'spa');
+insert into auth.users (email) values ('spa2@test.cl');
+select pg_temp.ok(prueba.si($q$(select rubro = 'spa' from public.barberias where nombre = 'Spa Dos')$q$), 'el admin crea un spa con p_rubro');
+
 \o
 \echo '✅ TODAS LAS PRUEBAS PASARON'
