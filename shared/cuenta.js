@@ -44,8 +44,10 @@
     let color = null;
     if (b && b.color && tiene('barberia', 'colores', !!b.premium)) color = b.color;
     if (a && a.color && (colorPremium(a) || C.COLORES_LIBRES.includes(a.color))) color = a.color;
-    C.aplicarColor(color || C.COLORES[0][1]);
-    try { localStorage.setItem('barb:color', JSON.stringify(color || C.COLORES[0][1]).slice(1, -1)); } catch (e) { /* lleno */ }
+    if (b && b.rubro && global.Rubro) global.Rubro.fijar(b.rubro);
+    const base = (global.Rubro && global.Rubro.t('color')) || C.COLORES[0][1];  // 🌿 color de partida según el rubro
+    C.aplicarColor(color || base);
+    try { localStorage.setItem('barb:color', JSON.stringify(color || base).slice(1, -1)); } catch (e) { /* lleno */ }
     if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null });
   }
 
@@ -85,7 +87,7 @@
     if (roles && !roles.includes(a.role)) { location.replace(C.raiz() + paginaDe(a.role)); return new Promise(() => {}); }
     if (a.suspended) {
       document.body.innerHTML = '<main><div class="card centro" style="margin-top:20vh"><div style="font-size:48px">⛔</div><h2 style="justify-content:center">Cuenta suspendida</h2>' +
-        '<p class="muted">Comunícate con ' + (a.role === 'client' ? 'tu barbería' : 'CodeFix') + '.</p><button id="salirS" class="gris">Cerrar sesión</button></div></main>';
+        '<p class="muted">Comunícate con ' + (a.role === 'client' ? global.Cuenta.t('tu_negocio') : 'CodeFix') + '.</p><button id="salirS" class="gris">Cerrar sesión</button></div></main>';
       document.getElementById('salirS').onclick = async () => { await salir(); location.replace(C.raiz()); };
       return new Promise(() => {});
     }
@@ -155,7 +157,7 @@
   }
   function mensajeAcceso(d) {
     const link = C.raiz() + (d.codigo ? '?b=' + d.codigo + '&entrar=1' : '');
-    return 'Hola ' + d.nombre + ' 👋\n' + (d.nuevo === false ? 'Te restablecimos la clave de ' : 'Te creamos tu cuenta en ') + (d.barberia || 'la app') + ' 💈\n\n' +
+    return 'Hola ' + d.nombre + ' 👋\n' + (d.nuevo === false ? 'Te restablecimos la clave de ' : 'Te creamos tu cuenta en ') + (d.barberia || 'la app') + ' ' + global.Cuenta.t('emoji') + '\n\n' +
       '📲 Entra aquí e instálala: ' + link + '\n' + (d.email ? '👤 Correo: ' + d.email + '\n' : '') + '🔑 Clave: ' + d.clave + '\n\n' +
       'Al entrar, cámbiala en 👤 Mi perfil por una que recuerdes.';
   }
@@ -294,7 +296,7 @@
     if (error) {
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
-      if (/signups not allowed|Signups not allowed/i.test(m)) throw new Error('La barbería aún no habilita las cuentas nuevas. Puedes reservar sin cuenta.');
+      if (/signups not allowed|Signups not allowed/i.test(m)) throw new Error(global.Cuenta.t('El_negocio') + ' aún no habilita las cuentas nuevas. Puedes reservar sin cuenta.');
       if (/Database error/i.test(m)) throw new Error('No se pudo crear la cuenta. Revisa tu nombre y WhatsApp, o reserva sin cuenta.');
       throw new Error(m);
     }
@@ -312,7 +314,7 @@
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
       if (/signups not allowed/i.test(m)) throw new Error('El registro aún no está habilitado. Escríbele a CodeFix.');
-      if (/Database error/i.test(m)) throw new Error('No se pudo crear la barbería. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
+      if (/Database error/i.test(m)) throw new Error('No se pudo crear ' + global.Cuenta.t('el_negocio') + '. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
       throw new Error(m);
     }
     if (!data.session) return { confirmar: true };
@@ -385,6 +387,8 @@
     tiene, barberiaTiene, clienteTiene, MODULO_DE, NUEVOS, regla, texto, linkPremium, linkTrimestral, prioridadBloquea, planInfo, registrarse,
     registrarBarberia, linkRegistro, linkBarberia,
     get cuenta() { return cuenta; },
+    t: (k) => (global.Rubro ? global.Rubro.t(k) : k),  // 🌿 textos por rubro (shared/rubro.js)
+    get rubro() { return global.Rubro ? global.Rubro.rubro : 'barberia'; },
     premium: () => !!(cuenta && cuenta.is_premium),
     barberiaPremium: () => !!(cuenta && cuenta.barberia && cuenta.barberia.premium)
   };

@@ -8,7 +8,7 @@
     location.replace(cfg.SITIO + location.pathname.replace(/^\/Barberia\//i, '') + location.search + location.hash);
   }
   const ZONA = cfg.ZONA || 'America/Santiago';
-  const VERSION = '3.91';
+  const VERSION = '3.92';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -247,7 +247,7 @@
   function marca(discreta) {
     const el = document.createElement('footer');
     el.className = 'marca' + (discreta ? ' discreta' : '');
-    el.innerHTML = '💈 App de reservas por <b>' + esc(cfg.MARCA || 'CodeFix') + '</b>' +
+    el.innerHTML = ((global.Rubro && global.Rubro.t('emoji')) || '💈') + ' App de reservas por <b>' + esc(cfg.MARCA || 'CodeFix') + '</b>' +
       ' <span class="ver">v' + VERSION + '</span>';
     (document.querySelector('main') || document.body).appendChild(el);
   }

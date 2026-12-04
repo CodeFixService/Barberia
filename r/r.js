@@ -17,6 +17,7 @@
   async function cargar() {
     // G98 ⚡ mientras espera el abono, pregunta también a Mercado Pago (solo si abrió el pago).
     try { R = await K.rpc(!R || R.estado === 'esperando_abono' ? 'reserva_mp_revisar' : 'reserva_ver', { p_token: token }); } catch (e) { mostrar('<div class="card err">' + esc(e.message) + '</div>'); return false; }
+    if (R && R.barberia && window.Rubro) Rubro.fijar(R.barberia.rubro);  // 🌿 textos según el rubro
     if (!R) {
       mostrar('<div class="card centro" style="margin-top:14vh"><div style="font-size:48px">🤔</div><h2 style="justify-content:center">No encontramos esta reserva</h2>' +
         '<p class="muted">Revisa que el link esté completo.</p></div>');
@@ -38,14 +39,14 @@
     if (b.color) C.aplicarColor(b.color);
     header = document.createElement('header');
     header.className = 'top';
-    header.innerHTML = '<span class="logo' + (b.logo ? ' img' : '') + '" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : '💈') + '</span>' +
+    header.innerHTML = '<span class="logo' + (b.logo ? ' img' : '') + '" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : K.t('emoji')) + '</span>' +
       '<div class="tit"><b>' + esc(b.nombre) + '</b><small>Tu reserva</small></div>' +
       '<a class="btn small gris" href="../b/?b=' + esc(b.codigo) + '">+ Reservar</a>';
     document.body.prepend(header);
     document.title = 'Tu reserva · ' + b.nombre;
   }
 
-  const ICONO = { esperando_abono: '💳', en_revision: '🧾', agendada: '✅', atendida: '💈', no_vino: '🚫', anulada: '❌' };
+  const ICONO = { esperando_abono: '💳', en_revision: '🧾', agendada: '✅', get atendida() { return K.t('emoji'); }, no_vino: '🚫', anulada: '❌' };
   const TITULO = { esperando_abono: 'Paga el abono para asegurar tu hora', en_revision: 'Tu abono está en revisión', agendada: '¡Tu hora está agendada!',
     atendida: '¡Gracias por venir!', no_vino: 'No llegaste a tu hora', anulada: 'Hora anulada' };
 
@@ -65,12 +66,12 @@
     if (R.estado === 'anulada') {
       html += '<p class="muted" style="margin-bottom:0">' + esc(R.motivo || 'Anulada') + '</p>';
       if (R.abono_destino === 'saldo') html += '<p><b>💰 Tu abono de ' + C.plata(R.abono) + ' quedó como saldo a favor</b>' + (R.saldo_hasta ? '<br><span class="muted chico">Úsalo para reagendar antes del ' + C.cuando(R.saldo_hasta).split(' · ')[0] + '</span>' : '') + '</p>';
-      if (R.abono_destino === 'devolucion') html += '<p><b>💸 La barbería te devolverá ' + C.plata(R.abono) + '</b><br><span class="muted chico">' + (R.devolucion === 'devuelta' ? '✅ Ya lo marcó como devuelto.' :
+      if (R.abono_destino === 'devolucion') html += '<p><b>💸 ' + K.t('El_negocio') + ' te devolverá ' + C.plata(R.abono) + '</b><br><span class="muted chico">' + (R.devolucion === 'devuelta' ? '✅ Ya lo marcó como devuelto.' :
         R.sin_verificar ? 'Primero revisa que le haya llegado tu transferencia y después te la devuelve.' : 'Te lo transfiere a la brevedad.') + '</span></p>';
-      if (R.devolucion === 'no_llego') html += '<p><b>La barbería no recibió tu transferencia</b><br><span class="muted chico">Por eso no hay devolución. Si fue un error, escríbele con tu comprobante.</span></p>';
+      if (R.devolucion === 'no_llego') html += '<p><b>' + K.t('El_negocio') + ' no recibió tu transferencia</b><br><span class="muted chico">Por eso no hay devolución. Si fue un error, escríbele con tu comprobante.</span></p>';
       if (R.abono_destino === 'perdido' && R.devolucion !== 'no_llego') html += '<p class="muted chico">El abono no se devuelve (se anuló fuera de plazo).</p>';
     }
-    if (R.estado === 'no_vino') html += '<p class="muted">El abono no se devuelve. Si fue un error, escríbele a la barbería.</p>';
+    if (R.estado === 'no_vino') html += '<p class="muted">El abono no se devuelve. Si fue un error, escríbele ' + K.t('al_negocio') + '.</p>';
     html += '</div>';
     if (nivel) html += '<div class="card"><div class="pasos-reserva">' + pasos.map((p, i) => '<div class="' + (i + 1 < nivel ? 'hecho' : i + 1 === nivel ? 'on' : '') + '"><i>' + (i + 1 < nivel ? '✓' : i + 1) + '</i>' + p + '</div>').join('') + '</div></div>';
     // Detalle
@@ -78,7 +79,7 @@
       '<div class="grow"><b>' + C.fechaLarga(f) + ', ' + C.horaDe(R.inicio) + '</b><div class="muted">' + esc(serv) + ' con ' + esc(R.barbero.nombre) + '</div></div></div>' +
       '<div class="det-fila"><span>👤 A nombre de</span><b>' + esc(R.nombre || '') + '</b></div>' +
       '<div class="det-fila"><span>💵 Total</span><b>' + C.plata(R.total) + '</b></div>' +
-      (R.abono ? '<div class="det-fila"><span>💳 Abono</span><b>' + C.plata(R.abono) + '</b></div><div class="det-fila"><span>Pagas en la barbería</span><b>' + C.plata(Math.max(0, R.total - R.abono)) + '</b></div>' : '') +
+      (R.abono ? '<div class="det-fila"><span>💳 Abono</span><b>' + C.plata(R.abono) + '</b></div><div class="det-fila"><span>Pagas en ' + K.t('el_negocio') + '</span><b>' + C.plata(Math.max(0, R.total - R.abono)) + '</b></div>' : '') +
       (b.direccion ? '<div class="det-fila"><span>📍 Dirección</span><b>' + esc(b.direccion) + '</b></div>' : '') + '</div>';
     // Pagar y subir comprobante
     if (R.estado === 'esperando_abono') {
@@ -88,7 +89,7 @@
         (b.link_pago ? '<a class="btn oro full" target="_blank" rel="noopener" href="' + esc(CFX_URL(b.link_pago)) + '" data-link>💳 Pagar con link de pago</a>' : '') +
         (b.datos_transferencia ? '<button class="gris full" data-tr>🏦 Transferencia: ver datos</button><div class="hidden" data-trd style="white-space:pre-line;padding:10px;background:var(--field);border-radius:12px">' +
           esc(b.datos_transferencia) + '<br><button class="small alt" data-copiar style="margin-top:8px">📋 Copiar datos</button></div>' : '') + '</div></div>' +
-        '<div class="card"><h2>2. Sube la foto del comprobante</h2><p class="muted chico" style="margin-top:-6px">Al subirla, el reloj se detiene y tu hora queda guardada mientras el barbero verifica el pago.</p>' +
+        '<div class="card"><h2>2. Sube la foto del comprobante</h2><p class="muted chico" style="margin-top:-6px">Al subirla, el reloj se detiene y tu hora queda guardada mientras ' + K.t('el_barbero') + ' verifica el pago.</p>' +
         '<div class="btns"><button class="alt" data-foto>📷 Subir comprobante</button></div><img class="comp-img hidden" data-prev alt="Comprobante" style="margin-top:10px">' +
         '<div class="btns"><button class="grande full ok" data-enviar disabled>✅ Enviar comprobante</button></div>' +
         '<p class="muted chico centro">Si cambiaste de idea, no hagas nada: la hora se libera sola.</p></div>';
@@ -107,13 +108,13 @@
     if (R.estado === 'atendida' && !R.calificada) {
       html += '<div class="card centro"><h2 style="justify-content:center">⭐ ¿Cómo te atendieron?</h2><div class="estrellas grande" data-est>' +
         [1, 2, 3, 4, 5].map((n) => '<button type="button" data-n="' + n + '">★</button>').join('') + '</div>' +
-        '<textarea data-com maxlength="300" placeholder="Comentario (opcional, solo lo ve la barbería)" style="margin-top:10px"></textarea>' +
+        '<textarea data-com maxlength="300" placeholder="Comentario (opcional, solo lo ve ' + K.t('el_negocio') + ')" style="margin-top:10px"></textarea>' +
         '<div class="btns"><button class="full" data-calificar disabled>Enviar calificación</button></div></div>';
     } else if (R.calificada) html += '<p class="muted centro chico">⭐ ¡Gracias por tu calificación!</p>';
     // Guardar el link y crear cuenta
     html += '<div class="card"><h2>🔗 Guarda tu link</h2><p class="muted chico" style="margin-top:-6px">Con este link vuelves a tu reserva cuando quieras.</p>' +
       '<div class="btns" style="margin-top:0"><button class="gris" data-copiar-link>📋 Copiar link</button>' +
-      '<a class="btn wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('💈 Mi hora en ' + b.nombre + ': ' + location.href.split('&')[0]) + '">💬 Enviármelo</a></div>' +
+      '<a class="btn wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(K.t('emoji') + ' Mi hora en ' + b.nombre + ': ' + location.href.split('&')[0]) + '">💬 Enviármelo</a></div>' +
       (!R.con_cuenta ? '<p class="muted chico" style="margin-bottom:0">¿Quieres ver todas tus horas y recibir avisos? <a href="../b/?b=' + esc(b.codigo) + '#cuenta">Crea tu cuenta</a> con el mismo WhatsApp y esta hora pasa a ella.</p>' : '') + '</div>';
     mostrar(html);
     C.marca(true);
@@ -156,7 +157,7 @@
       pintar();
       scrollTo(0, 0);
     }, '🧾 Comprobante enviado. Tu hora quedó guardada').catch(() => refrescar());
-    const titulo = '💈 ' + (R.servicios || []).map((s) => s.nombre).join(' + ') + ' · ' + b.nombre;
+    const titulo = K.t('emoji') + ' ' + (R.servicios || []).map((s) => s.nombre).join(' + ') + ' · ' + b.nombre;
     if (q('[data-g]')) q('[data-g]').href = C.googleCal(titulo, R.inicio, R.fin, b.direccion);
     if (q('[data-ics]')) q('[data-ics]').onclick = () => C.ics(titulo, R.inicio, R.fin, b.direccion);
     if (q('[data-cancelar]')) q('[data-cancelar]').onclick = cancelar;
@@ -173,7 +174,7 @@
       pintar();
       // G53 ⭐ módulo Reseñas en Google: al cliente feliz le pedimos su reseña (solo si la barbería puso su link).
       const g = estrellas >= 4 && R.google_resenas ? CFX_URL(R.google_resenas) : '';
-      if (/^https:/.test(g)) C.hoja('<h2>⭐ ¡Gracias!</h2><p>¿Nos ayudas con una reseña en Google? Es 1 minuto y ayuda mucho a la barbería.</p>' +
+      if (/^https:/.test(g)) C.hoja('<h2>⭐ ¡Gracias!</h2><p>¿Nos ayudas con una reseña en Google? Es 1 minuto y ayuda mucho ' + K.t('al_negocio') + '.</p>' +
         '<div class="btns"><a class="btn oro full" target="_blank" rel="noopener" href="' + esc(g) + '">⭐ Dejar reseña en Google</a></div>');
     }, '⭐ ¡Gracias!');
   }
@@ -181,7 +182,7 @@
   async function cancelar() {
     const msg = {
       libre: 'Tu hora del ' + C.cuando(R.inicio) + ' quedará libre.',
-      devolucion: 'Estás dentro de los primeros ' + K.regla('minutos_devolucion') + ' minutos ✅ La barbería te devolverá el abono de ' + C.plata(R.abono) + '.',
+      devolucion: 'Estás dentro de los primeros ' + K.regla('minutos_devolucion') + ' minutos ✅ ' + K.t('El_negocio') + ' te devolverá el abono de ' + C.plata(R.abono) + '.',
       saldo: 'Faltan más de ' + K.regla('horas_cancelacion') + ' horas ✅ Tu abono de ' + C.plata(R.abono) + ' queda como saldo a favor para reagendar.',
       pierde: '⚠️ Faltan menos de ' + K.regla('horas_cancelacion') + ' horas. Si cancelas, pierdes el abono de ' + C.plata(R.abono) + '.'
     }[R.politica];

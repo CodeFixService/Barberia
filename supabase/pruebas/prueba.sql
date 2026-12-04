@@ -238,6 +238,7 @@ select public.confirmar_hora((select id from prueba.tok((select r ->> 'token' fr
 reset role;
 set role anon;
 select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) ->> 'estado') = 'agendada', 'el invitado ve su hora agendada');
+select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) -> 'barberia' ->> 'rubro') = 'barberia', '🌿 reserva_ver trae el rubro (bd 3.33)');
 select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) ->> 'reagendable')::boolean, 'el invitado puede reagendar (falta +24 h)');
 select pg_temp.ok((public.reserva_reagendar((select r ->> 'token' from g1), (select h1 from t) + interval '2 hours') ->> 'reagendada')::int = 1, 'el invitado reagendó desde su link');
 select pg_temp.ok((public.reserva_cancelar((select r ->> 'token' from g1)) ->> 'abono_destino') = 'saldo', 'el invitado cancela con +24 h: saldo a favor en su link');

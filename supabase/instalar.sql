@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.32'::text $$;
+language sql immutable as $$ select '3.33'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -2426,7 +2426,7 @@ begin
     'barbero', jsonb_build_object('id', bar.id, 'nombre', public.nombre_de(bar), 'avatar', bar.avatar, 'foto', bar.foto,
       'horario', public.horario_de(bar.id), 'reservable', public.reservable(bar), 'paso', bar.paso_min),
     'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', case when public.barberia_premium(b.id) then b.color end,
-      'direccion', b.direccion, 'whatsapp', b.whatsapp,
+      'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro,  -- 🌿 /r/ habla según el rubro
       'link_pago', case when r.estado = 'esperando_abono' then b.link_pago end,
       'mp', r.estado = 'esperando_abono' and public.cfx_mp_neg_activo(b.owner_id),
       'medios', case when r.estado = 'esperando_abono' then public.cfx_mp_neg_medios(b.owner_id) end,  -- G107

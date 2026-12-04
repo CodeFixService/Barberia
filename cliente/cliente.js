@@ -37,7 +37,7 @@
     const ds = reservables().map(durCon);
     if (!ds.length) return carroDur() + ' min';
     const a = Math.min(...ds), z = Math.max(...ds);
-    return '≈ ' + (a === z ? hm(a) : hm(a) + ' a ' + hm(z)) + ' según el barbero';
+    return '≈ ' + (a === z ? hm(a) : hm(a) + ' a ' + hm(z)) + ' según ' + K.t('el_barbero');
   }
   // v2.1: abono que paga este cliente (la barbería puede rebajarlo o quitarlo a los Premium).
   const abonoMio = () => { const b = bar(); return prem() && b.abono_premium != null ? Math.min(b.abono, b.abono_premium) : b.abono; };
@@ -88,11 +88,11 @@
     if (b.premium && b.portada) html += '<div class="portada" style="' + C.fondo(b.portada) + '"></div>';
     if (yo.clave_temporal) html += '<div class="banner alerta"><div class="grow"><b>🔑 Cambia tu clave temporal</b><br>Ve a 👤 Perfil y pon una que recuerdes.</div><a class="btn small" href="#perfil">Cambiar</a></div>';
     html += '<div class="card ' + (prem() ? 'oro-marco' : '') + '"><div class="hola">' + C.avatar(yo, 'lg' + (prem() ? ' premium' : '')) +
-      '<div class="grow"><h2>Hola, ' + esc(yo.nombre.split(' ')[0]) + ' 👋</h2><div class="muted">' + esc(b.bienvenida || '¿Listo para tu próximo corte?') + '</div>' +
+      '<div class="grow"><h2>Hola, ' + esc(yo.nombre.split(' ')[0]) + ' 👋</h2><div class="muted">' + esc(b.bienvenida || (K.rubro === 'spa' ? '¿Lista tu próxima sesión? 🌿' : '¿Listo para tu próximo corte?')) + '</div>' +
       (B.calificacion && B.calificacion.total ? '<div class="chico">' + esc(b.nombre) + ' <span class="nota">' + B.calificacion.promedio + '</span> <span class="muted">(' + B.calificacion.total + ')</span></div>' : '') +
       (prem() ? '<span class="pill oro" style="margin-top:6px">⭐ Premium</span>' : '') + '</div></div>' +
       '<div class="btns"><button class="grande full" id="bAgendar">📅 Agendar hora</button>' +
-      (ultima ? '<button class="alt full" id="bRepetir">⭐ Repetir mi último corte<br><small style="font-weight:500">' + esc(ultima.servicios.map((s) => s.nombre).join(' + ')) + ' con ' + esc(ultima.barbero) + '</small></button>' : '') + '</div></div>';
+      (ultima ? '<button class="alt full" id="bRepetir">⭐ Repetir ' + (K.rubro === 'spa' ? 'mi última sesión' : 'mi último corte') + '<br><small style="font-weight:500">' + esc(ultima.servicios.map((s) => s.nombre).join(' + ')) + ' con ' + esc(ultima.barbero) + '</small></button>' : '') + '</div></div>';
 
     if (prox.length) {
       html += '<div class="sec-tit">Tus próximas horas</div>' + prox.slice(0, 3).map((h) => tarjetaHora(h, true)).join('');
@@ -116,7 +116,7 @@
         (o.hasta ? '<p class="muted chico">Válida hasta el ' + P.fechaCorta(o.hasta + 'T12:00:00') + '</p>' : '')) + '</div>').join('')
       : '<div class="card empty"><span class="ico">🏷️</span>Pronto habrá ofertas.</div>';
     // Equipo
-    html += '<div class="sec-tit">💈 Nuestro equipo</div><div class="card"><ul class="list">' + B.barberos.map((x) =>
+    html += '<div class="sec-tit">' + K.t('emoji') + ' Nuestro equipo</div><div class="card"><ul class="list">' + B.barberos.map((x) =>
       '<li>' + C.avatar(x) + '<div class="grow"><b>' + esc(x.nombre) + '</b>' + (x.descripcion ? '<div class="sub">' + esc(x.descripcion) + '</div>' : '') +
       (!x.reservable ? '<div class="sub">🔴 Agenda llena · escríbele por mensaje</div>' : '') + '</div>' +
       (yo.favorito === x.id ? '<span class="pill oro">❤️ Favorito</span>' : '') +
@@ -126,7 +126,7 @@
       '<div class="sub muted">Compártele el link o el QR a un amigo para que reserve.</div></div><span>›</span></div></div>';
     // Datos de la barbería
     const sem = b.horario || [];
-    html += '<div class="sec-tit">📍 La barbería</div><div class="card">' + (b.direccion ? '<p style="margin-top:0">📍 ' + esc(b.direccion) + '</p>' : '') +
+    html += '<div class="sec-tit">📍 ' + K.t('El_negocio') + '</div><div class="card">' + (b.direccion ? '<p style="margin-top:0">📍 ' + esc(b.direccion) + '</p>' : '') +
       '<table class="tabla">' + sem.map((d, i) => '<tr><td>' + C.DIAS_LARGO[i] + '</td><td>' + esc(A.horarioTxt(d)) + '</td></tr>').join('') + '</table>' +
       '<div class="btns">' + (b.whatsapp ? '<a class="btn wsp" target="_blank" rel="noopener" href="' + C.wa(b.whatsapp, 'Hola 👋') + '">💬 WhatsApp</a>' : '') +
       (b.direccion ? '<a class="btn gris" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.direccion) + '">🗺️ Cómo llegar</a>' : '') + '</div></div>';
@@ -141,7 +141,7 @@
     el.querySelectorAll('[data-chat]').forEach((x) => x.onclick = () => { location.hash = 'chat?con=' + x.dataset.chat; });
     el.querySelectorAll('.oferta.plata').forEach((x) => x.onclick = () => P.upsell('Ofertas VIP'));
     $('cCompartir').onclick = () => P.compartir({ titulo: '📲 Recomienda ' + b.nombre, link: K.linkBarberia(b.codigo), archivo: 'qr-' + b.codigo,
-      texto: 'Tu amigo reserva su hora en <b>' + esc(b.nombre) + '</b> con este link o QR, sin crear cuenta.', mensaje: '💈 Te recomiendo ' + b.nombre + ', reserva tu hora aquí' });
+      texto: 'Tu amigo reserva su hora en <b>' + esc(b.nombre) + '</b> con este link o QR, sin crear cuenta.', mensaje: K.t('emoji') + ' Te recomiendo ' + b.nombre + ', reserva tu hora aquí' });
     activarTarjetas(el);
     // Sellos (si la barbería es Premium)
     // G53b 🔁 Membresía (solo si su barbería tiene el módulo y le armó un plan)
@@ -149,15 +149,15 @@
     if (K.barberiaTiene('membresia')) K.rpc('mi_membresia').then((m) => {
       if (!m || !$('membresia')) return;
       $('membresia').innerHTML = '<div class="card"><h2>🔁 Tu membresía <span class="grow"></span><span class="pill">' + (m.vigente ? m.quedan + ' / ' + m.cortes : 'vencida') + '</span></h2>' +
-        '<p class="muted" style="margin:0">' + (m.vigente ? 'Te quedan <b>' + m.quedan + '</b> corte' + (m.quedan === 1 ? '' : 's') + ' este mes · vigente hasta ' + P.fechaCorta(m.hasta) + '.'
-          : 'Venció el ' + P.fechaCorta(m.hasta) + '. Renuévala en la barbería.') + '</p>' + autoMembresia(m) + '</div>';
+        '<p class="muted" style="margin:0">' + (m.vigente ? 'Te quedan <b>' + m.quedan + '</b> ' + (m.quedan === 1 ? K.t('corte') : K.t('cortes')) + ' este mes · vigente hasta ' + P.fechaCorta(m.hasta) + '.'
+          : 'Venció el ' + P.fechaCorta(m.hasta) + '. Renuévala en ' + K.t('el_negocio') + '.') + '</p>' + autoMembresia(m) + '</div>';
       enchufarAuto(m);
     }).catch(() => {});
     K.rpc('mis_sellos').then((s) => {
       if (!s) return;
       $('sellos').innerHTML = '<div class="card"><h2>🎟️ Tu tarjeta de sellos <span class="grow"></span><span class="pill">' + s.actual + ' / ' + s.meta + '</span></h2>' +
-        '<div class="sellos">' + Array.from({ length: s.meta }, (_, i) => '<i class="' + (i < s.actual ? 'on' : '') + '">' + (i < s.actual ? '💈' : (i === s.meta - 1 ? '🎁' : '')) + '</i>').join('') + '</div>' +
-        '<p class="muted chico">Al completar ' + s.meta + ' cortes, ¡el siguiente es gratis! ' + (s.premios ? 'Ya ganaste ' + s.premios + ' 🎉' : '') + '</p></div>';
+        '<div class="sellos">' + Array.from({ length: s.meta }, (_, i) => '<i class="' + (i < s.actual ? 'on' : '') + '">' + (i < s.actual ? K.t('emoji') : (i === s.meta - 1 ? '🎁' : '')) + '</i>').join('') + '</div>' +
+        '<p class="muted chico">Al completar ' + s.meta + ' ' + K.t('cortes') + ', ¡' + (K.rubro === 'spa' ? 'la siguiente es gratis' : 'el siguiente es gratis') + '! ' + (s.premios ? 'Ya ganaste ' + s.premios + ' 🎉' : '') + '</p></div>';
     }).catch(() => {});
     Avisos.invitarPush(el);
   }
@@ -192,7 +192,7 @@
       re();
     }, '⚡ ¡Listo! Se paga sola');
     if ($('mbAutoNo')) $('mbAutoNo').onclick = async (ev) => {
-      if (!await C.confirmar('¿Quitar el pago automático? Tu membresía sigue; la pagas en la barbería.', { si: 'Quitar' })) return;
+      if (!await C.confirmar('¿Quitar el pago automático? Tu membresía sigue; la pagas en ' + K.t('el_negocio') + '.', { si: 'Quitar' })) return;
       await C.accion(ev.target, () => K.rpc('membresia_mp_auto_quitar', { p_id: m.id }), 'Pago automático quitado');
       re();
     };
@@ -216,11 +216,11 @@
     let extra = '';
     if (h.estado === 'esperando_abono') extra = '<div class="banner alerta" style="margin:10px 0 0"><div class="grow">⏳ Sube el comprobante en <b data-reloj="' + h.expira_at + '">--:--</b> o la hora se libera.</div><button class="small" data-abonar="' + h.id + '">Abonar</button></div>';
     if (h.estado === 'en_revision' || h.estado === 'por_aprobar') extra = '<p class="muted chico" style="margin:8px 0 0">🧾 ' + (h.visto_barbero ? '<span class="ticks visto">✓✓</span> ' + esc(h.barbero) + ' vio tu comprobante. ' : '') +
-      'Tu barbero está verificando el abono: apenas lo apruebe, tu hora queda agendada. Tu hora ya está guardada.</p>';
+      K.t('Tu_barbero') + ' está verificando el abono: apenas lo apruebe, tu hora queda agendada. Tu hora ya está guardada.</p>';
     if (h.estado === 'agendada' || h.estado === 'confirmada') extra = '<p class="chico" style="margin:8px 0 0;color:var(--ok)">✅ Agendada' + (h.confirmada_at ? ' el ' + C.cuando(h.confirmada_at) : '') + '. ¡Te esperamos!</p>';
-    if (h.estado === 'anulada') extra = '<p class="muted chico" style="margin:8px 0 0">' + esc(h.motivo || 'Anulada') + (h.abono_destino === 'saldo' ? ' · abono a favor' : h.devolucion === 'no_llego' ? ' · la barbería no recibió la transferencia' : h.abono_destino === 'perdido' ? ' · abono perdido' :
+    if (h.estado === 'anulada') extra = '<p class="muted chico" style="margin:8px 0 0">' + esc(h.motivo || 'Anulada') + (h.abono_destino === 'saldo' ? ' · abono a favor' : h.devolucion === 'no_llego' ? ' · ' + K.t('el_negocio') + ' no recibió la transferencia' : h.abono_destino === 'perdido' ? ' · abono perdido' :
       h.abono_destino === 'devolucion' ? ' · ' + (h.devolucion === 'devuelta' ? 'abono devuelto ✅' : 'te devolverán el abono') : '') + '</p>';
-    if (h.estado === 'atendida' && !h.calificada && futura === false) extra = '<div class="btns"><button class="small alt" data-calificar="' + h.id + '">⭐ Calificar a la barbería</button></div>';
+    if (h.estado === 'atendida' && !h.calificada && futura === false) extra = '<div class="btns"><button class="small alt" data-calificar="' + h.id + '">⭐ Calificar ' + K.t('al_negocio') + '</button></div>';
     return '<div class="card' + (compacta ? ' proxima' : '') + '"><div class="hora-card"><div class="fecha"><small>' + C.DIAS[C.dow(f) - 1] + '</small><b>' + (+f.slice(8)) + '</b><i>' + C.horaDe(h.inicio) + '</i></div>' +
       '<div class="grow"><b>' + esc(h.servicios.map((s) => s.nombre).join(' + ')) + '</b><div class="sub muted">con ' + esc(h.barbero) + ' · ' + C.plata(h.total) +
       (h.pagado_con === 'saldo' ? ' · abono con saldo' : h.abono && ['agendada', 'confirmada', 'por_aprobar', 'atendida'].includes(h.estado) ? ' · abonado ' + C.plata(h.abono) : '') + '</div>' +
@@ -281,7 +281,7 @@
     const b = bar();
     const cats = [...new Set(B.servicios.map((s) => s.categoria || ''))];
     let html = '<div class="paso"><span class="n">1</span><b>Elige tus servicios</b></div>';
-    if (!B.servicios.length) html += '<div class="card empty"><span class="ico">✂️</span>La barbería aún no publica sus servicios.</div>';
+    if (!B.servicios.length) html += '<div class="card empty"><span class="ico">' + (K.rubro === 'spa' ? '🌿' : '✂️') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
     cats.forEach((cat) => {
       if (cat) html += '<div class="sec-tit">' + esc(cat) + '</div>';
       html += B.servicios.filter((s) => (s.categoria || '') === cat).map((s) =>
@@ -289,7 +289,7 @@
         '<div class="grow"><b>' + esc(s.nombre) + '</b><span class="sub muted">' + durServ(s) + ' min' + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</span></div>' +
         '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><button class="small ' + (carro.has(s.id) ? 'ok' : 'alt') + '">' + (carro.has(s.id) ? '✓' : '+ Agregar') + '</button></div></div>').join('');
     });
-    html += '<div class="paso"><span class="n">2</span><b>Elige tu barbero</b></div><div class="barberos">';
+    html += '<div class="paso"><span class="n">2</span><b>Elige ' + K.t('tu_barbero') + '</b></div><div class="barberos">';
     if (reservables().length > 1) html += '<button class="barb' + (barberoSel === '*' ? ' on' : '') + '" data-b="*"><span class="av">🎲</span>El que esté libre<small>más horas</small></button>';
     html += B.barberos.map((x) => '<button class="barb' + (barberoSel === x.id ? ' on' : '') + (x.reservable ? '' : ' cerrada') + '" data-b="' + x.id + '">' + C.avatar(x, yo.favorito === x.id ? 'premium' : '') +
       esc(x.nombre.split(' ')[0]) + '<small>' + (x.reservable ? (carro.size ? '≈ ' + hm(durCon(x)) : yo.favorito === x.id ? '❤️ favorito' : 'disponible') : '🔴 agenda llena') + '</small></button>').join('');
@@ -308,7 +308,7 @@
     el.querySelectorAll('[data-b]').forEach((x) => x.onclick = () => {
       const id = x.dataset.b;
       if (id !== '*' && !barbero(id).reservable) {
-        C.confirmar(barbero(id).nombre + ' tiene la agenda llena por ahora. Puedes reservar con otro barbero o escribirle para coordinar.', { si: '💬 Escribirle', no: 'Elegir otro', titulo: '🔴 Agenda llena' })
+        C.confirmar(barbero(id).nombre + ' tiene la agenda llena por ahora. Puedes reservar con ' + K.t('otro_barbero') + ' o escribirle para coordinar.', { si: '💬 Escribirle', no: 'Elegir otro', titulo: '🔴 Agenda llena' })
           .then((ok) => { if (ok) { location.hash = 'chat?con=' + id; } });
         return;
       }
@@ -355,7 +355,7 @@
 
   function pintarCalendario() {
     const cal = $('cal');
-    if (!barberoSel) { cal.innerHTML = '<div class="card empty"><span class="ico">💈</span>Todos los barberos tienen la agenda llena por ahora. Escríbele a la barbería o vuelve más tarde.</div>'; return; }
+    if (!barberoSel) { cal.innerHTML = '<div class="card empty"><span class="ico">' + K.t('emoji') + '</span>' + K.t('Todos_barberos') + ' tienen la agenda llena por ahora. Escríbele ' + K.t('al_negocio') + ' o vuelve más tarde.</div>'; return; }
     const lim = C.sumarDias(C.hoy(), diasMax());
     if (fechaSel < C.hoy()) fechaSel = C.hoy();
     if (vista === 'dia') {
@@ -387,7 +387,7 @@
       const id = barberoSel === '*' ? (reservables()[0] || {}).id : barberoSel;
       const ini = fechaSel;
       cal.innerHTML = '<div class="flex" style="margin-bottom:8px"><button class="icono" id="sAnt">‹</button><b class="grow centro">' + C.diaCorto(ini) + ' – ' + C.diaCorto(C.sumarDias(ini, 6)) + '</b><button class="icono" id="sSig">›</button></div>' +
-        (barberoSel === '*' ? '<p class="muted chico">Mostrando la agenda de ' + esc(barbero(id).nombre) + '. Elige un barbero para ver la suya.</p>' : '') + '<div id="tl"></div>' +
+        (barberoSel === '*' ? '<p class="muted chico">Mostrando la agenda de ' + esc(barbero(id).nombre) + '. Elige ' + K.t('un_barbero') + ' para ver la suya.</p>' : '') + '<div id="tl"></div>' +
         '<p class="muted chico">Toca un espacio libre para reservar.</p>';
       $('sAnt').onclick = () => { fechaSel = C.sumarDias(fechaSel, -7) < C.hoy() ? C.hoy() : C.sumarDias(fechaSel, -7); pintarCalendario(); };
       $('sSig').onclick = () => { fechaSel = C.sumarDias(fechaSel, 7); pintarCalendario(); };
@@ -431,7 +431,7 @@
       '<div class="resumen-carro">' + items.map((s) => '<div><span>' + esc(s.nombre) + '</span><span>' + C.plata(s.precio) + '</span></div>').join('') +
       '<div style="border-top:1px solid var(--line);padding-top:6px"><b>Total</b><b>' + C.plata(carroTotal()) + '</b></div>' +
       '<div><span>Abono ahora ' + (abono === 0 ? '⭐ (sin abono por ser Premium)' : usaSaldo ? '(con tu saldo a favor)' : abono < b.abono ? '⭐ (rebajado)' : '') + '</span><b>' + C.plata(abono) + '</b></div>' +
-      '<div class="muted"><span>Pagas en la barbería</span><span>' + C.plata(Math.max(0, carroTotal() - abono)) + '</span></div></div>' +
+      '<div class="muted"><span>Pagas en ' + K.t('el_negocio') + '</span><span>' + C.plata(Math.max(0, carroTotal() - abono)) + '</span></div></div>' +
       '<p class="muted chico">' + (abono === 0 ? 'No necesitas abonar: tu hora queda agendada al tiro.' : usaSaldo ? 'Usaremos tu saldo a favor como abono.' : esc(K.texto('reserva_pago'))) + '</p>' +
       '<p class="muted chico">' + esc(K.texto('reserva_politica')) + '</p>' +
       '<div class="btns"><button class="grande full" data-ok>' + (usaSaldo ? '✅ Reservar' : '✅ Reservar y abonar') + '</button></div>');
@@ -459,8 +459,8 @@
       (b.link_pago ? '<a class="btn oro full" target="_blank" rel="noopener" href="' + esc(CFX_URL(b.link_pago)) + '" data-link>💳 Pagar con link de pago</a>' : '') +
       (b.datos_transferencia ? '<button class="gris full" data-tr>🏦 Transferencia: ver datos</button><div class="hidden muted" data-trd style="white-space:pre-line;padding:10px;background:var(--field);border-radius:12px">' + esc(b.datos_transferencia) +
         '<br><button class="small alt" data-copiar style="margin-top:8px">📋 Copiar datos</button></div>' : '') +
-      (!b.link_pago && !b.datos_transferencia && !b.mp ? '<p class="err">La barbería aún no configura cómo recibir abonos. Escríbele por el chat.</p>' : '') + '</div></div>' +
-      '<div class="card" style="box-shadow:none"><b>2. Sube la foto del comprobante</b><p class="muted chico" style="margin:4px 0 0">Al subirla el reloj se detiene y tu hora queda guardada mientras tu barbero verifica el pago.</p>' +
+      (!b.link_pago && !b.datos_transferencia && !b.mp ? '<p class="err">' + K.t('El_negocio') + ' aún no configura cómo recibir abonos. Escríbele por el chat.</p>' : '') + '</div></div>' +
+      '<div class="card" style="box-shadow:none"><b>2. Sube la foto del comprobante</b><p class="muted chico" style="margin:4px 0 0">Al subirla el reloj se detiene y tu hora queda guardada mientras ' + K.t('tu_barbero') + ' verifica el pago.</p>' +
       '<div class="btns"><button class="alt" data-foto>📷 Subir comprobante</button></div><img class="comprobante-prev hidden" data-prev alt="Comprobante"></div>' +
       '<div class="btns"><button class="grande full ok" data-listo disabled>✅ Ya aboné</button></div>' +
       '<p class="muted chico centro">Si cambiaste de idea, cierra esta ventana: la hora se libera sola.</p>');
@@ -496,12 +496,12 @@
   function listo(hr) {
     const b = bar();
     const f = C.fechaDe(hr.inicio);
-    const titulo = '💈 ' + hr.servicios.map((s) => s.nombre).join(' + ') + ' · ' + (b.nombre || 'Barbería');
+    const titulo = K.t('emoji') + ' ' + hr.servicios.map((s) => s.nombre).join(' + ') + ' · ' + (b.nombre || K.t('Negocio'));
     const rev = hr.estado === 'en_revision' || hr.estado === 'por_aprobar';
     const h = C.hoja('<div class="centro"><div style="font-size:56px">' + (rev ? '🧾' : '✅') + '</div><h2 style="justify-content:center">' +
       (rev ? '¡Comprobante enviado!' : '¡Tu hora quedó agendada!') + '</h2>' +
       '<p><b>' + C.fechaLarga(f) + ', ' + C.horaDe(hr.inicio) + '</b><br>con ' + esc(hr.barbero) + '</p>' +
-      '<p class="muted">' + (rev ? esc(K.texto('reserva_revision')) + ' Te llega un aviso 🔔.' : 'Tu barbero ya recibió el aviso. ¡Te esperamos!') + '</p></div>' +
+      '<p class="muted">' + (rev ? esc(K.texto('reserva_revision')) + ' Te llega un aviso 🔔.' : K.t('Tu_barbero') + ' ya recibió el aviso. ¡Te esperamos!') + '</p></div>' +
       '<div class="btns" style="flex-direction:column"><a class="btn gris full" target="_blank" rel="noopener" data-g>📆 Agregar a Google Calendar</a>' +
       '<button class="gris full" data-ics>📲 Agregar al calendario del celular</button>' +
       (b.whatsapp ? '<a class="btn wsp full" target="_blank" rel="noopener" data-w>💬 Avisar por WhatsApp</a>' : '') +
@@ -515,7 +515,7 @@
 
   function alCalendario(hr) {
     const b = bar();
-    const titulo = '💈 ' + hr.servicios.map((s) => s.nombre).join(' + ') + ' · ' + (b.nombre || 'Barbería');
+    const titulo = K.t('emoji') + ' ' + hr.servicios.map((s) => s.nombre).join(' + ') + ' · ' + (b.nombre || K.t('Negocio'));
     const h = C.hoja('<h2>📆 Agregar a mi calendario</h2><div class="btns" style="flex-direction:column"><a class="btn gris full" target="_blank" rel="noopener" data-g>Google Calendar</a><button class="gris full" data-ics>Calendario del celular (.ics)</button></div>');
     h.q('[data-g]').href = C.googleCal(titulo, hr.inicio, hr.fin, b.direccion);
     h.q('[data-ics]').onclick = () => C.ics(titulo, hr.inicio, hr.fin, b.direccion);
@@ -524,7 +524,7 @@
   async function anular(hr) {
     const msg = {
       libre: 'Tu hora del ' + C.cuando(hr.inicio) + ' quedará libre.',
-      devolucion: 'Estás dentro de los primeros ' + K.regla('minutos_devolucion') + ' minutos ✅ La barbería te devolverá el abono de ' + C.plata(hr.abono) + '.',
+      devolucion: 'Estás dentro de los primeros ' + K.regla('minutos_devolucion') + ' minutos ✅ ' + K.t('El_negocio') + ' te devolverá el abono de ' + C.plata(hr.abono) + '.',
       saldo: 'Estás a tiempo ✅ Tu abono de ' + C.plata(hr.abono) + ' quedará como saldo a favor para tu próxima reserva.',
       pierde: '⚠️ Faltan menos de ' + K.regla('horas_cancelacion') + ' horas. Si anulas, pierdes el abono de ' + C.plata(hr.abono) + '.'
     }[hr.politica] || 'Anular tu hora del ' + C.cuando(hr.inicio) + '.';
@@ -568,7 +568,7 @@
     let n = 0;
     const h = C.hoja('<h2>⭐ ¿Cómo te atendieron?</h2><p class="muted" style="margin-top:-6px">' + esc(hr.servicios.map((s) => s.nombre).join(' + ')) + ' con ' + esc(hr.barbero) + ' · ' + C.cuando(hr.inicio) + '</p>' +
       '<div class="centro"><div class="estrellas grande">' + [1, 2, 3, 4, 5].map((i) => '<button type="button" data-n="' + i + '">★</button>').join('') + '</div></div>' +
-      '<textarea data-c maxlength="300" placeholder="Comentario (opcional, solo lo ve la barbería)"></textarea><div class="btns"><button class="full" data-ok disabled>Enviar</button></div>');
+      '<textarea data-c maxlength="300" placeholder="Comentario (opcional, solo lo ve ' + K.t('el_negocio') + ')"></textarea><div class="btns"><button class="full" data-ok disabled>Enviar</button></div>');
     h.qa('[data-n]').forEach((b) => b.onclick = () => { n = +b.dataset.n; h.qa('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n <= n)); h.q('[data-ok]').disabled = false; });
     h.q('[data-ok]').onclick = (ev) => C.accion(ev.target, async () => {
       await K.rpc('calificar_barberia', { p_reserva: hr.id, p_estrellas: n, p_comentario: h.q('[data-c]').value });
@@ -596,28 +596,28 @@
   function perfil() {
     const opciones = reservables().map((x) => '<option value="' + x.id + '"' + (yo.favorito === x.id ? ' selected' : '') + '>' + esc(x.nombre) + '</option>').join('');
     P.perfil($('v-perfil'), {
-      extraPerfil: '<label>❤️ Barbero favorito <span class="opc">(se elige solo al agendar)</span></label><div id="favWrap"><select id="selFav"><option value="">Ninguno</option>' + opciones + '</select></div>',
-      tour: (f) => P.tour(PASOS, f),
+      extraPerfil: '<label>❤️ ' + K.t('Barbero') + ' favorito <span class="opc">(se elige solo al agendar)</span></label><div id="favWrap"><select id="selFav"><option value="">Ninguno</option>' + opciones + '</select></div>',
+      tour: (f) => P.tour(PASOS(), f),
       alGuardar: async () => { yo = K.cuenta; }
     });
     setTimeout(() => {
       const sel = $('selFav');
       if (!sel) return;
-      if (!K.clienteTiene('favorito')) { sel.disabled = true; P.bloquear($('favWrap'), 'Barbero favorito'); return; }
+      if (!K.clienteTiene('favorito')) { sel.disabled = true; P.bloquear($('favWrap'), K.t('Barbero') + ' favorito'); return; }
       sel.onchange = () => K.rpc('guardar_perfil', { p: { favorito: sel.value } }).then(() => { yo.favorito = sel.value || null; C.toast('❤️ Guardado'); }).catch((e) => C.toast('⚠️ ' + e.message));
     }, 50);
   }
 
-  const PASOS = [
-    ['✂️', 'Elige tu corte', 'Agrega uno o más servicios al carrito. Verás el precio y cuánto dura.'],
-    ['📅', 'Elige tu hora', 'Escoge tu barbero y una hora libre. Lo ocupado sale tachado, sin nombres: nadie ve tus datos.'],
-    ['💳', 'Abona y listo', 'Abona ' + C.plata(bar().abono) + ' con el link o por transferencia y sube el comprobante. Tu hora queda guardada mientras tu barbero lo revisa; al aprobarlo te llega un aviso 🔔.']
+  const PASOS = () => [  // 🌿 función: los textos dependen del rubro ya cargado
+    ['✂️', K.rubro === 'spa' ? 'Elige tu tratamiento' : 'Elige tu corte', 'Agrega uno o más servicios al carrito. Verás el precio y cuánto dura.'],
+    ['📅', 'Elige tu hora', 'Escoge ' + K.t('tu_barbero') + ' y una hora libre. Lo ocupado sale tachado, sin nombres: nadie ve tus datos.'],
+    ['💳', 'Abona y listo', 'Abona ' + C.plata(bar().abono) + ' con el link o por transferencia y sube el comprobante. Tu hora queda guardada mientras ' + K.t('tu_barbero') + ' lo revisa; al aprobarlo te llega un aviso 🔔.']
   ];
 
   // Arranque
   try { await Promise.all([cargarBarberia(), cargarHoras()]); } catch (e) { C.toast('⚠️ ' + e.message, 5000); }
   ruta();
-  P.tour(PASOS);
+  P.tour(PASOS());
   K.revisarActualizacion();
   K.ajustes();
   setInterval(() => { if (!document.hidden && vistaActual === 'agendar') cargarDatos(true).then(pintarCalendario).catch(() => {}); }, 60000);
