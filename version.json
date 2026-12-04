@@ -1,6 +1,6 @@
 {
-  "version": "3.89",
+  "version": "3.90",
   "bd": "3.31",
-  "notas": "🎯 G181: en pestañas y filtros solo la opción elegida queda pintada con el degradado (antes quedaban todas las que tocabas) y siempre se centra en la tira.",
+  "notas": "🎨 Ícono: el ingreso y la barra de arriba muestran el ícono nuevo de la app (o tu logo si lo subiste); las otras apps de CodeFix se ven con su ícono real.",
   "funcion": "1.4"
 }

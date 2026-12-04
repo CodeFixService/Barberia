@@ -1799,7 +1799,7 @@
       const L = OTRAS.filter((a) => a[0] !== h0 && a[1] !== h0);
       const d = document.createElement('div'); d.className = 'cfx-otras';
       d.innerHTML = '<p>¿Conoces las otras apps de CodeFix? Crea tu cuenta gratis</p><div>' + L.map((a) => '<a href="' + web(a[0], a[1]) + a[5] + '" target="_blank" rel="noopener" style="--c:' + a[4] + '">' +
-        '<i aria-hidden="true">' + a[2][0] + '</i><b>' + a[2] + '</b><small>' + a[3] + '</small></a>').join('') + '</div>';
+        '<i aria-hidden="true">' + a[2][0] + '<img src="' + web(a[0], a[1]) + 'icons/icon-192.png" alt="" loading="lazy" onerror="this.remove()"></i><b>' + a[2] + '</b><small>' + a[3] + '</small></a>').join('') + '</div>';  // ícono real de cada app (la letra queda debajo si no carga)
       f.after(d);
     });
   }
@@ -1807,7 +1807,7 @@
   cssO.textContent = '.cfx-otras{margin:18px 0 4px}.cfx-otras>p{margin:0 0 8px;font-size:13px;opacity:.75;text-align:center}' +
     '.cfx-otras>div{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.cfx-otras>div::-webkit-scrollbar{display:none}' +
     '.cfx-otras a{flex:1 0 96px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:14px;border:1px solid rgba(127,127,127,.22);background:rgba(127,127,127,.06);color:inherit;text-decoration:none;text-align:center}' +
-    '.cfx-otras i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 4px 12px color-mix(in srgb,var(--c) 35%,transparent);margin-bottom:2px}' +
+    '.cfx-otras i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 4px 12px color-mix(in srgb,var(--c) 35%,transparent);margin-bottom:2px;position:relative;overflow:hidden}.cfx-otras i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
     '.cfx-otras b{font-size:13px}.cfx-otras small{font-size:11px;opacity:.7;line-height:1.2}';
   document.head.appendChild(cssO);
   new MutationObserver(() => { clearTimeout(otrasApps.t); otrasApps.t = setTimeout(otrasApps, 120); }).observe(document.documentElement, { childList: true, subtree: true });

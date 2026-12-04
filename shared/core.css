@@ -474,3 +474,8 @@ ul.feat li::before { content: '⭐'; margin-right: 8px; }
 .pf-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-grid figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; font-size: 12px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
 .pf-grid .icono { position: absolute; top: 4px; right: 4px; background: rgba(0, 0, 0, .55); color: #fff; border-radius: 50%; width: 32px; height: 32px; padding: 0; }
+
+/* Ícono real de la app (icons/icon-192.png) mientras la barbería no sube su logo: ingreso, cabecera y portada.
+   Con logo propio (.img) se ve su logo. Antes: 💈 sobre el color. */
+header.top .logo:not(.img), .logo-grande:not(.img) { background: #0b1020 url(../icons/icon-192.png) center / cover no-repeat !important; color: transparent !important; font-size: 0 !important; }
+header.top .logo:not(.img) > *, .logo-grande:not(.img) > * { display: none !important; }
