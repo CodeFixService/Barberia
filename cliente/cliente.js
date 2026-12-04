@@ -12,6 +12,7 @@
   let datos = { reservas: [], bloqueos: [] };
   let datosRango = '';
   const carro = new Set();
+  const catsAbiertas = new Set();  // 🌿 spa: categorías que la persona abrió o cerró
   let barberoSel = null, fechaSel = C.hoy(), vista = 'dia', mesSel = C.hoy().slice(0, 7);
   const ACTIVA = ['esperando_abono', 'en_revision', 'por_aprobar', 'agendada', 'confirmada'];
 
@@ -279,16 +280,12 @@
   function pintarAgendar() {
     const el = $('v-agendar');
     const b = bar();
-    const cats = [...new Set(B.servicios.map((s) => s.categoria || ''))];
     let html = '<div class="paso"><span class="n">1</span><b>Elige tus servicios</b></div>';
     if (!B.servicios.length) html += '<div class="card empty"><span class="ico">' + (K.rubro === 'spa' ? '🌿' : '✂️') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
-    cats.forEach((cat) => {
-      if (cat) html += '<div class="sec-tit">' + esc(cat) + '</div>';
-      html += B.servicios.filter((s) => (s.categoria || '') === cat).map((s) =>
-        '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : '✂️') + '</span>' +
+    html += Rubro.servicios(B.servicios, (s) =>
+        '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : (K.rubro === 'spa' ? Rubro.catEmoji(s.categoria) : '✂️')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + '</b><span class="sub muted">' + durServ(s) + ' min' + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</span></div>' +
-        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><button class="small ' + (carro.has(s.id) ? 'ok' : 'alt') + '">' + (carro.has(s.id) ? '✓' : '+ Agregar') + '</button></div></div>').join('');
-    });
+        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><button class="small ' + (carro.has(s.id) ? 'ok' : 'alt') + '">' + (carro.has(s.id) ? '✓' : '+ Agregar') + '</button></div></div>', { abiertas: catsAbiertas, carro });  // 🌿 spa: categorías plegables
     html += '<div class="paso"><span class="n">2</span><b>Elige ' + K.t('tu_barbero') + '</b></div><div class="barberos">';
     if (reservables().length > 1) html += '<button class="barb' + (barberoSel === '*' ? ' on' : '') + '" data-b="*"><span class="av">🎲</span>El que esté libre<small>más horas</small></button>';
     html += B.barberos.map((x) => '<button class="barb' + (barberoSel === x.id ? ' on' : '') + (x.reservable ? '' : ' cerrada') + '" data-b="' + x.id + '">' + C.avatar(x, yo.favorito === x.id ? 'premium' : '') +
@@ -300,6 +297,7 @@
       '<p class="muted chico">Abono para reservar: <b>' + C.plata(abonoMio()) + '</b>' + (prem() && abonoMio() < b.abono ? ' ⭐ (rebajado por ser Premium)' : '') + ' (se descuenta del total).' +
       ' Reservas hasta ' + diasMax() + ' días adelante.</p>';
     el.innerHTML = html;
+    Rubro.recordarCats(el, catsAbiertas);
     el.querySelectorAll('.serv').forEach((x) => x.onclick = () => {
       const id = x.dataset.s;
       if (carro.has(id)) carro.delete(id); else carro.add(id);

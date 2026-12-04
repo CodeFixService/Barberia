@@ -726,5 +726,25 @@ select public.preparar_invitacion(prueba.id('juanjosuecastilloloyola@gmail.com')
 insert into auth.users (email) values ('spa2@test.cl');
 select pg_temp.ok(prueba.si($q$(select rubro = 'spa' from public.barberias where nombre = 'Spa Dos')$q$), 'el admin crea un spa con p_rubro');
 
+-- 🌿 Paso 4 (bd 3.34): observaciones del cliente en la agenda, gift cards en /b/, membresía en sesiones.
+reset role;
+update public.profiles set notas = 'Alérgica al látex' where id = prueba.id('ana@test.cl');
+select pg_temp.como('dueno@test.cl');
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(public.ocupacion(current_date - 200, current_date + 199) -> 'reservas') x
+  where x ->> 'cliente_id' = prueba.id('ana@test.cl')::text and x ->> 'cliente_notas' = 'Alérgica al látex'), 'el equipo ve las observaciones del cliente en su hora');
+reset role;
+select pg_temp.como('ana@test.cl');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.ocupacion(current_date - 200, current_date + 199) -> 'reservas') x
+  where x ->> 'cliente_notas' is not null), 'el cliente no ve las notas del equipo');
+reset role;
+set role anon;
+select pg_temp.ok(jsonb_typeof(public.vista_publica(:'spa_cod') -> 'giftcards') = 'boolean', 'vista_publica dice si hay gift cards');
+reset role;
+select pg_temp.como('spa@test.cl');
+select public.membresia_guardar(jsonb_build_object('nombre', 'Clara', 'cortes', 4, 'precio', 40000, 'meses', 1, 'medio', 'efectivo'));
+reset role;
+select pg_temp.ok(prueba.si($q$exists (select 1 from public.caja where servicio = '🔁 Membresía 4 sesiones' and cliente_nombre = 'Clara')$q$), 'membresía del spa = sesiones al mes (en la caja)');
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.caja where servicio like '%sesiones%' and barberia_id = (select id from public.barberias where nombre = 'Barbería Test'))$q$), 'la barbería sigue con cortes');
+
 \o
 \echo '✅ TODAS LAS PRUEBAS PASARON'

@@ -383,6 +383,7 @@
       (r.invitado ? ' <span class="pill">sin cuenta</span>' : '') + '</h2>' +
       '<div style="margin-bottom:10px">' + A.estadoPill(r.estado) + (r.nota_cliente ? ' ' + estrellas(r.nota_cliente) + ' <span class="muted chico">(' + r.nota_cliente.total + ')</span>' : '') + '</div>' +
       alertaNegra(r.lista_negra) +
+      (K.rubro === 'spa' && r.cliente_notas ? obsCliente(r.cliente_notas) : '') +
       '<div class="det-fila"><span>📅 Cuándo</span><b>' + C.cuando(r.inicio) + '–' + C.horaDe(r.fin) + '</b></div>' +
       '<div class="det-fila"><span>' + K.t('emoji') + ' ' + K.t('Barbero') + '</span><b>' + esc(b.nombre || '') + '</b></div>' +
       '<div class="det-fila"><span>✂️ Servicios</span><b style="text-align:right">' + esc(r.servicios.map((s) => s.nombre).join(' + ') || '—') + '</b></div>' +
@@ -913,6 +914,9 @@
     h.q('[data-c]').onclick = () => C.copiar(msg);
   }
 
+  // 🌿 Spa: observaciones del cliente (alergias, contraindicaciones) = el campo notas de siempre, destacado para la terapeuta.
+  function obsCliente(t) { return '<div class="card" style="margin:0 0 10px;padding:10px 12px;border-color:var(--warn, #c98a1b);background:color-mix(in srgb, var(--warn, #c98a1b) 10%, var(--card))">' +
+    '<b>🩺 Observaciones</b><div style="white-space:pre-line;margin-top:4px">' + esc(t) + '</div></div>'; }
   function fichaCliente(c) {
     const inv = c.invitado;
     const h = C.hoja('<h2>' + C.avatar(c, 'sm' + (c.premium ? ' premium' : '')) + ' ' + esc(c.nombre || 'Cliente') + (c.premium ? ' <span class="pill oro">⭐ Premium</span>' : '') +
@@ -931,10 +935,10 @@
       (c.email ? '<div class="det-fila"><span>Correo</span><b>' + esc(c.email) + '</b></div>' : '') +
       (c.cumple ? '<div class="det-fila"><span>🎂 Cumpleaños</span><b>' + esc(c.cumple.slice(8) + '/' + c.cumple.slice(5, 7)) + '</b></div>' : '') +
       (dueno() && !inv ? '<label>WhatsApp</label><input data-t inputmode="tel" value="' + esc(c.telefono || '') + '">' +
-        '<label>Notas <span class="opc">(solo las ve el equipo)</span></label><textarea data-notas maxlength="400" placeholder="' + (K.rubro === 'spa' ? 'Ej: alérgica a frutos secos, prefiere presión suave' : 'Ej: Corte 2 al costado, le gusta la barba corta') + '">' + esc(c.notas || '') + '</textarea>' +
+        (K.rubro === 'spa' ? '<label>🩺 Observaciones <span class="opc">(alergias, contraindicaciones, preferencias · solo las ve el equipo)</span></label>' : '<label>Notas <span class="opc">(solo las ve el equipo)</span></label>') + '<textarea data-notas maxlength="400" placeholder="' + (K.rubro === 'spa' ? 'Ej: alergia al látex y a frutos secos · embarazo · hipertensión · prefiere presión suave' : 'Ej: Corte 2 al costado, le gusta la barba corta') + '">' + esc(c.notas || '') + '</textarea>' +
         '<label>Saldo a favor</label><input data-saldo type="number" min="0" value="' + (c.saldo || 0) + '">' +
         '<label class="check"><input type="checkbox" data-bloq' + (c.bloqueado ? ' checked' : '') + '> Bloquear para reservar desde su cuenta</label>' +
-        '<div class="btns"><button data-g>Guardar</button></div>' : (c.notas ? '<p class="muted">📝 ' + esc(c.notas) + '</p>' : '')) +
+        '<div class="btns"><button data-g>Guardar</button></div>' : (c.notas ? (K.rubro === 'spa' ? obsCliente(c.notas) : '<p class="muted">📝 ' + esc(c.notas) + '</p>') : '')) +
       '<div class="btns">' + (!inv ? '<button class="gris" data-chat>💬 Escribir</button>' : '') + '<button class="gris" data-hora>📅 Agendar hora</button>' +
       (c.telefono ? '<a class="btn wsp" target="_blank" rel="noopener" href="' + C.wa(c.telefono, 'Hola ' + (c.nombre || '').split(' ')[0] + ' 👋') + '">WhatsApp</a>' : '') +
       (dueno() && !inv ? '<button class="gris" data-clave>🔑 Restablecer clave</button><button class="danger" data-eliminar>🗑️ Eliminar</button>' : '') + '</div>');
@@ -1316,7 +1320,7 @@
   // 🖼️ Portafolio: fotos de tus mejores cortes en tu link de reservas.
   async function secPortafolio() {
     const z = seccion('🖼️ Portafolio');
-    z.innerHTML = '<p class="muted">Sube fotos de tus mejores ' + K.t('cortes') + ': salen en tu link de reservas. Máximo 24.</p><div id="pfZona"><p class="muted">Cargando…</p></div>' +
+    z.innerHTML = '<p class="muted">' + (K.rubro === 'spa' ? 'Sube fotos de tus mejores trabajos (uñas, pestañas, maquillaje, tus salas): salen en tu link de reservas como «' + K.t('portafolio') + '». Máximo 24.' : 'Sube fotos de tus mejores ' + K.t('cortes') + ': salen en tu link de reservas. Máximo 24.') + '</p><div id="pfZona"><p class="muted">Cargando…</p></div>' +
       '<div class="btns"><button class="grande full" id="bPf">📷 Subir foto</button></div>';
     $('bPf').onclick = async () => {
       const f = await C.elegirImagen('vitrina');
@@ -1476,13 +1480,13 @@
     try { l = await K.rpc('membresia_lista'); } catch (e) { if ($('mbZona')) $('mbZona').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (!$('mbZona')) return;
     $('mbZona').innerHTML = l.length ? '<ul class="list">' + l.map((m) => '<li' + (m.vigente ? '' : ' style="opacity:.65"') + '><div class="grow"><b>' + esc(m.nombre) + '</b><div class="sub muted">' +
-      (m.vigente ? 'Quedan <b>' + m.quedan + '</b> de ' + m.cortes + ' este mes · hasta ' + P.fechaCorta(m.hasta) : '<span style="color:var(--bad)">' + (m.activa ? 'Vencida: cobra el mes' : 'Pausada') + '</span>') + autoTxt(m) + '</div></div>' +
-      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">✂️ Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
+      (m.vigente ? 'Quedan <b>' + m.quedan + '</b> de ' + m.cortes + (K.rubro === 'spa' ? ' sesiones' : '') + ' este mes · hasta ' + P.fechaCorta(m.hasta) : '<span style="color:var(--bad)">' + (m.activa ? 'Vencida: cobra el mes' : 'Pausada') + '</span>') + autoTxt(m) + '</div></div>' +
+      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">' + (K.rubro === 'spa' ? '🌿' : '✂️') + ' Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
       : '<div class="card centro"><p>Aún no hay membresías.</p>' + (dueno() ? '<p class="muted chico">Ofrécela a tus clientes fijos: ellos ahorran y tú aseguras la plata del mes.</p>' : '') + '</div>';
     $('mbZona').querySelectorAll('[data-u]').forEach((b) => b.onclick = async () => {
       const m = l.find((x) => x.id === b.dataset.u);
-      if (!await C.confirmar('¿Marcar 1 ' + K.t('corte') + ' de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: '✂️ Usar' })) return;
-      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), '✂️ ' + (K.rubro === 'spa' ? 'Sesión marcada' : 'Corte marcado'));
+      if (!await C.confirmar('¿Marcar 1 ' + K.t('corte') + ' de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: (K.rubro === 'spa' ? '🌿' : '✂️') + ' Usar' })) return;
+      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), (K.rubro === 'spa' ? '🌿 Sesión marcada' : '✂️ Corte marcado'));
       secMembresias();
     });
     $('mbZona').querySelectorAll('[data-e]').forEach((b) => b.onclick = () => editarMembresia(l.find((x) => x.id === b.dataset.e)));

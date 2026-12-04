@@ -479,3 +479,16 @@ ul.feat li::before { content: '⭐'; margin-right: 8px; }
    Con logo propio (.img) se ve su logo. Antes: 💈 sobre el color. */
 header.top .logo:not(.img), .logo-grande:not(.img) { background: #0b1020 url(../icons/icon-192.png) center / cover no-repeat !important; color: transparent !important; font-size: 0 !important; }
 header.top .logo:not(.img) > *, .logo-grande:not(.img) > * { display: none !important; }
+
+/* 🌿 Spa: servicios por categoría plegables (Rubro.servicios) */
+details.cat-serv { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 0 10px; }
+details.cat-serv > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 2px; font-size: 15px; }
+details.cat-serv > summary::-webkit-details-marker { display: none; }
+details.cat-serv > summary b { flex: 1; }
+details.cat-serv > summary small { color: var(--muted); font-weight: 600; }
+details.cat-serv > summary::after { content: '›'; color: var(--muted); font-size: 20px; transition: transform .2s; }
+details.cat-serv[open] > summary::after { transform: rotate(90deg); }
+details.cat-serv .serv { background: transparent; }
+/* 🌿 Spa: gift cards destacadas en /b/ */
+.card.regalo { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, var(--card)), var(--card)); border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
+.card.regalo h2 { margin-top: 0; }

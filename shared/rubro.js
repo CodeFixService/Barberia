@@ -61,7 +61,54 @@
     return rubro;
   }
 
-  global.Rubro = { t, fijar, aplicar, DIC, valido, get rubro() { return actual(); } };
+  // 🌿 Paso 4: servicios agrupados por categoría. Barbería = como siempre (título + filas). Spa = categorías plegables con emoji
+  // (35 servicios de fábrica en 10 categorías): abierta la primera, las que tienen algo en el carro y las que la persona abrió.
+  const CAT = { 'Masajes': '💆', 'Terapias': '🪷', 'Faciales y estética': '🧖', 'Corporal': '🛁', 'Depilación': '🌸', 'Uñas': '💅',
+    'Pestañas y cejas': '👁️', 'Podología': '🦶', 'Maquillaje': '💄', 'Paquetes': '🎁' };
+  const catEmoji = (c) => CAT[c] || (actual() === 'spa' ? '🌿' : '✂️');
+  const escH = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
+  // lista = servicios; fila(s) = HTML de cada uno; o = { abiertas: Set de categorías abiertas, carro: Set de ids }
+  function servicios(lista, fila, o) {
+    o = o || {};
+    const cats = [...new Set((lista || []).map((s) => s.categoria || ''))];
+    if (actual() !== 'spa' || cats.length < 2) {
+      return cats.map((cat) => (cat ? '<div class="sec-tit">' + escH(cat) + '</div>' : '') + lista.filter((s) => (s.categoria || '') === cat).map(fila).join('')).join('');
+    }
+    const ab = o.abiertas, carro = o.carro;
+    return cats.map((cat, i) => {
+      const de = lista.filter((s) => (s.categoria || '') === cat);
+      const enCarro = carro ? de.filter((s) => carro.has(s.id)).length : 0;
+      const abierta = ab && ab.has(cat) ? true : ab && ab.has('-' + cat) ? false : (i === 0 || enCarro > 0);
+      return '<details class="cat-serv" data-cat="' + escH(cat) + '"' + (abierta ? ' open' : '') + '><summary><span>' + catEmoji(cat) + '</span><b>' + escH(cat || 'Otros') + '</b>' +
+        '<small>' + (enCarro ? '✓ ' + enCarro + ' · ' : '') + de.length + '</small></summary>' + de.map(fila).join('') + '</details>';
+    }).join('');
+  }
+  // Recuerda lo que la persona abre o cierra (el carro vuelve a pintar todo en cada toque).
+  function recordarCats(el, abiertas) {
+    if (!el || !abiertas) return;
+    el.querySelectorAll('details.cat-serv').forEach((d) => d.addEventListener('toggle', () => {
+      const c = d.dataset.cat; abiertas.delete(c); abiertas.delete('-' + c); abiertas.add(d.open ? c : '-' + c);
+    }));
+  }
+
+  // Textos editables globales (tabla textos, iguales para todas las tiendas) escritos para barbería → en un spa se adaptan.
+  // Palabra entera con letras con tilde (\b de JS no conoce la "í": "cortesía" no es "cortes").
+  const W = (x) => new RegExp('(?<!\\p{L})' + x + '(?!\\p{L})', 'gu');
+  const ADAPTA = [[W('(de|a|con|en|por|para) la barbería'), (m, p) => (p === 'de' ? 'del spa' : p === 'a' ? 'al spa' : p + ' el spa')],
+    [W('La barbería'), 'El spa'], [W('la barbería'), 'el spa'], [W('([Uu])na barbería'), '$1n spa'], [W('([Ee])sta barbería'), '$1ste spa'],
+    [W('barberías'), 'spas'], [W('Barberías'), 'Spas'], [W('barbería'), 'spa'], [W('Barbería'), 'Spa'],
+    [W('([Ee])l barbero'), (m, e) => (e === 'E' ? 'La' : 'la') + ' terapeuta'], [W('([Uu])n barbero'), (m, u) => (u === 'U' ? 'Una' : 'una') + ' terapeuta'],
+    [W('barberos'), 'terapeutas'], [W('Barberos'), 'Terapeutas'], [W('barbero'), 'terapeuta'], [W('Barbero'), 'Terapeuta'],
+    [W('([Ee])l corte'), (m, e) => (e === 'E' ? 'La' : 'la') + ' sesión'], [W('([Uu])n corte'), (m, u) => (u === 'U' ? 'Una' : 'una') + ' sesión'],
+    [W('cortes'), 'sesiones'], [W('Cortes'), 'Sesiones'], [W('corte'), 'sesión'], [W('Corte'), 'Sesión'], [/💈/g, '🌿']];
+  function adaptar(txt) {
+    let x = String(txt == null ? '' : txt);
+    if (actual() !== 'spa') return x;
+    ADAPTA.forEach(([re, por]) => { x = x.replace(re, por); });
+    return x;
+  }
+
+  global.Rubro = { t, fijar, aplicar, DIC, valido, catEmoji, servicios, recordarCats, adaptar, get rubro() { return actual(); } };
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-rubro', rubro);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => aplicar()); else aplicar();

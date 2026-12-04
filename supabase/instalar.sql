@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.33'::text $$;
+language sql immutable as $$ select '3.34'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -2006,6 +2006,7 @@ begin
           'mia', r.cliente_id = me.id, 'detalle', true, 'cliente_id', r.cliente_id,
           'cliente', coalesce(c.nombre, r.cliente_nombre, 'Cliente'), 'cliente_avatar', c.avatar,
           'cliente_tel', case when me.role <> 'client' then coalesce(c.telefono, r.cliente_tel) end,
+          'cliente_notas', case when me.role <> 'client' then c.notas end,  -- 🌿 spa: observaciones (alergias, contraindicaciones) a la vista de la terapeuta
           'invitado', r.cliente_id is null and r.creada_por is null,
           'cliente_premium', public.is_premium(c.id),
           'servicios', case when plata then r.servicios else (select coalesce(jsonb_agg(x - 'precio'), '[]'::jsonb) from jsonb_array_elements(r.servicios) x) end,
@@ -2519,6 +2520,7 @@ begin
     -- G53b 🖼️ Portafolio (módulo): fotos de los mejores cortes.
     'portafolio', case when public.bar_tiene('portafolio', b.id) then (select coalesce(jsonb_agg(jsonb_build_object('foto', f.foto, 'titulo', f.titulo)
         order by f.created_at desc), '[]'::jsonb) from public.bar_portafolio f where f.barberia_id = b.id) end,
+    'giftcards', public.bar_tiene('giftcards', b.id),  -- 🌿 spa: /b/ destaca "Regala una experiencia"
     'registro', not susp and (select count(*) from public.profiles where barberia_id = b.id and role = 'client') < public.limite('clientes', prem),
     'dias_max', public.limite('dias', false),
     'barberos', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nombre', public.nombre_de(p), 'avatar', p.avatar, 'foto', p.foto,
@@ -4439,7 +4441,7 @@ begin
     where id = m.id returning * into m;
     if m.precio > 0 then
       insert into public.caja (barberia_id, barbero_id, servicio, monto, medio, cliente_id, cliente_nombre, nota, created_by)
-      values (me.barberia_id, me.id, '🔁 Membresía ' || m.cortes || ' cortes' || case when meses > 1 then ' x' || meses || ' meses' else '' end,
+      values (me.barberia_id, me.id, '🔁 Membresía ' || m.cortes || case when (select rubro from public.barberias where id = me.barberia_id) = 'spa' then ' sesiones' else ' cortes' end || case when meses > 1 then ' x' || meses || ' meses' else '' end,
               m.precio * meses, case when p ->> 'medio' = 'transferencia' then 'transferencia' else 'efectivo' end, m.cliente_id, m.nombre, 'Membresía', me.id);
     end if;
   end if;
@@ -11870,7 +11872,7 @@ begin
   if m.cliente_id is null then update public.bar_membresias set cliente_id = me.id where id = m.id; end if;
   -- Vigente → 1.er cobro 1 día antes de que venza; vencida → ahora.
   return public.cfx_mp_neg_suscribir(dueno, 'memb:' || m.id,
-    left('Membresía ' || m.cortes || ' cortes/mes · ' || coalesce((select nombre from public.barberias where id = m.barberia_id), ''), 120),
+    left('Membresía ' || m.cortes || case when (select rubro from public.barberias where id = m.barberia_id) = 'spa' then ' sesiones/mes · ' else ' cortes/mes · ' end || coalesce((select nombre from public.barberias where id = m.barberia_id), ''), 120),
     m.precio, p_email, p_volver, case when m.hasta >= hoy then ((m.hasta - 1)::timestamp + interval '10 hours') at time zone public.tz() end);
 end $$;
 -- Al volver de MP (cliente) o al mirar (equipo de la barbería).
@@ -11923,7 +11925,7 @@ begin
   end if;
   update public.bar_membresias set hasta = (greatest(hasta, hoy - 1) + interval '1 month')::date where id = m.id returning * into m;
   insert into public.caja (barberia_id, barbero_id, servicio, monto, medio, cliente_id, cliente_nombre, nota, created_by)
-  values (m.barberia_id, dueno, '🔁 Membresía ' || m.cortes || ' cortes', p_monto, 'transferencia', m.cliente_id, m.nombre, '⚡ Pago automático Mercado Pago', dueno);
+  values (m.barberia_id, dueno, '🔁 Membresía ' || m.cortes || case when (select rubro from public.barberias where id = m.barberia_id) = 'spa' then ' sesiones' else ' cortes' end, p_monto, 'transferencia', m.cliente_id, m.nombre, '⚡ Pago automático Mercado Pago', dueno);
   perform public.avisar(null, dueno, 'aviso', '⚡ Membresía pagada sola', plata || ' de ' || m.nombre || ': sigue hasta el ' || to_char(m.hasta, 'DD-MM') || '. Ya está en la caja', 'membresias');
   perform public.avisar(null, m.cliente_id, 'aviso', '✅ Membresía pagada', plata || ' cobrados a tu tarjeta. Tu membresía sigue hasta el ' || to_char(m.hasta, 'DD-MM'), 'inicio');
 end $$;

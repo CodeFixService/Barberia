@@ -264,7 +264,7 @@
   // Texto editable con variables: texto('reserva_politica') → reemplaza {minutos}, {devolucion}, {horas}.
   function texto(k, def) {
     const t = ((C.leer('ajustes', {}) || {}).textos || {})[k] || def || '';
-    return t.replace(/\{minutos\}/g, regla('minutos_pago')).replace(/\{devolucion\}/g, regla('minutos_devolucion')).replace(/\{horas\}/g, regla('horas_cancelacion'));
+    return (global.Rubro ? Rubro.adaptar(t) : t).replace(/\{minutos\}/g, regla('minutos_pago')).replace(/\{devolucion\}/g, regla('minutos_devolucion')).replace(/\{horas\}/g, regla('horas_cancelacion'));
   }
   // Link de pago activo de Premium para un plan: { monto, url, texto }.
   function linkPremium(grupo) {

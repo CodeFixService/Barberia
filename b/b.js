@@ -39,6 +39,7 @@
   document.title = V.nombre + ' · Reserva tu hora';
 
   const carro = new Set();
+  const catsAbiertas = new Set();  // 🌿 spa: categorías que la persona abrió o cerró
   // v2.1: el link de un barbero (b/?b=código&con=<barbero>) llega con ese barbero elegido.
   let barberoSel = params.get('con') || null, fechaSel = C.hoy();
   let datos = { reservas: [], bloqueos: [] };
@@ -97,6 +98,15 @@
     if (!yo) html += '<div class="card centro" style="padding:14px"><b>¿Sin cuenta? También puedes reservar 👇</b><div class="muted chico">Con tu nombre y WhatsApp. Tu hora se confirma con el comprobante del abono.</div>' +
       '<div class="btns" style="justify-content:center"><button class="gris" id="bIrReservar">📅 Reservar sin cuenta</button></div></div>';
     if (V.suspendida) html += '<div class="card err">' + K.t('Este_negocio') + ' no está recibiendo reservas por ahora.</div>';
+    // 🌿 Spa con 🎁 gift cards: se destacan arriba (se venden en el spa; aquí se piden por WhatsApp). Sin clase .wsp: redes.publico oculta el primer .wsp.
+    if (K.rubro === 'spa' && V.giftcards && !V.suspendida) {
+      const pedir = (m) => C.wa(V.whatsapp, 'Hola 👋 Quiero regalar una gift card de ' + V.nombre + (m ? ' por ' + C.plata(m) : '') + '. ¿Cómo la pago?');
+      html += '<div class="card regalo" id="bRegalo"><h2>🎁 Regala una experiencia</h2>' +
+        '<p class="muted" style="margin:0">Una gift card de ' + esc(V.nombre) + ' para un masaje, un facial o lo que elija quien la recibe. Vale para cualquier servicio del spa.</p>' +
+        (V.whatsapp ? '<div class="btns">' + [20000, 40000, 60000].map((m) => '<a class="btn small alt" target="_blank" rel="noopener" data-gc="' + m + '" href="' + pedir(m) + '">' + C.plata(m) + '</a>').join('') +
+          '<a class="btn small gris" target="_blank" rel="noopener" data-gc="otro" href="' + pedir(0) + '">Otro monto</a></div>'
+          : '<p class="muted chico" style="margin:8px 0 0">Pídela directamente en el spa.</p>') + '</div>';
+    }
     const mios = misTokens().filter((x) => new Date(x.fin || x.inicio) > Date.now() - 86400e3);
     if (mios.length) {
       html += '<div class="sec-tit">🗓️ Tus reservas en este celular</div><div class="card"><ul class="list">' + mios.map((x) =>
@@ -142,16 +152,12 @@
     if (!barberoSel || !barbero(barberoSel) || (barberoSel !== '*' && !barbero(barberoSel).reservable)) {
       barberoSel = reservables().length > 1 ? '*' : (reservables()[0] || {}).id || null;
     }
-    const cats = [...new Set(V.servicios.map((s) => s.categoria || ''))];
     let html = '<div class="paso"><span class="n">1</span><b>Elige tus servicios</b></div>';
     if (!V.servicios.length) html += '<div class="card empty"><span class="ico">' + (K.rubro === 'spa' ? '🌿' : '✂️') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
-    cats.forEach((cat) => {
-      if (cat) html += '<div class="sec-tit">' + esc(cat) + '</div>';
-      html += V.servicios.filter((s) => (s.categoria || '') === cat).map((s) =>
-        '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : '✂️') + '</span>' +
+    html += Rubro.servicios(V.servicios, (s) =>
+        '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : (K.rubro === 'spa' ? Rubro.catEmoji(s.categoria) : '✂️')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + '</b><span class="sub muted">' + durServ(s) + ' min' + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</span></div>' +
-        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><button class="small ' + (carro.has(s.id) ? 'ok' : 'alt') + '">' + (carro.has(s.id) ? '✓' : '+ Agregar') + '</button></div></div>').join('');
-    });
+        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><button class="small ' + (carro.has(s.id) ? 'ok' : 'alt') + '">' + (carro.has(s.id) ? '✓' : '+ Agregar') + '</button></div></div>', { abiertas: catsAbiertas, carro });  // 🌿 spa: categorías plegables
     html += '<div class="paso"><span class="n">2</span><b>Elige ' + K.t('tu_barbero') + '</b></div><div class="barberos">';
     if (reservables().length > 1) html += '<button class="barb' + (barberoSel === '*' ? ' on' : '') + '" data-b="*"><span class="av">🎲</span>El que esté libre<small>más horas</small></button>';
     html += V.barberos.map((x) => '<button class="barb' + (barberoSel === x.id ? ' on' : '') + (x.reservable ? '' : ' cerrada') + '" data-b="' + x.id + '">' + C.avatar(x) +
@@ -160,6 +166,7 @@
     html += '<div class="paso"><span class="n">3</span><b>Elige día y hora</b></div><div class="dias" id="tira"></div><div class="card" id="slots"></div>' +
       '<p class="muted chico">Abono para reservar: <b>' + C.plata(V.abono) + '</b> (se descuenta del total). ' + esc(K.texto('reserva_pago')) + '</p>';
     el.innerHTML = html;
+    Rubro.recordarCats(el, catsAbiertas);
     el.querySelectorAll('.serv').forEach((x) => x.onclick = () => { const id = x.dataset.s; if (carro.has(id)) carro.delete(id); else carro.add(id); pintarReservar(); });
     el.querySelectorAll('[data-b]').forEach((x) => x.onclick = () => {
       const id = x.dataset.b;
