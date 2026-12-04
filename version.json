@@ -1,6 +1,6 @@
 {
-  "version": "3.90",
+  "version": "3.91",
   "bd": "3.31",
-  "notas": "🎨 Ícono: el ingreso y la barra de arriba muestran el ícono nuevo de la app (o tu logo si lo subiste); las otras apps de CodeFix se ven con su ícono real.",
+  "notas": "🔎 Buscar y filtrar: Clientes (cuenta, marca, último barbero, fecha y orden), Caja (medio, tipo, barbero), Productos, Gift cards, Servicios, Calificaciones y Mis horas del cliente con la misma barra.",
   "funcion": "1.4"
 }
