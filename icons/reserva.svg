@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reserva con abono">
+  <title>Reserva con abono</title>
+  <defs>
+    <radialGradient id="f" cx="30%" cy="22%" r="95%">
+      <stop offset="0" stop-color="#2a3a8c"/><stop offset=".55" stop-color="#121a44"/><stop offset="1" stop-color="#0b1020"/>
+    </radialGradient>
+    <linearGradient id="m" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f0a92b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#f)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- calendario -->
+    <rect x="96" y="120" width="290" height="270" rx="40" fill="#ffffff" fill-opacity=".08" stroke="#ffffff" stroke-width="22"/>
+    <path d="M96 196h290" stroke="#ffffff" stroke-width="22"/>
+    <path d="M168 88v64M314 88v64" stroke="#ffffff" stroke-width="24"/>
+    <!-- ✓ -->
+    <path d="M168 288l46 46 92-92" stroke="#5be3a2" stroke-width="30"/>
+  </g>
+  <!-- moneda -->
+  <circle cx="370" cy="372" r="78" fill="#0b1020"/>
+  <circle cx="370" cy="372" r="64" fill="url(#m)"/>
+  <circle cx="370" cy="372" r="48" fill="none" stroke="#b8741a" stroke-opacity=".55" stroke-width="6"/>
+  <path d="M392 344c-6-8-14-11-24-11-13 0-23 7-23 18 0 24 49 13 49 39 0 11-10 19-25 19-11 0-20-4-26-12M369 322v100" fill="none" stroke="#7a4a0c" stroke-width="10" stroke-linecap="round"/>
+</svg>
