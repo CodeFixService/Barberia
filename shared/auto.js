@@ -6,6 +6,7 @@
    Sin { admin } se mira CFX_AYUDA.esAdmin() (núcleo ayuda.js). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CodeFixAuto) return;
   const K = 'cfx:auto:', LISTA = 'cfx:actualizada';
   const ocupado = () => !!document.querySelector('dialog[open], .modal:not([hidden]), .velo, .cfx-mv') ||
@@ -24,9 +25,9 @@
     d.id = 'cfxAutoUpd'; d.setAttribute('role', 'status');
     d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:2147480000;width:min(420px,calc(100vw - 24px));box-sizing:border-box;' +
       'display:flex;gap:10px;align-items:center;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.22);padding:12px 12px 12px 14px;border-radius:14px;font:500 14px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35)';
-    d.innerHTML = '<div style="flex:1;min-width:0"><b style="display:block">🔄 Versión nueva</b><span style="opacity:.8;font-size:13px">v' + String(version).replace(/[^0-9.]/g, '') + ' · toma segundos</span></div>' +
-      '<button type="button" data-si style="flex:none;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#111827;font:700 14px system-ui,sans-serif;cursor:pointer">🔄 Actualizar</button>' +
-      '<button type="button" data-no aria-label="Después" style="flex:none;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#fff;font-size:18px;cursor:pointer">✕</button>';
+    d.innerHTML = '<div style="flex:1;min-width:0"><b style="display:block">' + IC('🔄 ', 'refrescar') + 'Versión nueva</b><span style="opacity:.8;font-size:13px">v' + String(version).replace(/[^0-9.]/g, '') + ' · toma segundos</span></div>' +
+      '<button type="button" data-si style="flex:none;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#111827;font:700 14px system-ui,sans-serif;cursor:pointer">' + IC('🔄 ', 'refrescar') + 'Actualizar</button>' +
+      '<button type="button" data-no aria-label="Después" style="flex:none;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#fff;font-size:18px;cursor:pointer">' + IC('✕', 'cerrar', 'solo') + '</button>';
     d.querySelector('[data-si]').onclick = (ev) => {
       ev.target.disabled = true; ev.target.textContent = 'Actualizando…';
       try { sessionStorage.setItem(LISTA, version); } catch (e) { /* sin storage */ }

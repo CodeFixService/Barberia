@@ -5,9 +5,13 @@
    · cerrada  → este equipo se cerró desde otro: se borra la sesión guardada y vuelve al ingreso.
    · exceso   → ya hay tantos equipos abiertos como el tope: ventana "elige cuál cerrar" (no se puede saltar; sin elegir, el servidor la corta a los 10 min).
    Se vuelve a revisar al volver a la app después de 5 minutos. Ver y cerrar equipos: ⚙️ Mi cuenta → Avanzado → 📱 Mis equipos (ayuda.js).
-   API: CFX_EQUIPOS.dispositivo() · CFX_EQUIPOS.nombre() · CFX_EQUIPOS.revisar() */
+   G164 b: ✏️ cada equipo con su nombre (cfx_equipo_nombrar, en Mis equipos) y 📱 MÁS EQUIPOS a la venta por cantidad:
+   CFX_EQUIPOS.tienda(el, { rpc, alCambiar }) pinta la tarjeta "Más equipos conectados" (🧩 Módulos de cada app y ⚙️ Mis equipos):
+   elegir cuántos (+1 a +20), precio por equipo (con descuento Premium), mensual/anual → CFX_PAGOS con el producto 'equipos_N'.
+   API: CFX_EQUIPOS.dispositivo() · CFX_EQUIPOS.nombre() · CFX_EQUIPOS.revisar() · CFX_EQUIPOS.tienda() */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_EQUIPOS || !window.fetch) return;
   const orig = window.fetch.bind(window), vistos = {};
   let ultimo = null, cuando = 0, abierta = null;
@@ -98,10 +102,10 @@
       const v = document.createElement('dialog'); v.className = 'cfx-eq'; abierta = v;
       v.addEventListener('cancel', (e) => e.preventDefault());
       const otros = (j.equipos || []).filter((x) => !x.este);
-      v.innerHTML = '<div class="cfx-eq-c" role="alertdialog" aria-modal="true" aria-labelledby="cfxEqT"><h2 id="cfxEqT">📱 Tienes ' + otros.length + ' equipos abiertos</h2>' +
+      v.innerHTML = '<div class="cfx-eq-c" role="alertdialog" aria-modal="true" aria-labelledby="cfxEqT"><h2 id="cfxEqT">' + IC('📱 ', 'celular') + 'Tienes ' + otros.length + ' equipos abiertos</h2>' +
         '<p>Tu cuenta se puede usar en ' + esc(j.tope) + ' equipos a la vez. Elige cuál cerrar para entrar en este (' + esc(nombre()) + ').</p><ul class="cfx-eq-l">' +
         otros.map((x) => '<li><div><b>' + esc(x.nombre) + '</b><small>Último uso: ' + esc(hace(x.visto)) + '</small></div><button type="button" data-eq="' + esc(x.sesion) + '">Cerrar</button></li>').join('') +
-        '</ul><p class="cfx-eq-e" role="status"></p><button type="button" class="cfx-eq-no" data-eq-no>No entrar en este equipo</button></div>';
+        '</ul>' + (j.venta ? '<p>' + IC('💡 ', 'ampolleta') + '¿Necesitas más? El dueño del negocio suma equipos en ⚙️ Ajustes → 🧩 Módulos → 📱 Más equipos.</p>' : '') + '<p class="cfx-eq-e" role="status"></p><button type="button" class="cfx-eq-no" data-eq-no>No entrar en este equipo</button></div>';
       v.onclick = async (ev) => {
         const b = ev.target.closest('[data-eq], [data-eq-no]'); if (!b) return;
         v.querySelectorAll('button').forEach((x) => { x.disabled = true; });
@@ -122,5 +126,63 @@
     };
     if (document.body) montar(); else addEventListener('DOMContentLoaded', montar);
   }
-  window.CFX_EQUIPOS = { dispositivo, nombre, revisar, hace };
+  // ---------- G164 b · 📱 Más equipos conectados (tarjeta de venta) ----------
+  const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+  const fechaC = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
+  function estiloT() {
+    if (document.getElementById('cfx-eqt-css')) return;
+    const s = document.createElement('style'); s.id = 'cfx-eqt-css';
+    s.textContent = '.cfx-eqt{box-sizing:border-box;border:2px solid var(--brand,var(--cfx-acento,#2563eb));border-radius:16px;padding:14px;background:var(--cfx-tarjeta,#fff);color:var(--cfx-texto,inherit);display:grid;gap:10px;min-width:0}' +
+      '.cfx-eqt *{box-sizing:border-box}.cfx-eqt h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cfx-eqt p{margin:0;font-size:14px;line-height:1.45}' +
+      '.cfx-eqt-tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--brand,var(--cfx-acento,#2563eb));color:#fff}.cfx-eqt-sub{opacity:.78;font-size:13px!important}' +
+      '.cfx-eqt-chips{display:flex;gap:6px;flex-wrap:wrap}.cfx-eqt-chips button{flex:1 1 0;min-width:64px;min-height:44px;border-radius:12px;border:1px solid var(--cfx-borde,rgba(100,116,139,.35));background:var(--cfx-campo,transparent);color:inherit;font:inherit;font-weight:700;cursor:pointer;position:relative}' +
+      '.cfx-eqt-chips button.on{border:2px solid var(--brand,var(--cfx-acento,#2563eb));background:var(--cfx-fondo-2,rgba(37,99,235,.08))}.cfx-eqt-chips small{display:block;font-size:10.5px;font-weight:800;opacity:.85}' +
+      '.cfx-eqt-paso{display:flex;align-items:center;gap:8px}.cfx-eqt-paso button{width:44px;height:44px;border-radius:50%;border:1px solid var(--cfx-borde,rgba(100,116,139,.35));background:var(--cfx-campo,transparent);color:inherit;font:inherit;font-size:22px;font-weight:700;cursor:pointer;flex:none}' +
+      '.cfx-eqt-paso b{flex:1;text-align:center;font-size:18px}.cfx-eqt-per{display:flex;gap:6px;background:var(--cfx-fondo-2,rgba(100,116,139,.12));border-radius:12px;padding:4px}' +
+      '.cfx-eqt-per button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}.cfx-eqt-per button.on{background:var(--cfx-tarjeta,#fff);box-shadow:0 1px 4px rgba(0,0,0,.12)}' +
+      '.cfx-eqt-total{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.cfx-eqt-total b{font-size:24px}.cfx-eqt-antes{text-decoration:line-through;opacity:.6;font-size:13px;margin-left:6px}' +
+      '.cfx-eqt-ok{border-radius:12px;padding:8px 10px;background:rgba(22,163,74,.14);font-weight:600;font-size:13.5px}.cfx-eqt-pro{border-radius:12px;padding:8px 10px;background:rgba(217,162,27,.16);font-size:13px}' +
+      '.cfx-eqt-comprar{min-height:48px;border-radius:12px;border:0;background:var(--brand,var(--cfx-acento,#2563eb));color:#fff;font:inherit;font-weight:800;font-size:16px;cursor:pointer;width:100%}.cfx-eqt-comprar:disabled{opacity:.55;cursor:default}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  // CFX_EQUIPOS.tienda(el, { rpc, alCambiar }) → { cargar }. rpc(fn, args) de la app (devuelve los datos o lanza error). Sin venta o sin negocio: no pinta nada.
+  function tienda(el, o) {
+    o = o || {}; let D = null, n = 0, anual = false;
+    const lista = (k) => [1, 3, 5].filter((x) => x <= D.max);
+    function pintar() {
+      if (!el) return;
+      if (!D || !D.venta) { el.innerHTML = ''; el.hidden = true; return; }
+      el.hidden = false; estiloT();
+      if (!n) n = D.extra ? D.extra : Math.min(3, D.max);
+      const meses = anual ? D.anual_meses : 1, total = D.precio * n * meses, totalLista = D.lista * n * meses;
+      const quedan = D.base + n, sub = D.extra ? 'Quedas con ' + quedan + ' equipos por cuenta (hoy ' + D.tope + ').' : 'Cada cuenta de tu negocio podrá usar ' + quedan + ' equipos a la vez (hoy ' + D.tope + ').';
+      el.innerHTML = '<div class="cfx-eqt"><h3>' + IC('📱 ', 'celular') + 'Más equipos conectados <span class="cfx-eqt-tag">Nuevo</span></h3>' +
+        '<p>Hoy cada cuenta usa hasta <b>' + esc(D.tope) + '</b> equipos a la vez (tienes ' + esc(D.abiertos) + ' abiertos). Suma el celular de la caja, la tablet del mostrador o el computador de la oficina: sin compartir claves ni cerrar sesión.</p>' +
+        (D.extra ? '<p class="cfx-eqt-ok">' + IC('✅ ', 'ok', 'verde') + 'Tienes +' + esc(D.extra) + ' equipos ' + (D.origen === 'regalo' ? 'de regalo' : 'activos') + ' hasta el ' + esc(fechaC(D.hasta)) + '. Renueva o cambia la cantidad: los días que te quedan se respetan.</p>' : '') +
+        '<div class="cfx-eqt-chips" role="group" aria-label="Cuántos equipos más">' + lista().map((x) => '<button type="button" data-eqn="' + x + '" class="' + (x === n ? 'on' : '') + '">+' + x + (x === 3 ? '<small>' + IC('⭐ ', 'estrella', 'oro') + 'Más elegido</small>' : x === 1 ? '<small>Para partir</small>' : '<small>Equipo grande</small>') + '</button>').join('') + '</div>' +
+        '<div class="cfx-eqt-paso"><button type="button" data-eqm="-1" aria-label="Uno menos">−</button><b>+' + n + (n === 1 ? ' equipo' : ' equipos') + '</b><button type="button" data-eqm="1" aria-label="Uno más">+</button></div>' +
+        '<p class="cfx-eqt-sub">' + esc(sub) + '</p>' +
+        '<div class="cfx-eqt-per" role="group" aria-label="Forma de pago"><button type="button" data-eqp="m" class="' + (anual ? '' : 'on') + '">Mensual</button><button type="button" data-eqp="a" class="' + (anual ? 'on' : '') + '">Anual · ' + (12 - D.anual_meses) + ' meses gratis</button></div>' +
+        '<div class="cfx-eqt-total"><span><b>' + pesos(total) + '</b>' + (anual ? '/año' : '/mes') + (D.descuento ? '<span class="cfx-eqt-antes">' + pesos(totalLista) + '</span>' : '') + '</span><span class="cfx-eqt-sub">' + pesos(D.precio) + ' por equipo al mes</span></div>' +
+        (D.descuento ? '<p class="cfx-eqt-pro">' + IC('⭐ ', 'estrella', 'oro') + 'Eres Premium: pagas ' + esc(D.descuento) + '% menos.</p>' : D.descuento_pro ? '<p class="cfx-eqt-pro">' + IC('⭐ ', 'estrella', 'oro') + 'Con Premium pagas ' + esc(D.descuento_pro) + '% menos en equipos y módulos.</p>' : '') +
+        (D.dueno ? '<button type="button" class="cfx-eqt-comprar" data-eqc>' + (D.extra === n ? IC('🔁 ', 'repetir') + 'Renovar +' + n : 'Sumar ' + n + (n === 1 ? ' equipo' : ' equipos')) + ' · ' + pesos(total) + '</button>'
+          : '<p class="cfx-eqt-sub">Solo el dueño del negocio puede sumar equipos.</p>') +
+        '<p class="cfx-eqt-sub">Se activan apenas se confirma tu pago. Sirven para todas las cuentas de tu negocio. Si no renuevas, vuelves a ' + esc(D.base) + ' equipos y nada se borra.</p></div>';
+    }
+    async function cargar() {
+      try { D = await o.rpc('cfx_equipos_venta'); if (D && D.error) D = null; } catch (x) { D = null; }  // app sin el SQL del G164 b: no se muestra
+      pintar(); return D;
+    }
+    if (el) el.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-eqn],[data-eqm],[data-eqp],[data-eqc]'); if (!b || !D) return;
+      if (b.dataset.eqn) { n = +b.dataset.eqn; return pintar(); }
+      if (b.dataset.eqm) { n = Math.max(1, Math.min(D.max, n + +b.dataset.eqm)); return pintar(); }
+      if (b.dataset.eqp) { anual = b.dataset.eqp === 'a'; return pintar(); }
+      if (!window.CFX_PAGOS) return window.CFX_DIALOGO && window.CFX_DIALOGO.avisar('No se pudo abrir el pago. Recarga la app.');
+      window.CFX_PAGOS.abrir({ rpc: o.rpc, producto: { clave: 'equipos_' + n, nombre: '📱 ' + n + (n === 1 ? ' equipo más' : ' equipos más'), mensual: D.precio * n, anual: D.precio * n * D.anual_meses, links: null },
+        alPagar: async () => { await cargar(); if (o.alCambiar) o.alCambiar(D); } });
+    });
+    return { cargar, datos: () => D };
+  }
+  window.CFX_EQUIPOS = { dispositivo, nombre, revisar, hace, tienda };
 })();

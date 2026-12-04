@@ -1,5 +1,6 @@
 /* CodeFix · Núcleo · Detalles de pantalla iguales en todas las apps (mismo archivo en cada repositorio; Cerebro no lo usa).
    G42a ⬆️ Subir: al pasar el 30% de lo que se puede bajar (página o ventana) aparece un botón redondo; toca → sube suave.
+   G179 ⬆️ Solo tras bajar más de una pantalla y nunca encima de algo tocable (botón, link, campo, tarjeta): ahí se esconde.
    G150 📌 Títulos: ya NO se quedan fijos (G42k/G149 retirados): bajan con la página como vienen de fábrica.
         window.CFX_FIJO.arriba() = dónde termina la barra de arriba (lo usa el aviso emergente).
    G42c ✋ Ordenar a gusto: mantener presionado un elemento de una lista marcada y arrastrarlo arriba o abajo. Se guarda por usuario.
@@ -37,12 +38,30 @@
     if (caja && !vale(caja)) caja = null;
     const e = caja || pagina(), alto = caja ? caja.clientHeight : innerHeight;
     const max = e.scrollHeight - alto, y = e.scrollTop;
-    const on = max > alto * 0.5 && y > max * 0.3 && !d.querySelector('dialog[open]');
+    let on = max > alto * 0.5 && y > Math.max(alto, max * 0.3) && !d.querySelector('dialog[open]');  // G179: recién tras bajar una pantalla
     if (on) {
       if (!btn.isConnected) d.body.appendChild(btn);
       raiz.style.setProperty('--cfx-subir-b', (caja ? 20 : sobreCarro()) + 'px');  // G146: sobre el menú y sobre el 🛒 (nunca debajo)
+      if (tapa()) on = false;  // G179: no se pone encima de un botón o tarjeta; vuelve apenas queda libre
     }
     btn.classList.toggle('on', on);
+  }
+  // G179: ¿hay algo tocable bajo el lugar del ↑? (con 6px de aire). Tarjetas o zonas grandes (más de 140px de alto) no cuentan.
+  const TOCABLE = 'button, a[href], input, select, textarea, summary, label, [role=button], [role=tab], [onclick]';
+  function tapa() {
+    const q = btn.getBoundingClientRect(); if (!q.width) return false;
+    const a = 6, x1 = q.left - a, x2 = q.right + a, y1 = q.top - a - 12, y2 = q.bottom + a;  // -12: el ↑ sube 12px al aparecer
+    for (const [x, y] of [[x1, y1], [x2, y1], [x1, y2], [x2, y2], [(x1 + x2) / 2, (y1 + y2) / 2], [x1, (y1 + y2) / 2], [(x1 + x2) / 2, y1]]) {
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      for (const e of d.elementsFromPoint(x, y)) {
+        if (e === btn || btn.contains(e) || e === d.body || e === raiz) continue;
+        if (e.closest('.cfx-carro-f, nav.cfx-barra')) break;
+        const c = e.closest(TOCABLE) || (getComputedStyle(e).cursor === 'pointer' ? e : null);
+        if (c && c.getBoundingClientRect().height <= 140) return true;
+        break;  // solo cuenta lo que está más arriba en ese punto
+      }
+    }
+    return false;
   }
   let raf = 0;
   addEventListener('scroll', (ev) => {
@@ -381,7 +400,7 @@
           '<span class="ca-txt"><b>' + escH(a.t) + '</b><small>' + escH(abierta ? (o.titulo || 'Elige una opción') : (o.aviso || 'Toca para cambiar')) + '</small></span><span class="ca-flecha" aria-hidden="true"></span></button>' +
         (abierta ? '<div class="ca-lista" role="listbox">' + L.map((x) => { const on = String(x.id) === String(a.id); return '<div class="ca-fila' + (on ? ' on' : '') + '">' +
             '<button type="button" class="ca-op" role="option" aria-selected="' + on + '" data-' + dato + '="' + escH(x.id) + '">' + fig(x) +
-              '<span class="ca-txt"><b>' + escH(x.t) + '</b>' + (x.sub ? '<small>' + escH(x.sub) + '</small>' : '') + '</span>' + (on ? '<span class="ca-ok" aria-hidden="true">✓</span>' : '') + '</button>' +
+              '<span class="ca-txt"><b>' + escH(x.t) + '</b>' + (x.sub ? '<small>' + escH(x.sub) + '</small>' : '') + '</span>' + (on ? '<span class="ca-ok" aria-hidden="true">' + (window.CodeFixIconos ? window.CodeFixIconos.ic('check', 'solo') : '✓') + '</span>' : '') + '</button>' +
             (o.extra ? (o.extra(x, st.editando) || '') : '') + '</div>'; }).join('') + (o.pie ? (o.pie(st.editando) || '') : '') + '</div>' : '') + '</div>';
       const sin = (i) => { const s2 = d.createElement('span'); s2.className = 'ca-img sin'; i.replaceWith(s2); };
       cont.querySelectorAll('img.ca-img').forEach((i) => { if (i.complete && !i.naturalWidth) sin(i); else i.onerror = () => sin(i); });
@@ -563,7 +582,7 @@
   function hoja(tit, html) {
     if (abierta) abierta.close();
     const g = d.createElement('dialog'); g.className = 'cfx-el';
-    g.innerHTML = '<div role="document"><div class="cfx-el-asa"></div><div class="cfx-el-cab"><b>' + esc(tit) + '</b><button type="button" class="cfx-el-x" data-x aria-label="Cerrar">✕</button></div>' + html + '</div>';
+    g.innerHTML = '<div role="document"><div class="cfx-el-asa"></div><div class="cfx-el-cab"><b>' + esc(tit) + '</b><button type="button" class="cfx-el-x" data-x aria-label="Cerrar">' + (window.CodeFixIconos ? window.CodeFixIconos.ic('cerrar', 'solo') : '✕') + '</button></div>' + html + '</div>';
     (d.body || d.documentElement).appendChild(g);
     g.addEventListener('click', (ev) => { if (ev.target === g || ev.target.closest('[data-x]')) g.close(); });
     g.addEventListener('close', () => { g.remove(); if (abierta === g) abierta = null; });

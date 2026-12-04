@@ -8,6 +8,7 @@
 //                                               perfil.razon, rut, cambios, envios, sin_retracto (2.58; las apps que no lo pasan quedan igual).
 //   CodeFixVitrina.editor(nodo, perfil, { politicas })  dibuja los campos; CodeFixVitrina.leer(nodo) devuelve el objeto para guardar.
 (function () {
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CodeFixVitrina) return;
   const esc = (s) => window.CFX_ESC(s);  // seguro.js (núcleo)
   const B = 'var(--brand, #2563eb)';
@@ -33,8 +34,12 @@
     .pf-pill.ok{background:color-mix(in srgb,#16a34a 14%,var(--card));color:#15803d;border-color:color-mix(in srgb,#16a34a 35%,var(--line))}
     .pf-pill.no{background:color-mix(in srgb,#dc2626 12%,var(--card));color:#b91c1c;border-color:color-mix(in srgb,#dc2626 30%,var(--line))}
     .pf-desc{margin:0;white-space:pre-line;overflow-wrap:anywhere}
-    .pf-info{display:flex;flex-direction:column;gap:6px;font-size:14px}
-    .pf-info a,.pf-info span{color:inherit;text-decoration:none;display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}
+    /* G184 (QA 0.11 de Despega): cada línea (📍 🕒 ✉️ 📅) con el mismo espacio ícono–texto y el mismo tamaño de letra. */
+    .pf-info{display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
+    .pf-info>*{color:inherit;text-decoration:none;display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere;font-size:inherit}
+    .pf-info>.muted{color:var(--muted)}
+    .pf-info>*>.ic-e{margin:0;height:1.4em;vertical-align:0}
+    .pf-info>*>span:not(.ic-e){display:block;min-width:0}
     .pf-info a:hover{color:${B}}
     .pf-acc{display:flex;flex-wrap:wrap;gap:8px}
     .pf-acc .btn,.pf-acc button{flex:1 1 140px;min-height:42px;border-radius:12px}
@@ -57,29 +62,29 @@
     const p = t.perfil || {}, partes = [];
     const logo = /^data:image\/|^https:/.test(t.logo || '') ? ' style="background-image:url(&quot;' + esc(t.logo) + '&quot;)"' : '';
     const pills = [];
-    if (t.vacaciones_hasta) pills.push('<span class="pf-pill no">🌴 De vacaciones hasta el ' + esc(fecha(t.vacaciones_hasta, { day: 'numeric', month: 'long' })) + '</span>');
-    else if (t.abierto === false) pills.push('<span class="pf-pill no">🔴 Cerrado ahora · puedes pedir igual</span>');
-    else if (t.abierto) pills.push('<span class="pf-pill ok">🟢 Abierto</span>');
-    if (t.estrellas && t.estrellas.total) pills.push('<span class="pf-pill">⭐ ' + Number(t.estrellas.promedio).toLocaleString('es-CL') + ' · ' + t.estrellas.total + ' calificaciones</span>');
+    if (t.vacaciones_hasta) pills.push('<span class="pf-pill no">' + IC('🌴 ', 'planta', 'verde') + 'De vacaciones hasta el ' + esc(fecha(t.vacaciones_hasta, { day: 'numeric', month: 'long' })) + '</span>');
+    else if (t.abierto === false) pills.push('<span class="pf-pill no">' + IC('🔴 ', 'punto', 'rojo') + 'Cerrado ahora · puedes pedir igual</span>');
+    else if (t.abierto) pills.push('<span class="pf-pill ok">' + IC('🟢 ', 'punto', 'verde') + 'Abierto</span>');
+    if (t.estrellas && t.estrellas.total) pills.push('<span class="pf-pill">' + IC('⭐ ', 'estrella', 'oro') + Number(t.estrellas.promedio).toLocaleString('es-CL') + ' · ' + t.estrellas.total + ' calificaciones</span>');
     // G154 ✓ Negocio verificado (CM → Control → 🪪 aprobó su cédula): check azul junto al nombre + píldora, para que el cliente confíe.
-    if (t.verificado) pills.unshift('<span class="pf-pill ok pf-verif-p">✅ Identidad verificada</span>');
+    if (t.verificado) pills.unshift('<span class="pf-pill ok pf-verif-p">' + IC('✅ ', 'ok', 'verde') + 'Identidad verificada</span>');
     partes.push('<div class="pf-pills">' + pills.join('') + '</div>');
     if (t.vacaciones_hasta && t.vacaciones_msg) partes.push('<p class="pf-desc muted">' + esc(t.vacaciones_msg) + '</p>');
     if (p.descripcion) partes.push('<p class="pf-desc">' + esc(p.descripcion) + '</p>');
     const info = [];
     const dir = [p.direccion, p.comuna].filter(Boolean).join(', ');
     if (dir) info.push('<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dir) + '" target="_blank" rel="noopener">📍 <span>' + esc(dir) + '</span></a>');
-    if (t.horario) info.push('<span>🕒 <span>' + esc(t.horario) + '</span></span>');
-    if (p.correo) info.push('<a href="mailto:' + esc(p.correo) + '">✉️ <span>' + esc(p.correo) + '</span></a>');
-    if (t.desde) info.push('<span class="muted">📅 <span>Tienda desde ' + esc(fecha(t.desde, { month: 'long', year: 'numeric' })) + '</span></span>');
+    if (t.horario) info.push('<span>' + IC('🕒 ', 'reloj') + '<span>' + esc(t.horario) + '</span></span>');
+    if (p.correo) info.push('<a href="mailto:' + esc(p.correo) + '">' + IC('✉️ ', 'correo') + '<span>' + esc(p.correo) + '</span></a>');
+    if (t.desde) info.push('<span class="muted">' + IC('📅 ', 'calendario') + '<span>Tienda desde ' + esc(fecha(t.desde, { month: 'long', year: 'numeric' })) + '</span></span>');
     if (info.length) partes.push('<div class="pf-info">' + info.join('') + '</div>');
     // G141 a: redes con ícono (t.redes = las nuevas de 🔗 Mis redes; si no hay, las de antes del perfil). data-pf-redes: la página las refresca con CodeFixVitrina.redes.publico.
     partes.push('<div class="pf-red" data-pf-redes>' + redes.botones(conViejas(t.redes, redes.deViejas(p)), { titulo: 'Síguenos' }) + '</div>');
     if (t.politicas) partes.push(politicas(t, p, dir));
     const tel = String(t.telefono || '').replace(/\D/g, '');
     const wa = 'https://wa.me/' + tel + (t.wa_texto ? '?text=' + encodeURIComponent(t.wa_texto) : '');
-    partes.push('<div class="pf-acc">' + (tel ? '<a class="btn ok" href="' + esc(wa) + '" target="_blank" rel="noopener">💬 WhatsApp</a>' : '') +
-      '<button type="button" class="alt" data-pf="compartir">🔗 Compartir tienda</button></div>');
+    partes.push('<div class="pf-acc">' + (tel ? '<a class="btn ok" href="' + esc(wa) + '" target="_blank" rel="noopener">' + IC('💬 ', 'chat') + 'WhatsApp</a>' : '') +
+      '<button type="button" class="alt" data-pf="compartir">' + IC('🔗 ', 'compartir') + 'Compartir tienda</button></div>');
     nodo.innerHTML = '<section class="pf"><div class="pf-ban"></div><div class="pf-cab"><div class="pf-logo"' + logo + '>' + (logo ? '' : esc((t.empresa || '?').charAt(0).toUpperCase())) +
       '</div><div class="pf-nom"><h2>' + esc(t.empresa || 'Tienda') + (t.verificado ? '<span class="pf-verif" role="img" aria-label="Negocio verificado" title="Negocio verificado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/></svg></span>' : '') + '</h2>' + (t.rubro ? '<div class="muted">' + esc(t.rubro) + '</div>' : '') + '</div></div>' +
       '<div class="pf-cuerpo">' + partes.join('') + '</div></section>';
@@ -101,13 +106,13 @@
   function politicas(t, p, dir) {
     const sec = (h, x) => '<h4>' + h + '</h4><p>' + x + '</p>';
     const quien = [p.razon || t.empresa, p.rut ? 'RUT ' + p.rut : '', dir].filter(Boolean).map(esc).join(' · ');
-    return '<details class="pf-pol" id="politicas"><summary>📄 Cambios, devoluciones y garantía</summary>' +
-      sec('🏪 Quién vende', quien + (p.correo ? '<br>' + esc(p.correo) : '')) +
-      (p.cambios ? sec('🔁 Cambios y devoluciones', esc(p.cambios)) : '') +
-      (p.envios ? sec('🚚 Envíos', esc(p.envios)) : '') +
-      sec('↩️ Derecho a retracto', p.sin_retracto ? 'En compras por internet esta tienda no acepta el retracto (Ley 19.496, art. 3 bis).'
+    return '<details class="pf-pol" id="politicas"><summary>' + IC('📄 ', 'documento') + 'Cambios, devoluciones y garantía</summary>' +
+      sec(IC('🏪 ', 'tienda') + 'Quién vende', quien + (p.correo ? '<br>' + esc(p.correo) : '')) +
+      (p.cambios ? sec(IC('🔁 ', 'repetir') + 'Cambios y devoluciones', esc(p.cambios)) : '') +
+      (p.envios ? sec(IC('🚚 ', 'camion') + 'Envíos', esc(p.envios)) : '') +
+      sec(IC('↩️ ', 'volver') + 'Derecho a retracto', p.sin_retracto ? 'En compras por internet esta tienda no acepta el retracto (Ley 19.496, art. 3 bis).'
         : 'Si compras por internet tienes 10 días desde que recibes el producto para arrepentirte: lo devuelves sin uso y con su embalaje, y te devuelven el dinero (Ley 19.496, art. 3 bis).') +
-      sec('🛡️ Garantía legal', 'Si el producto viene con falla tienes 6 meses desde que lo recibes para elegir cambio, reparación o devolución del dinero (Ley 19.496, art. 21).') +
+      sec(IC('🛡️ ', 'escudo') + 'Garantía legal', 'Si el producto viene con falla tienes 6 meses desde que lo recibes para elegir cambio, reparación o devolución del dinero (Ley 19.496, art. 21).') +
       '</details>';
   }
 
@@ -126,7 +131,7 @@
     // G141 a: con o.rpc las redes van en la caja 🔗 (pega el link → ícono). Los 4 campos de antes quedan escondidos con su valor (nada se pierde).
     const conRedes = !!(o && o.rpc), RED4 = ['instagram', 'facebook', 'tiktok', 'web'];
     const campoV = (c) => conRedes && RED4.includes(c[0]) ? '<input type="hidden" data-pf="' + c[0] + '" value="' + esc(p[c[0]]) + '">' : campo(c);
-    nodo.innerHTML = CAMPOS.map(campoV).join('') + (conRedes ? '<h3 style="margin:18px 0 6px">🔗 Tus redes</h3><div data-pf-redes-ed></div>' : '') + (o && o.politicas ? '<h3 style="margin:18px 0 0">📄 Políticas de la tienda</h3>' +
+    nodo.innerHTML = CAMPOS.map(campoV).join('') + (conRedes ? '<h3 style="margin:18px 0 6px">' + IC('🔗 ', 'enlace') + 'Tus redes</h3><div data-pf-redes-ed></div>' : '') + (o && o.politicas ? '<h3 style="margin:18px 0 0">' + IC('📄 ', 'documento') + 'Políticas de la tienda</h3>' +
       '<p class="muted" style="margin:4px 0 0;font-size:13px">La ley pide mostrarlas en la venta por internet. El retracto y la garantía legal ya salen solos.</p>' +
       POL.map(campo).join('') + '<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-pf="sin_retracto" style="width:auto"' + (p.sin_retracto ? ' checked' : '') +
       '> No acepto retracto en compras por internet</label>' : '');
@@ -217,7 +222,7 @@
     let h = leido || BASE_H(), modo = h.slice(0, 5).every((d) => JSON.stringify(d) === JSON.stringify(h[0])) ? 'rapido' : 'dias', tocado = false;
     const tiempos = (k, d) => (d || [['09:00', '19:00']]).map(([a, b], j) => '<div class="fo-t"><span>' + (j ? 'y de' : 'de') + '</span><input type="time" data-k="' + k + '" data-j="' + j + '" data-x="a" value="' + a + '" aria-label="Abre ' + k + '">' +
       '<span>a</span><input type="time" data-k="' + k + '" data-j="' + j + '" data-x="b" value="' + b + '" aria-label="Cierra ' + k + '">' +
-      (j ? '<button type="button" class="alt fo-x" data-quita="' + k + '" aria-label="Quitar segundo tramo">✕</button>' : '') + '</div>').join('') +
+      (j ? '<button type="button" class="alt fo-x" data-quita="' + k + '" aria-label="Quitar segundo tramo">' + IC('✕', 'cerrar', 'solo') + '</button>' : '') + '</div>').join('') +
       ((d || []).length < 2 ? '<button type="button" class="alt fo-x" data-suma="' + k + '">＋ colación (2.º tramo)</button>' : '');
     const fila = (k, nombre, d) => '<div class="fo-dia" data-fila="' + k + '"><b>' + nombre + '</b><label><input type="checkbox" data-ab="' + k + '"' + (d ? ' checked' : '') + '> Abierto</label>' +
       (d ? tiempos(k, d) : '<span class="muted" style="font-size:13px">Cerrado</span>') + '</div>';
@@ -229,13 +234,13 @@
       const malo = h.findIndex((d) => d && d.some(([a, b]) => !a || !b || a === b));
       c.querySelector('.fo-err').textContent = malo >= 0 ? '⚠️ Revisa ' + DIAS[malo] + ': la hora de abrir y cerrar no pueden ser iguales. Hasta corregir queda el horario anterior.' : '';
       const txt = horarioTexto(h);
-      c.querySelector('.fo-ver').innerHTML = '👀 Así lo ven tus clientes: <b>' + esc(txt || 'Sin horario') + '</b>';
+      c.querySelector('.fo-ver').innerHTML = IC('👀 ', 'ojo') + 'Así lo ven tus clientes: <b>' + esc(txt || 'Sin horario') + '</b>';
       if (malo < 0 && tocado) { campo.value = txt; emitir(campo); }
     }
     function pintar() {
-      c.innerHTML = '<div class="fo-tabs"><button type="button" class="' + (modo === 'rapido' ? '' : 'alt') + '" data-modo="rapido">⚡ Rápido</button><button type="button" class="' + (modo === 'dias' ? '' : 'alt') + '" data-modo="dias">📅 Día por día</button></div>' +
+      c.innerHTML = '<div class="fo-tabs"><button type="button" class="' + (modo === 'rapido' ? '' : 'alt') + '" data-modo="rapido">' + IC('⚡ ', 'rayo') + 'Rápido</button><button type="button" class="' + (modo === 'dias' ? '' : 'alt') + '" data-modo="dias">' + IC('📅 ', 'calendario') + 'Día por día</button></div>' +
         grupos().map(([k, n, d]) => fila(k, n, d)).join('') + '<p class="fo-ver"></p><p class="fo-err"></p>' +
-        (campo.value.trim() ? '<button type="button" class="alt fo-x" data-borra style="margin-top:8px">🗑️ Quitar horario</button>' : '');
+        (campo.value.trim() ? '<button type="button" class="alt fo-x" data-borra style="margin-top:8px">' + IC('🗑️ ', 'basura') + 'Quitar horario</button>' : '');
       escribir();
     }
     c.addEventListener('click', (e) => {
@@ -257,7 +262,7 @@
     if (viejo && !leido) {
       // Texto escrito a mano que no se entiende: se muestra tal cual y se ofrece pasarlo (no se toca hasta que la persona cambie algo).
       c.innerHTML = '<p class="muted" style="margin:0 0 6px;font-size:13px">Tu horario está escrito como texto:</p><p class="fo-viejo">' + esc(viejo) + '</p>' +
-        '<button type="button" data-pasar>📅 Pasar a días y horas</button>';
+        '<button type="button" data-pasar>' + IC('📅 ', 'calendario') + 'Pasar a días y horas</button>';
       c.querySelector('[data-pasar]').onclick = (e) => { e.stopPropagation(); pintar(); };
     } else pintar();
   }
@@ -309,7 +314,7 @@
       '<div><label for="' + id + 'r">RUT del titular <span class="fo-ok" data-rutok></span></label><input id="' + id + 'r" data-t="rut" maxlength="12" value="' + esc(t.rut || '') + '" placeholder="12.345.678-5"></div>' +
       '<div><label for="' + id + 'm">Nombre del titular</label><input id="' + id + 'm" data-t="titular" maxlength="60" value="' + esc(t.titular || '') + '" placeholder="Como sale en el banco"></div>' +
       '<div><label for="' + id + 'c">Correo (para avisar)</label><input id="' + id + 'c" data-t="correo" type="email" inputmode="email" maxlength="80" value="' + esc(t.correo || '') + '" placeholder="pagos@tunegocio.cl"></div></div>' +
-      '<p class="fo-ver" style="white-space:pre-line"></p><p class="fo-err"></p>' + (o.opcional ? '<button type="button" class="alt fo-x" data-texto style="margin-top:8px">✏️ Volver a texto libre</button>' : '');
+      '<p class="fo-ver" style="white-space:pre-line"></p><p class="fo-err"></p>' + (o.opcional ? '<button type="button" class="alt fo-x" data-texto style="margin-top:8px">' + IC('✏️ ', 'lapiz') + 'Volver a texto libre</button>' : '');
     const leerT = () => { const r = {}; c.querySelectorAll('[data-t]').forEach((x) => { r[x.dataset.t] = x.value.trim(); }); return r; };
     function escribir(tocado) {
       const r = leerT(), e = [];
@@ -320,7 +325,7 @@
       if (r.tipo === 'CuentaRUT' && !r.numero && r.rut && rutOk(r.rut)) r.numero = r.rut.replace(/\D/g, '').slice(0, -1);
       const txt = transfTexto(r);
       c.querySelector('.fo-err').textContent = e.length ? '⚠️ Revisa: ' + e.join(', ') + '. Hasta corregir quedan los datos anteriores.' : '';
-      c.querySelector('.fo-ver').innerHTML = '👀 Tu cliente verá:<br><b>' + esc(txt || '(sin datos)') + '</b>';
+      c.querySelector('.fo-ver').innerHTML = IC('👀 ', 'ojo') + 'Tu cliente verá:<br><b>' + esc(txt || '(sin datos)') + '</b>';
       if (tocado && !e.length) { campo.value = txt; emitir(campo); }
     }
     c.addEventListener('input', () => escribir(true));
@@ -459,28 +464,28 @@
   async function editorRedes(nodo, o) {
     if (!nodo) return; o = o || {}; estilosR();
     let D = { lista: [], dueno: true };
-    nodo.innerHTML = '<p class="muted">⏳ Cargando…</p>';
+    nodo.innerHTML = '<p class="muted">' + IC('⏳ ', 'arena') + 'Cargando…</p>';
     const P = !!o.persona;  // G142 c: las MÍAS (barbero, mecánico), no las del negocio
-    try { D = await o.rpc(P ? 'cfx_redes_persona_mias' : 'cfx_redes_mias') || D; } catch (e) { nodo.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; return; }
+    try { D = await o.rpc(P ? 'cfx_redes_persona_mias' : 'cfx_redes_mias') || D; } catch (e) { nodo.innerHTML = '<p class="muted">' + IC('⚠️ ', 'alerta', 'ambar') + esc(e.message || e) + '</p>'; return; }
     const viejas = limpiar(o.viejas), guardada = limpiar(D.lista).some((x) => !x.auto);
     let L = conViejas(D.lista, viejas);
     let pend = null, cambio = !guardada && L.length > 0;  // G144 d: WhatsApp del registro / redes de antes → listo para guardar
     const toast = (t) => (window.CFX_AVISO ? CFX_AVISO(t) : window.Core && Core.toast ? Core.toast(t) : null);
     const pintar = () => {
       const fila = (x, i) => '<div class="cfx-re-fila" style="--cfx-red-c:' + RED[x.red][1] + '"><i>' + RED[x.red][2] + '</i><b>' + esc(RED[x.red][0]) + '<br><span class="muted" style="font-weight:600">' + esc(nombreDe(x)) + '</span></b>' +
-        (D.dueno ? (i ? '<button type="button" class="alt small" data-re="sube" data-i="' + i + '" aria-label="Subir">↑</button>' : '') + '<button type="button" class="alt small" data-re="quita" data-i="' + i + '" aria-label="Quitar ' + esc(RED[x.red][0]) + '">✕</button>' : '') + '</div>';
+        (D.dueno ? (i ? '<button type="button" class="alt small" data-re="sube" data-i="' + i + '" aria-label="Subir">↑</button>' : '') + '<button type="button" class="alt small" data-re="quita" data-i="' + i + '" aria-label="Quitar ' + esc(RED[x.red][0]) + '">' + IC('✕', 'cerrar', 'solo') + '</button>' : '') + '</div>';
       nodo.innerHTML = '<div class="cfx-re">' + (D.dueno ? '<label for="cfxReIn"><b>Pega el link de tu perfil</b></label><p class="muted" style="margin:2px 0 6px;font-size:13px">Instagram, TikTok, Facebook, YouTube, WhatsApp, X, Threads, LinkedIn… La reconocemos sola.</p>' +
         '<div class="cfx-re-in"><input id="cfxReIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="instagram.com/tutienda o @tutienda"><button type="button" class="ok" data-re="suma">➕ Agregar</button></div>' +
         '<p class="cfx-re-det" id="cfxReDet" aria-live="polite"></p><div class="cfx-re-ch" id="cfxReCh" hidden></div>' : '<p class="muted">Solo el dueño cambia las redes. Así se ven en la página del negocio:</p>') +
         '<div style="margin-top:10px">' + (L.length ? L.map(fila).join('') : '<p class="muted">Aún no agregas redes.</p>') + '</div>' +
-        (L.length ? '<p style="margin:14px 0 6px;font-weight:800">' + (P ? '👀 Así se ven junto a tu nombre' : '👀 Así se ve en tu página') + '</p>' + botones(L) : '') +
-        (D.dueno ? '<button type="button" class="ok" data-re="guarda" style="width:100%;margin-top:12px;min-height:46px"' + (cambio ? '' : ' disabled') + '>💾 Guardar mis redes</button>' : '') + '</div>';
+        (L.length ? '<p style="margin:14px 0 6px;font-weight:800">' + (P ? IC('👀 ', 'ojo') + 'Así se ven junto a tu nombre' : IC('👀 ', 'ojo') + 'Así se ve en tu página') + '</p>' + botones(L) : '') +
+        (D.dueno ? '<button type="button" class="ok" data-re="guarda" style="width:100%;margin-top:12px;min-height:46px"' + (cambio ? '' : ' disabled') + '>' + IC('💾 ', 'guardar') + 'Guardar mis redes</button>' : '') + '</div>';
       const inp = nodo.querySelector('#cfxReIn'); if (!inp) return;
       inp.oninput = () => {
         const d = detectar(inp.value), det = nodo.querySelector('#cfxReDet'), ch = nodo.querySelector('#cfxReCh'); pend = d;
         ch.hidden = !(d && !d.red && d.usuario);
         ch.innerHTML = ch.hidden ? '' : Object.keys(URLDE).map((k) => '<button type="button" class="alt" data-re="usu" data-r="' + k + '" style="--cfx-red-c:' + RED[k][1] + '">' + esc(RED[k][0]) + '</button>').join('');
-        det.innerHTML = !d ? '' : d.red ? '<span style="color:' + RED[d.red][1] + '">' + RED[d.red][2].replace('width="22" height="22"', 'width="16" height="16" style="vertical-align:-3px"') + '</span> <b>' + esc(RED[d.red][0]) + '</b> · ' + esc(d.nombre) + (d.aviso ? '<br>⚠️ ' + esc(d.aviso) : ' ✓') : '⚠️ ' + esc(d.aviso || '');
+        det.innerHTML = !d ? '' : d.red ? '<span style="color:' + RED[d.red][1] + '">' + RED[d.red][2].replace('width="22" height="22"', 'width="16" height="16" style="vertical-align:-3px"') + '</span> <b>' + esc(RED[d.red][0]) + '</b> · ' + esc(d.nombre) + (d.aviso ? '<br>' + IC('⚠️', 'alerta', 'ambar en') + ' ' + esc(d.aviso) : ' ' + IC('✓', 'check', 'en')) : IC('⚠️ ', 'alerta', 'ambar') + esc(d.aviso || '');
       };
       inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sumar(); } };
     };

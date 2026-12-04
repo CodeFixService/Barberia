@@ -7,6 +7,7 @@
    CFX_RESPALDO.planilla(nodo, o)   → G118: ⬇️ planilla del rubro · ⬆️ subir/💬 pegar · vista previa · ✅ confirmar (ver abajo). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_RESPALDO) return;
   const enc = new TextEncoder();
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -212,35 +213,35 @@
       '\nPrimera fila = los títulos. Una fila por cada uno. Ejemplo:\n' + encab.join(';') + '\n' + (o.ejemplos || []).slice(0, 2).map((r) => o.cols.map((c) => r[c.k] == null ? '' : r[c.k]).join(';')).join('\n') +
       '\nDevuélvemela como texto para copiar (sin explicaciones).';
     nodo.innerHTML = '<div class="cfx-pl"><p class="muted" style="margin:0;font-size:13px">1) Descarga la planilla, 2) llénala en Excel o Google Sheets, 3) súbela. Si ya existe (mismo ' + E((o.cols.find((c) => c.k === (o.clave || o.cols[0].k)) || {}).t || 'nombre') + '), ' + (o.soloCrear ? 'no se toca' : 'se <b>actualiza</b>') + '; nunca se borra nada.</p>' +
-      '<div class="cfx-pl-b"><button type="button" class="alt" data-pl="bajar">⬇️ Descargar planilla</button>' +
-      '<label class="btn" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:0;cursor:pointer">⬆️ Subir planilla<input type="file" data-pl="arch" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>' +
-      '<details><summary>🤖 Pídele a Claude que te la llene</summary><p class="muted" style="font-size:13px;margin:6px 0">Copia esto, pégalo en Claude con tu lista (fotos, texto, lo que tengas) y pega aquí lo que te responda.</p>' +
-      '<pre>' + E(textoClaude) + '</pre><button type="button" class="alt" data-cfx-copiar="' + E(textoClaude) + '">📋 Copiar texto para Claude</button>' +
-      '<textarea data-pl="txt" placeholder="Pega aquí lo que te dio Claude (o tu planilla copiada)" style="margin-top:8px"></textarea><button type="button" class="alt" data-pl="leer">👀 Ver qué se carga</button></details>' +
+      '<div class="cfx-pl-b"><button type="button" class="alt" data-pl="bajar">' + IC('⬇️ ', 'bajar') + 'Descargar planilla</button>' +
+      '<label class="btn" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:0;cursor:pointer">' + IC('⬆️ ', 'subir') + 'Subir planilla<input type="file" data-pl="arch" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label></div>' +
+      '<details><summary>' + IC('🤖 ', 'bot') + 'Pídele a Claude que te la llene</summary><p class="muted" style="font-size:13px;margin:6px 0">Copia esto, pégalo en Claude con tu lista (fotos, texto, lo que tengas) y pega aquí lo que te responda.</p>' +
+      '<pre>' + E(textoClaude) + '</pre><button type="button" class="alt" data-cfx-copiar="' + E(textoClaude) + '">' + IC('📋 ', 'portapapeles') + 'Copiar texto para Claude</button>' +
+      '<textarea data-pl="txt" placeholder="Pega aquí lo que te dio Claude (o tu planilla copiada)" style="margin-top:8px"></textarea><button type="button" class="alt" data-pl="leer">' + IC('👀 ', 'ojo') + 'Ver qué se carga</button></details>' +
       '<div data-pl="vista"></div></div>';
     const vista = nodo.querySelector('[data-pl="vista"]');
     let actual = null;
     const bajarErrores = (L) => window.CFX_RESPALDO.excel((o.archivo || 'planilla') + '-con-errores', { Errores: L.map((x) => Object.assign({ Fila: x.fila, Error: x.e.join(', ') }, Object.fromEntries(o.cols.map((c) => [c.t, x.d[c.k] == null ? '' : x.d[c.k]])))) });
     function mostrar(filas) {
       const r = interpretar(filas, o);
-      if (r.falta.length) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">⚠️ No encontré la columna ' + E(r.falta.join(', ')) + '. Usa la planilla descargada (⬇️) o pon esos títulos en la primera fila.</div>'; return; }
-      if (!r.L.length) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">⚠️ La planilla no tiene filas con datos.</div>'; return; }
-      if (r.L.length > max) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">⚠️ Son ' + r.L.length + ' filas: el máximo es ' + max + ' por vez. Divide la planilla.</div>'; return; }
+      if (r.falta.length) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + 'No encontré la columna ' + E(r.falta.join(', ')) + '. Usa la planilla descargada (' + IC('⬇️', 'bajar', 'en') + ') o pon esos títulos en la primera fila.</div>'; return; }
+      if (!r.L.length) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + 'La planilla no tiene filas con datos.</div>'; return; }
+      if (r.L.length > max) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + 'Son ' + r.L.length + ' filas: el máximo es ' + max + ' por vez. Divide la planilla.</div>'; return; }
       let buenas = r.L.filter((x) => !x.e.length); const malas = r.L.filter((x) => x.e.length);
       const act = buenas.filter((x) => o.existe && o.existe(x.d)).length, nuevas = buenas.length - act;
       // soloCrear (ej: clientes con saldo): los que ya están no se tocan.
       if (o.soloCrear) buenas = buenas.filter((x) => !(o.existe && o.existe(x.d)));
       actual = { buenas, malas };
-      vista.innerHTML = '<div class="cfx-pl-res"><b>' + [nuevas ? '🆕 Se crean ' + nuevas : '', act ? (o.soloCrear ? '⏭️ ' + act + ' ya están (no se tocan)' : '🔄 se actualizan ' + act) : '', malas.length ? '<span class="cfx-pl-err">⚠️ ' + malas.length + ' con error</span>' : ''].filter(Boolean).join(' · ') + '</b>' +
+      vista.innerHTML = '<div class="cfx-pl-res"><b>' + [nuevas ? IC('🆕 ', 'chispa') + 'Se crean ' + nuevas : '', act ? (o.soloCrear ? IC('⏭️ ', 'siguiente') + act + ' ya están (no se tocan)' : IC('🔄 ', 'refrescar') + 'se actualizan ' + act) : '', malas.length ? '<span class="cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + malas.length + ' con error</span>' : ''].filter(Boolean).join(' · ') + '</b>' +
         (malas.length ? '<ul>' + malas.slice(0, 30).map((x) => '<li>Fila ' + x.fila + ': ' + E(x.e.join(', ')) + '</li>').join('') + '</ul><p class="muted" style="font-size:13px;margin:6px 0 0">Las filas con error no se cargan: corrígelas y vuelve a subir (no se duplican).</p>' : '') +
-        '<div class="cfx-pl-b" style="margin-top:8px">' + (buenas.length ? '<button type="button" data-pl="ok">✅ Confirmar ' + buenas.length + '</button>' : '') +
-        (malas.length ? '<button type="button" class="alt" data-pl="errs">⬇️ Bajar filas con error</button>' : '') + '<button type="button" class="alt" data-pl="cancelar">Cancelar</button></div></div>';
+        '<div class="cfx-pl-b" style="margin-top:8px">' + (buenas.length ? '<button type="button" data-pl="ok">' + IC('✅ ', 'ok', 'verde') + 'Confirmar ' + buenas.length + '</button>' : '') +
+        (malas.length ? '<button type="button" class="alt" data-pl="errs">' + IC('⬇️ ', 'bajar') + 'Bajar filas con error</button>' : '') + '<button type="button" class="alt" data-pl="cancelar">Cancelar</button></div></div>';
       vista.scrollIntoView && vista.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     nodo.addEventListener('change', async (e) => {
       if (e.target.dataset.pl !== 'arch') return;
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try { mostrar(await window.CFX_RESPALDO.leer(f)); } catch (er) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">⚠️ ' + E(er.message) + '</div>'; }
+      try { mostrar(await window.CFX_RESPALDO.leer(f)); } catch (er) { vista.innerHTML = '<div class="cfx-pl-res cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + E(er.message) + '</div>'; }
     });
     nodo.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-pl]'); if (!b) return;
@@ -254,11 +255,11 @@
         try {
           const r = (await o.guardar(actual.buenas.map((x) => Object.assign({ _fila: x.fila }, x.d)))) || {};
           const er = r.errores || [];
-          vista.innerHTML = '<div class="cfx-pl-res"><b class="cfx-pl-ok">✅ Listo: ' + [(r.creados || 0) + ' creados', (r.actualizados || 0) + ' actualizados'].join(' · ') + '</b>' +
-            (er.length ? '<p class="cfx-pl-err" style="margin:6px 0 0">⚠️ ' + er.length + ' no se cargaron:</p><ul>' + er.slice(0, 30).map((x) => '<li>Fila ' + E(x.fila) + ': ' + E(x.msg) + '</li>').join('') + '</ul>' : '') + '</div>';
+          vista.innerHTML = '<div class="cfx-pl-res"><b class="cfx-pl-ok">' + IC('✅ ', 'ok', 'verde') + 'Listo: ' + [(r.creados || 0) + ' creados', (r.actualizados || 0) + ' actualizados'].join(' · ') + '</b>' +
+            (er.length ? '<p class="cfx-pl-err" style="margin:6px 0 0">' + IC('⚠️ ', 'alerta', 'ambar') + er.length + ' no se cargaron:</p><ul>' + er.slice(0, 30).map((x) => '<li>Fila ' + E(x.fila) + ': ' + E(x.msg) + '</li>').join('') + '</ul>' : '') + '</div>';
           actual = null;
           if (o.listo) o.listo(r);
-        } catch (er) { b.disabled = false; b.textContent = antes; vista.insertAdjacentHTML('beforeend', '<p class="cfx-pl-err">⚠️ ' + E(er.message) + ' — no se cargó nada, prueba de nuevo.</p>'); }
+        } catch (er) { b.disabled = false; b.textContent = antes; vista.insertAdjacentHTML('beforeend', '<p class="cfx-pl-err">' + IC('⚠️ ', 'alerta', 'ambar') + E(er.message) + ' — no se cargó nada, prueba de nuevo.</p>'); }
       }
     });
   }

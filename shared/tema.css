@@ -324,9 +324,11 @@ input::placeholder, textarea::placeholder { text-overflow: ellipsis; opacity: .7
 .cfx-desliza { overflow-x: auto !important; flex-wrap: nowrap !important; scrollbar-width: none; scroll-snap-type: x proximity; }
 .cfx-desliza::-webkit-scrollbar { display: none; }
 .cfx-desliza > * { flex: none !important; scroll-snap-align: center; }  /* G181: la opción elegida queda al medio */
-.cfx-desliza.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
-.cfx-desliza.cfx-d-izq { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px); mask-image: linear-gradient(90deg, transparent, #000 22px); }
-.cfx-desliza.cfx-d-izq.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+/* G180 (QA 0.2): difuminado más ancho (44 px) para que se note que la tira sigue; la pestaña tocada se corre fuera de él (ayuda.js verEntera). */
+.cfx-desliza { --cfx-difu: 44px; }
+.cfx-desliza.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--cfx-difu)), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - var(--cfx-difu)), transparent); }
+.cfx-desliza.cfx-d-izq { -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cfx-difu)); mask-image: linear-gradient(90deg, transparent, #000 var(--cfx-difu)); }
+.cfx-desliza.cfx-d-izq.cfx-d-der { -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--cfx-difu), #000 calc(100% - var(--cfx-difu)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--cfx-difu), #000 calc(100% - var(--cfx-difu)), transparent); }
 /* Botones: el texto en una línea y el ícono al centro con el texto. */
 button, .btn, a.btn, .chip { align-items: center; }
 .chip, .seg > button, .tabs > button, .cp-tabs > button { white-space: nowrap; }
@@ -396,6 +398,12 @@ nav.tabs.sub, [role=tablist], [data-cfx-pestanas], .seg, .segs, .seg2, .tabs2, n
 
 /* G58 🎨 Íconos parejos: el azul de los íconos es el color de la app, y con "Colores a tu gusto → Íconos" cambian TODOS
    (menús, títulos, tarjetas, pestañas y botones sin relleno). Verde, rojo y ámbar siguen diciendo bien/mal/ojo. */
+/* QA 1.1 · Ícono escrito en el código (<span class="ic-e"><svg><use href="#ic-carro"/></svg></span>): mismo tamaño y línea
+   que el que pone iconos.js, ya desde que se dibuja la página (antes de que cargue el script). */
+.ic-e { display: inline-flex; align-items: center; justify-content: center; vertical-align: -.17em; margin-right: .4em; flex: none; line-height: 1; }
+.ic-e.solo, .ic-e.en { margin-right: 0; }
+.ic-e svg { width: 1.12em; height: 1.12em; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic-e.verde { color: #16a34a; } .ic-e.rojo { color: #dc2626; } .ic-e.ambar { color: #d97706; } .ic-e.oro { color: #f59e0b; } .ic-e.gris { color: #94a3b8; }
 html .ic-e.azul { color: var(--brand, var(--marca, #2563eb)); }
 html.cfx-col-ico .ic-e:not(.verde):not(.rojo):not(.ambar):not(.oro) { color: var(--cfx-icono) !important; }
 html.cfx-col-ico :is(button, .btn, .chip, [role=tab]):not(.ghost):not(.lnk):not(.alt):not(.sec):not(.cfx-fila):not(:is(nav.tabs, .seg, .segs, .tabs2) button:not(.on):not(.activo)) .ic-e:not(.verde):not(.rojo):not(.ambar):not(.oro) { color: inherit !important; }

@@ -3,6 +3,7 @@
    en el Centro de Mando → Control → Verificaciones; las fotos se borran al revisarlas. Usa el estilo de pagos.js (.cfx-pago). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_VERIFICAR) return;
   const esc = (s) => window.CFX_ESC(s);  // seguro.js (núcleo)
   const rutOk = (r) => {
@@ -47,17 +48,17 @@
     let e = null;
     try { e = await o.rpc('cfx_verif_estado'); } catch (x) { caja.innerHTML = '<p class="cp-err">' + esc(x.message) + '</p><button type="button" data-x>Cerrar</button>'; return; }
     if (e && e.estado !== 'rechazada') {
-      caja.innerHTML = '<h2>🪪 Verificación</h2><div class="cp-ok">' + (e.estado === 'aprobada' ? '✅ Tu identidad está verificada.' : '⏳ Tu verificación está en revisión. Te avisamos apenas la revisemos.') + '</div><button type="button" data-x style="width:100%">Cerrar</button>';
+      caja.innerHTML = '<h2>' + IC('🪪 ', 'carnet') + 'Verificación</h2><div class="cp-ok">' + (e.estado === 'aprobada' ? IC('✅ ', 'ok', 'verde') + 'Tu identidad está verificada.' : IC('⏳ ', 'arena') + 'Tu verificación está en revisión. Te avisamos apenas la revisemos.') + '</div><button type="button" data-x style="width:100%">Cerrar</button>';
       return;
     }
     const fotos = {};
     const pintar = () => {
-      caja.innerHTML = '<h2>🪪 Verifica tu identidad</h2><p>Así tus clientes saben que eres una persona real. Las fotos solo las ve el administrador y se borran apenas las revisa.</p>' +
+      caja.innerHTML = '<h2>' + IC('🪪 ', 'carnet') + 'Verifica tu identidad</h2><p>Así tus clientes saben que eres una persona real. Las fotos solo las ve el administrador y se borran apenas las revisa.</p>' +
         (e && e.estado === 'rechazada' ? '<div class="cp-err">La anterior fue rechazada: ' + esc(e.motivo || '') + '</div>' : '') +
         '<label for="cvRut">RUT (sin el dígito final: lo calculamos)</label><input id="cvRut" inputmode="numeric" placeholder="12.345.678" value="' + esc(o._rutIn || '') + '"><p class="sub" id="cvRutV">' + esc(o._rut ? 'Tu RUT: ' + o._rut : '') + '</p>' +
         '<label for="cvDoc">N° de documento (en tu cédula)</label><input id="cvDoc" placeholder="Ej: 123.456.789" value="' + esc(o._doc || '') + '">' +
         [['frente', 'Cédula: frente'], ['reverso', 'Cédula: reverso'], ['selfie', 'Selfie con tu cédula']].map((f) =>
-          '<label for="cv' + f[0] + '">' + f[1] + (fotos[f[0]] ? ' ✓' : '') + '</label><input id="cv' + f[0] + '" data-f="' + f[0] + '" type="file" accept="image/*"' + (f[0] === 'selfie' ? ' capture="user"' : ' capture="environment"') + '>').join('') +
+          '<label for="cv' + f[0] + '">' + f[1] + (fotos[f[0]] ? ' ' + IC('✓', 'check', 'en') : '') + '</label><input id="cv' + f[0] + '" data-f="' + f[0] + '" type="file" accept="image/*"' + (f[0] === 'selfie' ? ' capture="user"' : ' capture="environment"') + '>').join('') +
         '<p class="cp-err" id="cvErr"></p><button type="button" class="cp-si" data-enviar style="width:100%">Enviar</button><button type="button" data-x style="width:100%;margin-top:10px">Ahora no</button>';
     };
     pintar();
@@ -74,7 +75,7 @@
       b.disabled = true; b.textContent = 'Enviando…';
       try {
         await o.rpc('cfx_verif_enviar', { p_rut: o._rut, p_documento: o._doc || '', p_frente: fotos.frente, p_reverso: fotos.reverso, p_selfie: fotos.selfie });
-        caja.innerHTML = '<h2>✅ ¡Enviada!</h2><div class="cp-ok">Te avisamos apenas la revisemos.</div><button type="button" data-x style="width:100%">Cerrar</button>';
+        caja.innerHTML = '<h2>' + IC('✅ ', 'ok', 'verde') + '¡Enviada!</h2><div class="cp-ok">Te avisamos apenas la revisemos.</div><button type="button" data-x style="width:100%">Cerrar</button>';
       } catch (x) { err.textContent = (x && x.message) || String(x); b.disabled = false; b.textContent = 'Enviar'; }
     });
   }

@@ -1900,22 +1900,26 @@
     const r = on.getBoundingClientRect(), rx = x.getBoundingClientRect();
     x.scrollLeft += r.left - rx.left - (rx.width - r.width) / 2; marcarTira(x);  // G181: la elegida parte al medio
   }
-
-  // G181 (Josué): la opción que tocas queda SIEMPRE al medio de la tira. Solo se corre la tira, nunca la página.
-  function alMedio(x, b) {
+  // G180 (QA 0.2) · La pestaña que tocas queda ENTERA a la vista, fuera del difuminado de la orilla (antes "Esperan…" seguía cortada).
+  //   Si la tira se volvió a dibujar al tocar, se muestra la elegida de cada tira visible. Solo se corre la tira, nunca la página.
+  const DIFU = 44;
+  function verEntera(x, b, suave) {
     const r = b.getBoundingClientRect(), rx = x.getBoundingClientRect();
     if (!rx.width || x.scrollWidth <= x.clientWidth + 4) return;
+    // G181 (Josué): la opción que tocas queda SIEMPRE al medio de la tira (antes solo se asomaba si estaba cortada).
     const d = (r.left + r.width / 2) - (rx.left + rx.width / 2);
     if (Math.abs(d) < 2) return marcarTira(x);
-    x.scrollTo({ left: x.scrollLeft + d, behavior: 'smooth' }); setTimeout(() => marcarTira(x), 400);
+    x.scrollTo({ left: x.scrollLeft + d, behavior: suave ? 'smooth' : 'auto' });
+    setTimeout(() => marcarTira(x), suave ? 400 : 0);
   }
   document.addEventListener('click', (e) => {
+    // composedPath: la app pudo redibujar la tira en su onclick (el botón ya no está en la página, p. ej. Caja → categorías).
     const ruta = e.composedPath ? e.composedPath() : [], i = ruta.findIndex((n) => n.classList && n.classList.contains('cfx-desliza'));
     if (i < 1) return;
     const x = ruta[i], b = ruta[i - 1];
     setTimeout(() => {
-      if (b.isConnected && b.parentElement === x && b.offsetParent) return alMedio(x, b);
-      (x.isConnected ? [x] : document.querySelectorAll('.cfx-desliza')).forEach((t) => { if (!t.offsetParent) return; const on = [...t.children].find((h) => h.matches(PEST_ON)); if (on) alMedio(t, on); });
+      if (b.isConnected && b.parentElement === x && b.offsetParent) return verEntera(x, b, true);
+      (x.isConnected ? [x] : document.querySelectorAll('.cfx-desliza')).forEach((t) => { if (!t.offsetParent) return; const on = [...t.children].find((h) => h.matches(PEST_ON)); if (on) verEntera(t, on, true); });
     }, 60);
   });
   // ---------- Avisos: se borran deslizando hacia el lado (sin ✕) y se juntan los de abajo ----------
@@ -2627,7 +2631,7 @@
       z.innerHTML = '<div class="cfx-pf">' +
         '<div class="cfx-pf-caja"><b>🔔 Notificaciones en este celular</b><div class="cfx-pf-fila"><span data-push>Revisando…</span><button type="button" data-pf="push">Activar</button></div>' +
           '<button type="button" data-pf="probar" hidden>🔔 Probar aviso</button></div>' +
-        (R ? '<div class="cfx-pf-caja" data-eq-caja><b>📱 Mis equipos</b><small data-eq-txt>Revisando…</small><div data-eq-l></div></div>' : '') +
+        (R ? '<div class="cfx-pf-caja" data-eq-caja><b>📱 Mis equipos</b><small data-eq-txt>Revisando…</small><div data-eq-l></div><div data-eq-venta hidden></div></div>' : '') +
         (P.clave ? '<div class="cfx-pf-caja"><b>🔑 Cambiar contraseña</b><input data-c1 type="password" autocomplete="new-password" placeholder="Contraseña nueva (mín. 6)"><input data-c2 type="password" autocomplete="new-password" placeholder="Repítela">' +
           '<button type="button" data-pf="clave">Cambiar contraseña</button></div>' : '') +
         (R ? '<div class="cfx-pf-caja"><b>🔒 PIN de la app</b><small data-pin-txt>Pide 4 a 6 números al abrir la app.</small><div style="position:relative"><input data-pin type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="PIN nuevo (4 a 6 números)"></div>' +
@@ -2645,12 +2649,21 @@
         const L = (r && r.equipos) || [], t = q('[data-eq-txt]'), l = q('[data-eq-l]'); if (!t || !l) return;
         const H = window.CFX_EQUIPOS ? window.CFX_EQUIPOS.hace : () => '';
         t.textContent = r && r.error ? r.error : (r && r.tope ? L.length + ' de ' + r.tope + ' equipos abiertos. Si no reconoces uno, ciérralo y cambia tu contraseña.' : L.length + ' equipos abiertos (sin tope).');
-        l.innerHTML = L.map((x) => '<div class="cfx-pf-fila"><span><b>' + esc(x.nombre) + '</b><br><small>' + (x.este ? '✅ Este equipo' : 'Último uso: ' + esc(H(x.visto))) + '</small></span>' +
-          (x.este ? '' : '<button type="button" data-pf="eqcerrar" data-s="' + esc(x.sesion) + '">Cerrar</button>') + '</div>').join('');
+        // G164 b ✏️: cada equipo con su nombre ("Caja del local"); abajo, el automático ("Chrome · Android").
+        l.innerHTML = L.map((x) => '<div class="cfx-pf-fila"><span><b>' + esc(x.nombre) + '</b><br><small>' + (x.este ? '✅ Este equipo' : 'Último uso: ' + esc(H(x.visto))) + (x.propio && x.tipo ? ' · ' + esc(x.tipo) : '') + '</small></span>' +
+          '<button type="button" data-pf="eqnombre" data-s="' + esc(x.sesion) + '" data-n="' + esc(x.propio || '') + '" aria-label="Ponerle nombre">✏️</button>' +
+          (x.este ? '' : '<button type="button" data-pf="eqcerrar" data-s="' + esc(x.sesion) + '">Cerrar</button>') + '</div>').join('') +
+          (L.some((x) => x.este && !x.propio) ? '<small>✏️ Ponle nombre a este equipo (ej. "Caja del local") para reconocerlo fácil.</small>' : '');
       }).catch(() => { const c = q('[data-eq-caja]'); if (c) c.hidden = true; });
       eqPintar();
+      // G164 b 📱 Más equipos a la venta (núcleo equipos.js): solo se ve si esta cuenta es de un negocio y la app los vende.
+      if (R && window.CFX_EQUIPOS && window.CFX_EQUIPOS.tienda && q('[data-eq-venta]')) window.CFX_EQUIPOS.tienda(q('[data-eq-venta]'), { rpc: R, alCambiar: () => eqPintar() }).cargar();
       z.onclick = async (ev) => {
         const b = ev.target.closest('[data-pf]'); if (!b) return; const a = b.dataset.pf;
+        if (a === 'eqnombre') {  // G164 b ✏️
+          const v = window.CFX_DIALOGO ? await window.CFX_DIALOGO.pedir('✏️ Nombre de este equipo (ej. "Caja del local", "Celular de Ana"). Vacío = el automático.', b.dataset.n || '', { si: 'Guardar' }) : null;
+          if (v === null || v === undefined) return;
+          if (await listo(async () => { const r = await R('cfx_equipo_nombrar', { p_sesion: b.dataset.s, p_nombre: String(v).slice(0, 40) }); if (r && r.error) throw new Error(r.error); }, '✏️ Nombre guardado', b)) eqPintar(); return; }
         if (a === 'eqcerrar') { const nom = b.closest('.cfx-pf-fila').querySelector('b').textContent;
           if (!(await (window.CFX_DIALOGO ? window.CFX_DIALOGO.confirmar('¿Cerrar la sesión en ' + nom + '? Ese equipo vuelve al ingreso.', { si: 'Cerrar sesión', peligro: true }) : true))) return;
           if (await listo(async () => { const r = await R('cfx_equipo_cerrar', { p_sesion: b.dataset.s }); if (r && r.error) throw new Error(r.error); }, '📱 Equipo cerrado', b)) eqPintar(); return; }
