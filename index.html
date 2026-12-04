@@ -97,7 +97,9 @@
   if (a) { await aSuApp(a); return; }
 
   // Barbería del enlace (?b=código) o la recordada en este celular: logo, nombre y WhatsApp.
-  let local = K.barberiaLocal();
+  // 🌐 En el dominio propio de una tienda, esa es la tienda (sin pestañas, con su nombre y rubro).
+  const deDominio = await K.tiendaDominio;
+  let local = deDominio || K.barberiaLocal();
   const codigo = params.get('b');
   // v2.0: el link o QR de la barbería abre la vista libre (reservar sin cuenta o crear la cuenta). "Entrar" trae &entrar=1.
   if (codigo && !params.get('entrar')) { location.replace(C.raiz() + 'b/?b=' + encodeURIComponent(codigo)); return; }
@@ -109,9 +111,10 @@
   const pintarRubro = (r, color) => {
     Rubro.fijar(r);
     document.querySelectorAll('#lgRubro [data-rubro]').forEach((b) => { const on = b.dataset.rubro === Rubro.rubro; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    document.title = (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería') + ' · Reserva tu hora';
+    document.title = (deDominio ? deDominio.nombre : (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería')) + ' · Reserva tu hora';
     $('lgRegistro').href = 'registro/?rubro=' + Rubro.rubro;
-    if (!local) { $('lgLogo').textContent = K.t('emoji'); if (color || Rubro.rubro === 'spa') C.aplicarColor(K.t('color')); }
+    if (!local) $('lgLogo').textContent = K.t('emoji');
+    if (color || Rubro.rubro === 'spa') C.aplicarColor(K.t('color'));  // 🌿 color de partida (el color propio de la tienda va después)
   };
   if (local && local.rubro) pintarRubro(local.rubro);
   else {

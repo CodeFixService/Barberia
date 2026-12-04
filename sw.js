@@ -33,7 +33,10 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// 🌐 Nombre de la tienda del dominio propio (lo manda la página); sin tienda, las notificaciones dicen CodeFix.cl.
+const nombreTienda = async () => { const r = await (await caches.open(META)).match('tienda'); return (r && await r.text()) || 'CodeFix.cl'; };
 self.addEventListener('message', (e) => {
+  if (e.data && e.data.tipo === 'tienda') { e.waitUntil(caches.open(META).then((c) => c.put('tienda', new Response(String(e.data.nombre || ''))))); return; }
   if (!e.data || e.data.tipo !== 'actualizar') return;
   const port = e.ports && e.ports[0];
   e.waitUntil(pedirVersion().then(instalarVersion)
@@ -68,10 +71,10 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data && e.data.text() }; }
   cfxAck(e, d);
-  e.waitUntil(self.registration.showNotification(d.title || '💈 Nuevo aviso', {
+  e.waitUntil(nombreTienda().catch(() => 'CodeFix.cl').then((n) => self.registration.showNotification(d.title || '🔔 ' + n + ' · Nuevo aviso', {
     body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/badge.png', tag: d.tag, renotify: !!d.tag,
     data: { url: d.url || '' }, vibrate: [120, 60, 120]
-  }));
+  })));
 });
 
 // Al tocar la notificación: abre la app justo donde corresponde.

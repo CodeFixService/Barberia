@@ -746,5 +746,33 @@ reset role;
 select pg_temp.ok(prueba.si($q$exists (select 1 from public.caja where servicio = '🔁 Membresía 4 sesiones' and cliente_nombre = 'Clara')$q$), 'membresía del spa = sesiones al mes (en la caja)');
 select pg_temp.ok(prueba.si($q$not exists (select 1 from public.caja where servicio like '%sesiones%' and barberia_id = (select id from public.barberias where nombre = 'Barbería Test'))$q$), 'la barbería sigue con cortes');
 
+-- 🌐 Paso 6 (bd 3.35): dominio propio por tienda.
+reset role;
+select pg_temp.ok(public.dominio_valido(' HTTPS://Reservas.SpaCalma.cl/b/?x=1 ') = 'reservas.spacalma.cl', 'el dominio se normaliza (https, ruta, mayúsculas)');
+select pg_temp.ok(public.dominio_valido('') is null, 'vacío = sin dominio');
+select pg_temp.debe_fallar($$select public.dominio_valido('no es dominio')$$, 'dominio válido');
+select pg_temp.debe_fallar($$select public.dominio_valido('mitienda.workers.dev')$$, 'no es tuyo');
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.guardar_dominio('https://reservas.spacalma.cl/') ->> 'dominio') = 'reservas.spacalma.cl', 'el dueño guarda su dominio');
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'dominio') = 'reservas.spacalma.cl', 'mi_cuenta trae el dominio');
+reset role;
+select pg_temp.como('dueno@test.cl');
+select pg_temp.debe_fallar($$select public.guardar_dominio('reservas.spacalma.cl')$$, 'ya lo usa otra tienda');
+select pg_temp.debe_fallar($$select public.guardar_dominio('www.reservas.spacalma.cl')$$, 'ya lo usa otra tienda');
+reset role;
+select pg_temp.como('ana@test.cl');
+select pg_temp.debe_fallar($$select public.guardar_dominio('ana.cl')$$, 'Solo el dueño');
+reset role;
+select pg_temp.debe_fallar($$update public.barberias set dominio = 'MAL DOMINIO' where nombre = 'Barbería Tres'$$, 'barberias_dominio_ck');
+set role anon;
+select pg_temp.ok((public.tienda_por_dominio('Reservas.SpaCalma.cl:443') ->> 'codigo') = :'spa_cod', 'la tienda se encuentra por el host (sin cuenta)');
+select pg_temp.ok((public.tienda_por_dominio('www.reservas.spacalma.cl') ->> 'rubro') = 'spa', 'también con www, y trae el rubro');
+select pg_temp.ok(public.tienda_por_dominio('desconocido.cl') is null, 'host desconocido → null (marca CodeFix.cl)');
+select pg_temp.debe_fallar($$select public.guardar_dominio('x.cl')$$, 'permission denied');
+reset role;
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.guardar_dominio('') ->> 'dominio') is null, 'el dueño lo puede quitar');
+reset role;
+
 \o
 \echo '✅ TODAS LAS PRUEBAS PASARON'

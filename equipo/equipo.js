@@ -733,7 +733,7 @@
       ['horario', '🕐', 'Horario', 'Lunes a domingo y bloqueos'],
       ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada ' + K.t('corte') + ' y tu descanso'],
       ['servicios', '✂️', 'Servicios y precios', 'Tu catálogo'],
-      ['links', '💳', 'Links de pago', 'Abono: ⚡ Mercado Pago, links y transferencia'],
+      ['links', '💳', 'Links de pago', 'Abono: ⚡ Mercado Pago, links y transferencia · 🌐 Tu dominio'],
       ['ofertas', '🏷️', 'Ofertas', 'Promos para tus clientes'],
       ['equipo', K.t('emoji'), 'Mi equipo', K.t('Barberos') + ' y permisos'],
       ['caja', '💵', 'Caja', K.t('Cortes') + ', ventas y comisiones'],
@@ -1618,7 +1618,9 @@
       '<label>Abono obligatorio si ya faltó 1 vez</label><input id="afAbono" type="number" inputmode="numeric" min="0" max="100000" placeholder="Ej: 5000" value="' + (((b.antifalta || {}).abono) || '') + '">' +
       '<label>No puede reservar solo desde la falta n.º</label><input id="afFaltas" type="number" inputmode="numeric" min="0" max="20" placeholder="Ej: 3" value="' + (((b.antifalta || {}).faltas) || '') + '">' +
       '<p class="muted chico">Bloqueado, le pedimos que te escriba por WhatsApp. Las faltas se marcan con "No vino" en la agenda.</p>' +
-      '<div class="btns"><button class="full" id="bGuardarAf">Guardar anti-falta</button></div></div>';
+      '<div class="btns"><button class="full" id="bGuardarAf">Guardar anti-falta</button></div></div>' +
+      '<div class="card" id="cDominio"></div>';  // 🌐 paso 6: dominio propio
+    dominioCard($('cDominio'), b);
     z.querySelectorAll('input[name="pagoActivo"]').forEach((r) => r.onchange = () => {
       z.querySelectorAll('[data-pago]').forEach((c) => {
         const on = c.dataset.pago === r.value;
@@ -1639,6 +1641,37 @@
     $('bGuardarAf').onclick = (ev) => C.accion(ev.target, async () => {
       yo = await K.rpc('guardar_barberia', { p: { antifalta_abono: $('afAbono').value, antifalta_faltas: $('afFaltas').value } });
     }, '✅ Anti-falta guardado');
+  }
+
+  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es CodeFix.cl. ----- */
+  function dominioCard(el, b) {
+    const cfg = window.BARB_CONFIG || {};
+    const destino = cfg.DOMINIO_DESTINO || 'tiendas.codefix.cl';  // fallback origin de Cloudflare for SaaS (ver APP.md)
+    const d = b.dominio || '';
+    const partes = d.split('.');
+    const nombreDns = partes.length > 2 ? partes.slice(0, -2).join('.') : '@';
+    el.innerHTML = '<h2>🌐 Tu dominio</h2><p class="muted chico" style="margin-top:-6px">Usa tu propia dirección (ej. <b>reservas.tunegocio.cl</b>): ahí la app y tu página de reservas muestran el nombre de ' +
+      K.t('tu_negocio') + ' en vez de CodeFix.cl.</p>' +
+      '<label for="domIn">Dominio</label><input id="domIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="reservas.tunegocio.cl" value="' + esc(d) + '">' +
+      '<div class="btns"><button class="full" id="bDomGuardar">Guardar dominio</button>' + (d ? '<button class="gris" id="bDomQuitar">Quitar</button>' : '') + '</div>' +
+      (d ? '<h3 style="margin:14px 0 6px">📋 Configura tu DNS</h3><p class="muted chico" style="margin:0 0 8px">En tu proveedor del dominio (NIC Chile, GoDaddy, Cloudflare…) crea este registro:</p>' +
+        '<ul class="list" id="domDns"><li><span class="grow">Tipo</span><b>CNAME</b></li><li><span class="grow">Nombre</span><b>' + esc(nombreDns) + '</b></li>' +
+        '<li><span class="grow">Destino</span><b data-copiar="' + esc(destino) + '">' + esc(destino) + ' 📋</b></li><li><span class="grow">TTL</span><b>Automático</b></li></ul>' +
+        (nombreDns === '@' ? '<p class="muted chico">Es el dominio raíz: tu proveedor debe permitir CNAME en la raíz (ALIAS/ANAME). Si no, usa <b>reservas.' + esc(d) + '</b> o <b>www.' + esc(d) + '</b>.</p>' : '') +
+        '<p class="muted chico">Luego avísanos para activarlo con su candado 🔒 (puede tardar hasta 24 h). Quedará: <b>https://' + esc(d) + '/</b> para entrar y <b>https://' + esc(d) + '/b/</b> para reservar.</p>' +
+        '<div class="btns" id="domAvisar"></div>' : '');
+    el.querySelectorAll('[data-copiar]').forEach((x) => { x.style.cursor = 'pointer'; x.onclick = () => C.copiar(x.dataset.copiar); });
+    const guardar = (v, ev) => C.accion(ev.target, async () => {
+      const r = await K.rpc('guardar_dominio', { p_dominio: v });
+      yo = await K.refrescar() || yo;
+      dominioCard(el, Object.assign({}, b, { dominio: r && r.dominio }));
+    }, v ? '✅ Dominio guardado' : '✅ Dominio quitado').catch(() => {});  // el error ya salió en el aviso
+    $('bDomGuardar').onclick = (ev) => guardar($('domIn').value, ev);
+    if ($('bDomQuitar')) $('bDomQuitar').onclick = (ev) => guardar('', ev);
+    if (d) K.ajustes().then((a) => {
+      const w = a && a.whatsapp_admin;
+      if (w && $('domAvisar')) $('domAvisar').innerHTML = '<a class="btn full" target="_blank" rel="noopener" href="' + esc(C.wa(w, 'Hola, quiero activar mi dominio ' + d + ' para ' + b.nombre + ' (código ' + b.codigo + '). Ya puse el CNAME a ' + destino + '.')) + '">💬 Avisar para activarlo</a>';
+    }).catch(() => {});
   }
 
   /* ----- Calificaciones que dejaron los clientes (dueño) ----- */

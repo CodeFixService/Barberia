@@ -8,7 +8,7 @@
     location.replace(cfg.SITIO + location.pathname.replace(/^\/Barberia\//i, '') + location.search + location.hash);
   }
   const ZONA = cfg.ZONA || 'America/Santiago';
-  const VERSION = '3.95';
+  const VERSION = '3.96';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -244,10 +244,47 @@
     const s = document.querySelector('script[src*="shared/core.js"]');
     return s ? s.src.replace(/shared\/core\.js.*$/, '') : './';
   }
+  // 🌐 Dominio propio (paso 6): fuera de los hosts de la app, la tienda se busca por el host (Cuenta → tienda_por_dominio)
+  // y queda guardada aquí por host. Sin dominio, o con un host desconocido, la marca es CodeFix.cl.
+  const MARCA = 'CodeFix.cl';
+  function hostPropio() {
+    const h = String(location.hostname || '').toLowerCase().replace(/\.$/, '');
+    let sitio = ''; try { sitio = new URL(cfg.SITIO).hostname; } catch (e) { /* sin SITIO */ }
+    if (!h || location.protocol === 'file:' || h === sitio || /^(localhost|\[.*\]|[0-9.]+)$/.test(h) || /(^|\.)(workers\.dev|pages\.dev|github\.io|codefix\.cl|localhost)$/.test(h)) return null;
+    return h;
+  }
+  function tienda() { const h = hostPropio(); return h ? leer('dom:' + h, null) : null; }
+  const marcaNombre = () => (tienda() || {}).nombre || MARCA;
+  // Con tienda del dominio: título, manifest (nombre al instalar) y nombre para las notificaciones del service worker.
+  function aplicarTienda() {
+    const t = tienda();
+    const sw = navigator.serviceWorker;
+    if (sw && sw.ready) sw.ready.then((r) => r.active && r.active.postMessage({ tipo: 'tienda', nombre: t ? t.nombre : '' })).catch(() => {});
+    if (!t || !t.nombre) return;
+    const titulo = () => { const x = String(document.title || ''); if (x.indexOf(t.nombre) < 0) document.title = t.nombre + (x ? ' · ' + x : ' · Reserva tu hora'); };
+    titulo();
+    const tt = document.querySelector('title');
+    if (tt && !tt.dataset.tienda && global.MutationObserver) { tt.dataset.tienda = '1'; new MutationObserver(titulo).observe(tt, { childList: true, characterData: true, subtree: true }); }
+    const l = document.querySelector('link[rel="manifest"]');
+    if (!l || l.dataset.tienda === t.nombre || !global.fetch) return;
+    l.dataset.tienda = t.nombre;
+    const base = l.getAttribute('href');
+    fetch(new URL(base, location.href).href).then((r) => r.json()).then((m) => {
+      const abs = (u) => new URL(u || './', new URL(base, location.href)).href;
+      m.name = t.nombre + ' · Reserva tu hora';
+      m.short_name = String(t.nombre).slice(0, 24);
+      m.description = 'Reserva tu hora en ' + t.nombre + ': servicios, precios, calendario y abono.';
+      m.start_url = abs(m.start_url); m.scope = abs(m.scope); m.id = m.start_url;
+      m.icons = (m.icons || []).map((i) => Object.assign({}, i, { src: abs(i.src) }));
+      (m.related_applications || []).forEach((x) => { if (x.url) x.url = abs(x.url); });
+      l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+    }).catch(() => {});
+  }
   function marca(discreta) {
     const el = document.createElement('footer');
     el.className = 'marca' + (discreta ? ' discreta' : '');
-    el.innerHTML = ((global.Rubro && global.Rubro.t('emoji')) || '💈') + ' App de reservas por <b>' + esc(cfg.MARCA || 'CodeFix') + '</b>' +
+    const t = tienda(), emoji = (global.Rubro && global.Rubro.t('emoji')) || '💈';
+    el.innerHTML = emoji + (t && t.nombre ? ' <b>' + esc(t.nombre) + '</b>' : ' App de reservas por <b>' + esc(MARCA) + '</b>') +
       ' <span class="ver">v' + VERSION + '</span>';
     (document.querySelector('main') || document.body).appendChild(el);
   }
@@ -295,6 +332,6 @@
     $, esc, plata, pad, toast, errorTxt, partes, fechaDe, horaDe, minutosDe, hoy, sumarDias, dow, instante, aMin, aHHMM,
     DIAS, DIAS_LARGO, MESES, diaCorto, fechaLarga, cuando, hace, conexion, relativoDia, hoja, confirmar, pedir, accion, wa, numeroWsp,
     imagen, elegirImagen, fondo, esFoto, avatar, COLORES, COLORES_LIBRES, EMOJIS, EMOJIS_LIBRES, aplicarColor, aplicarTema, tinta,
-    registrarSW, raiz, marca, copiar, guardar, leer, ics, googleCal, qr, version: VERSION, ZONA
+    registrarSW, raiz, marca, hostPropio, tienda, marcaNombre, aplicarTienda, copiar, guardar, leer, ics, googleCal, qr, version: VERSION, ZONA
   };
 })(window);

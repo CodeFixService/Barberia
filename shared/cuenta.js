@@ -58,6 +58,25 @@
   function recordarBarberia(info) { if (info && info.codigo) C.guardar('local', info); }
   const barberiaLocal = () => C.leer('local', null);
 
+  // 🌐 Dominio propio (paso 6): en el dominio de una tienda, esa tienda queda como la del celular (logo, nombre, rubro)
+  // y la marca/título/manifest llevan su nombre. Host desconocido → null y la marca sigue siendo CodeFix.cl.
+  function usarTienda(t) {
+    if (!t || !t.codigo) return;
+    recordarBarberia({ codigo: t.codigo, nombre: t.nombre, logo: t.logo, whatsapp: t.whatsapp, color: t.color, rubro: t.rubro });
+    if (global.Rubro && t.rubro) global.Rubro.fijar(t.rubro);
+    C.aplicarTienda();
+  }
+  const tiendaDominio = (async () => {
+    const h = C.hostPropio();
+    if (!h || !sb) return null;
+    let t = C.tienda();
+    if (t) usarTienda(t);
+    try { t = await rpc('tienda_por_dominio', { p_host: h }); } catch (e) { return t; }  // sin red: lo guardado
+    C.guardar('dom:' + h, t || null);
+    if (t) usarTienda(t); else C.aplicarTienda();
+    return t || null;
+  })();
+
   async function refrescar() {
     if (!sb) return null;
     const { data } = await sb.auth.getSession();
@@ -383,7 +402,7 @@
   global.Cuenta = {
     listo, sb, rpc, refrescar, exigir, entrar, salir, cambiarClave, crearUsuario, restablecerClave, probarServidor, despertarEnvios,
     claveNueva, mensajeAcceso, activarPush, sincronizarPush, pushActivo, pushPosible, esIOS, instalada, ajustes, revisarActualizacion,
-    recordarBarberia, barberiaLocal, paginaDe, irA, aplicarMarca, amigable, colorPremium, plan, limite, grupoDe,
+    recordarBarberia, barberiaLocal, tiendaDominio, paginaDe, irA, aplicarMarca, amigable, colorPremium, plan, limite, grupoDe,
     tiene, barberiaTiene, clienteTiene, MODULO_DE, NUEVOS, regla, texto, linkPremium, linkTrimestral, prioridadBloquea, planInfo, registrarse,
     registrarBarberia, linkRegistro, linkBarberia,
     get cuenta() { return cuenta; },

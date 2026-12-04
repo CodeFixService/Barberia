@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.34'::text $$;
+language sql immutable as $$ select '3.35'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -602,7 +602,7 @@ begin
     'permisos', case when me.role = 'socio' then coalesce(me.permisos, '{}'::jsonb) end, 'ref_codigo', me.ref_codigo,
     'barberia', case when b.id is null then null else jsonb_build_object(
       'id', b.id, 'codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color, 'portada', b.portada,
-      'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro,
+      'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro, 'dominio', b.dominio,
       -- v2.0: el barbero no ve montos ni links de pago (solo el dueño y los clientes).
       'abono', case when me.role <> 'barber' then b.abono end, 'link_pago', case when me.role <> 'barber' then b.link_pago end,
       'mp', me.role <> 'barber' and public.cfx_mp_neg_activo(b.owner_id),  -- G98 ⚡
@@ -11946,3 +11946,60 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = c and p.role = 'client' and b.owner_id = n)
 $$;
 revoke all on function public.cfx_negocio_nombre_app(uuid), public.cfx_recurrente_cliente_app(uuid, uuid) from public, anon, authenticated;
+
+-- ---------- 3.35 · 🌐 Dominio propio por tienda (rama spa-rubro, paso 6) ----------
+-- Cada tienda puede usar su dominio (ej. reservas.spacalma.cl → CNAME a la app). La app detecta la tienda por el host.
+alter table public.barberias add column if not exists dominio text;
+create unique index if not exists barberias_dominio_uq on public.barberias (dominio) where dominio is not null;
+do $$ begin
+  alter table public.barberias add constraint barberias_dominio_ck
+    check (dominio is null or (length(dominio) <= 253 and dominio ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'));
+exception when duplicate_object then null; end $$;
+
+-- Normaliza lo que escribe el dueño (https://, ruta, puerto, mayúsculas, punto final) y revisa que sirva. Vacío → null.
+create or replace function public.dominio_valido(p text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare v text := lower(trim(coalesce(p, '')));
+begin
+  v := regexp_replace(v, '^[a-z][a-z0-9+.-]*://', '');
+  v := regexp_replace(v, '[/?#].*$', '');
+  v := regexp_replace(v, ':[0-9]*$', '');
+  v := regexp_replace(v, '\.+$', '');
+  if v = '' then return null; end if;
+  if length(v) > 253 or v !~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' then
+    raise exception 'Escribe un dominio válido, por ejemplo reservas.tunegocio.cl';
+  end if;
+  if v ~ '(^|\.)(workers\.dev|pages\.dev|github\.io|codefix\.cl|supabase\.co|localhost)$' then
+    raise exception 'Ese dominio no es tuyo: usa uno propio, por ejemplo reservas.tunegocio.cl';
+  end if;
+  return v;
+end $$;
+
+-- Solo el dueño lo pone, lo cambia o lo quita (vacío). Único entre todas las tiendas.
+create or replace function public.guardar_dominio(p_dominio text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles; v text;
+begin
+  select * into me from public.profiles where id = auth.uid();
+  if me.id is null or me.role <> 'owner' or me.barberia_id is null then raise exception 'Solo el dueño puede cambiar el dominio'; end if;
+  v := public.dominio_valido(p_dominio);
+  if v is not null and exists (select 1 from public.barberias where id <> me.barberia_id and (dominio = v or dominio = 'www.' || v or 'www.' || dominio = v)) then
+    raise exception 'Ese dominio ya lo usa otra tienda';
+  end if;
+  update public.barberias set dominio = v where id = me.barberia_id;
+  return jsonb_build_object('dominio', v);
+exception when unique_violation then raise exception 'Ese dominio ya lo usa otra tienda';
+end $$;
+
+-- Pública (sin cuenta): qué tienda tiene este host. Acepta con o sin www. Host desconocido → null (la app muestra CodeFix.cl).
+create or replace function public.tienda_por_dominio(p_host text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select public.barberia_publica(b.codigo) || jsonb_build_object('dominio', b.dominio)
+  from public.barberias b,
+       lateral (select regexp_replace(regexp_replace(lower(trim(coalesce(p_host, ''))), ':[0-9]*$', ''), '\.+$', '') as h) x
+  where x.h <> '' and b.dominio is not null and (b.dominio = x.h or 'www.' || b.dominio = x.h or b.dominio = 'www.' || x.h)
+  order by (b.dominio = x.h) desc limit 1
+$$;
+revoke all on function public.dominio_valido(text), public.guardar_dominio(text), public.tienda_por_dominio(text) from public, anon;
+grant execute on function public.dominio_valido(text), public.guardar_dominio(text), public.tienda_por_dominio(text) to authenticated;
+grant execute on function public.tienda_por_dominio(text) to anon;

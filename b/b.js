@@ -6,8 +6,10 @@
   C.registrarSW();
 
   const params = new URLSearchParams(location.search);
+  // 🌐 Desde el dominio propio de una tienda, /b/ abre esa tienda sin ?b=.
+  const deDominio = (params.get('b') || params.get('s')) ? null : await K.tiendaDominio;
   const local = K.barberiaLocal();
-  const codigo = (params.get('b') || params.get('s') || (local && local.codigo) || '').trim().toLowerCase();
+  const codigo = (params.get('b') || params.get('s') || (deDominio && deDominio.codigo) || (local && local.codigo) || '').trim().toLowerCase();
   const app = $('app');
   const mostrarApp = (html) => { $('cargando').classList.add('hidden'); app.classList.remove('hidden'); app.innerHTML = html; };
 
@@ -36,6 +38,7 @@
   }
   K.recordarBarberia({ codigo: V.codigo, nombre: V.nombre, logo: V.logo, whatsapp: V.whatsapp, color: V.color, rubro: V.rubro });
   if (V.color) C.aplicarColor(V.color);
+  else if (V.rubro === 'spa') C.aplicarColor(K.t('color'));  // 🌿 color de partida del spa (barbería: igual que siempre)
   document.title = V.nombre + ' · Reserva tu hora';
 
   const carro = new Set();

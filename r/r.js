@@ -37,6 +37,7 @@
     if (header) header.remove();
     const b = R.barberia;
     if (b.color) C.aplicarColor(b.color);
+    else if (b.rubro === 'spa') C.aplicarColor(K.t('color'));  // 🌿 color de partida del spa
     header = document.createElement('header');
     header.className = 'top';
     header.innerHTML = '<span class="logo' + (b.logo ? ' img' : '') + '" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : K.t('emoji')) + '</span>' +
