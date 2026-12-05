@@ -479,6 +479,10 @@ ul.feat li::before { content: '⭐'; margin-right: 8px; }
    Con logo propio (.img) se ve su logo. Antes: 💈 sobre el color. */
 header.top .logo:not(.img), .logo-grande:not(.img) { background: #155e75 url(../icons/reserva.svg) center / cover no-repeat !important; color: transparent !important; font-size: 0 !important; }
 header.top .logo:not(.img) > *, .logo-grande:not(.img) > * { display: none !important; }
+/* Ícono por rubro: barbería (negro y dorado, poste) · spa (salvia, hoja). data-marca="neutra" = login sin cuenta conocida (CodeFix.cl). */
+html[data-rubro="barberia"] header.top .logo:not(.img), html[data-rubro="barberia"] .logo-grande:not(.img) { background-image: url(../icons/reserva-barberia.svg) !important; background-color: #1c1917 !important; }
+html[data-rubro="spa"] header.top .logo:not(.img), html[data-rubro="spa"] .logo-grande:not(.img) { background-image: url(../icons/reserva-spa.svg) !important; background-color: #3f7a68 !important; }
+html[data-marca="neutra"] header.top .logo:not(.img), html[data-marca="neutra"] .logo-grande:not(.img) { background-image: url(../icons/reserva.svg) !important; background-color: #155e75 !important; }
 
 /* 🌿 Spa: servicios por categoría plegables (Rubro.servicios) */
 details.cat-serv { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 0 10px; }

@@ -127,3 +127,18 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 4. Push a main → la base se actualiza sola a 3.36; probar en producción: login, /b/ de una barbería real, Más → Links (🌐 Tu dominio), registro de un spa de prueba (y borrarlo).
 5. Avisar a las barberías del nuevo nombre/ícono («CodeFix.cl») si alguna pregunta por el acceso directo.
 6. Después: pendientes del núcleo (Términos con nombre, `enviar` con rubro, ícono en SaaS main) y Cloudflare Custom Hostnames antes de ofrecer dominios propios.
+
+## 🔑 4.00 · Ícono por rubro y login sin pestañas
+- Íconos: `icons/reserva-barberia.svg` (negro y dorado, poste de barbero) · `icons/reserva-spa.svg` (salvia, hoja) · `icons/reserva.svg` neutro (CodeFix.cl). PNG: `icon-<rubro>-192/512/maskable-512.png`. CSS en core.css por `html[data-rubro]` y `html[data-marca="neutra"]`; `Core.aplicarIcono()` (lo llama `Rubro.aplicar`) cambia favicon, apple-touch-icon y el manifest (blob con los íconos del rubro; nombre de la tienda si hay dominio propio).
+- Login (`index.html`): sin pestañas. Tienda conocida → su rubro. Si no, el correo escrito decide con `barb:correos` = { correo: rubro } (lo guarda `aplicarMarca` en cuenta.js al entrar; solo en ese celular, nunca se pregunta al servidor). Correo desconocido → marca neutra (ícono neutro, textos «tu negocio», color #0f766e). `?rubro=spa|barberia` lo fuerza.
+- Un correo = una cuenta (Supabase Auth): para probar un spa con el mismo Gmail usar un alias `tucorreo+spa@gmail.com`.
+- Pruebas: flujo_spa.js (login neutro, ?rubro=spa, correo reconocido → ícono/favicon/manifest del spa), g_spa, g_dominio, flujo6 ✅.
+
+## 🔀 4.02 · bd 3.38 · Un correo, barbería y spa
+- Un dueño puede tener **un negocio por rubro** (barbería + spa) con el mismo correo y clave. `barberias.owner_id` ya no es único: índice único `barberias_owner_rubro_uq (owner_id, rubro)`.
+- `profiles.barberia_id` = negocio ACTIVO. `del_equipo(perfil, negocio)`: el dueño es equipo de todos sus negocios (agenda, /b/, reservar, bloqueos, favoritos…). `horario_de(barbero, negocio)` y `validar_hora(…, p_barberia)` usan el horario y los bloqueos del negocio de la reserva.
+- RPC: `crear_negocio(p_nombre, p_rubro)` (solo dueño; queda activo; servicios de fábrica del rubro; WhatsApp del activo) · `cambiar_negocio(p_id)` · `mi_cuenta().negocios` [{id, nombre, rubro, codigo, logo, activo}].
+- **Compartido** (es del dueño): plan Premium, módulos, Mercado Pago/Flow, cupones y sellos del núcleo. **Por negocio**: servicios, agenda, caja, equipo, clientes, horario, links, dominio.
+- App: Más → 🔀 **Mis negocios** (`secNegocios`: entrar a otro, abrir el que falta). Login: si la cuenta tiene 2 negocios, pregunta «¿A dónde quieres entrar?». Registro con un correo que ya existe → «ábrelo en Más → 🔀 Mis negocios».
+- Seguridad de datos: trigger `barberias_antes_borrar` (si se borra un negocio, el dueño pasa al otro antes de la cascada). Eliminar la cuenta del dueño borra equipo y clientes de **todos** sus negocios.
+- Pruebas: prueba.sql (bloque 🏪) · navegador `g_negocios.js` (después de flujo_spa.js). El simulador (server.js) ahora responde «User already registered» como Supabase.

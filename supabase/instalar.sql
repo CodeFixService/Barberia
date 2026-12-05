@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.37'::text $$;
+language sql immutable as $$ select '3.38'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -335,6 +335,13 @@ create trigger barberias_rubro_fijo before update of rubro on public.barberias f
 -- 'barberia' | 'spa' (cualquier otra cosa → 'barberia').
 create or replace function public.rubro_valido(p text) returns text
 language sql immutable set search_path = '' as $$ select case when lower(trim(coalesce(p, ''))) = 'spa' then 'spa' else 'barberia' end $$;
+-- 🏪 Un dueño puede tener varios negocios (máx. uno por rubro: barbería y spa) con el mismo correo. Su perfil apunta al
+-- negocio ACTIVO (barberia_id), pero es equipo de todos los suyos: atiende y recibe reservas en cada uno.
+create or replace function public.del_equipo(p public.profiles, b uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p.role in ('owner', 'barber') and (p.barberia_id = b
+    or (p.role = 'owner' and exists (select 1 from public.barberias x where x.id = b and x.owner_id = p.id)))
+$$;
 
 create or replace function public.nuevo_codigo() returns text
 language plpgsql volatile set search_path = '' as $$
@@ -590,6 +597,9 @@ begin
   select * into b from public.barberias where id = me.barberia_id;
   select * into o from public.profiles where id = b.owner_id;
   return jsonb_build_object(
+    -- 🏪 negocios del dueño con el mismo correo (barbería y spa); el activo es barberia_id.
+    'negocios', case when me.role = 'owner' then (select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'rubro', x.rubro, 'codigo', x.codigo, 'logo', x.logo, 'activo', x.id = me.barberia_id) order by x.created_at)
+      from public.barberias x where x.owner_id = me.id) end,
     'id', me.id, 'email', me.email, 'nombre', me.nombre, 'role', me.role, 'plan', me.plan,
     'premium_until', me.premium_until, 'is_premium', public.is_premium(me.id), 'trial_used', me.trial_used,
     'prueba_pro', public.cfx_pro_prueba(public.cfx_yo()),  -- G95
@@ -1526,7 +1536,7 @@ begin
     if g.tipo = 'barberia' and public.regla('dias_referido') > 0 then
       declare nb public.barberias; rb public.barberias;
       begin
-        select * into nb from public.barberias where owner_id = g.user_id;
+        select * into nb from public.barberias where owner_id = g.user_id order by created_at limit 1;  -- 🏪 el primer negocio
         if nb.referida_por is not null and not nb.referido_pagado then
           select * into rb from public.barberias where id = nb.referida_por;
           update public.barberias set referido_pagado = true where id = nb.id;
@@ -1746,21 +1756,25 @@ language sql stable as $$
 $$;
 
 -- Horario que rige para un barbero (el suyo si la barbería es Premium y lo tiene; si no, el de la barbería).
-create or replace function public.horario_de(p_barbero uuid) returns jsonb
+create or replace function public.horario_de(p_barbero uuid, p_barberia uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select case when p.horario is not null and public.tiene('barberia', 'horario_barbero', public.barberia_premium(p.barberia_id)) then p.horario else b.horario end
-  from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = p_barbero
+  select case when p.horario is not null and public.tiene('barberia', 'horario_barbero', public.barberia_premium(b.id)) then p.horario else b.horario end
+  from public.profiles p join public.barberias b on b.id = coalesce(p_barberia, p.barberia_id) where p.id = p_barbero
 $$;
+-- 🏪 Sin negocio: el activo del perfil (como siempre).
+create or replace function public.horario_de(p_barbero uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$ select public.horario_de(p_barbero, null::uuid) $$;
 
 -- Valida que la hora calce con el horario y bloqueos. v2.0: cada día está abierto o cerrado ('c' antiguo = abierto).
-create or replace function public.validar_hora(p_barbero uuid, p_inicio timestamptz, p_fin timestamptz) returns text
+drop function if exists public.validar_hora(uuid, timestamptz, timestamptz);
+create or replace function public.validar_hora(p_barbero uuid, p_inicio timestamptz, p_fin timestamptz, p_barberia uuid default null) returns text
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  h jsonb := public.horario_de(p_barbero);
+  h jsonb := public.horario_de(p_barbero, p_barberia);
   li timestamp := p_inicio at time zone public.tz();
   lf timestamp := p_fin at time zone public.tz();
   d jsonb;
-  bid uuid := (select barberia_id from public.profiles where id = p_barbero);
+  bid uuid := coalesce(p_barberia, (select barberia_id from public.profiles where id = p_barbero));
 begin
   if h is null then raise exception 'Barbero no encontrado'; end if;
   d := h -> (extract(isodow from li)::int - 1);
@@ -1949,10 +1963,10 @@ begin
         'id', p.id, 'nombre', public.nombre_de(p), 'avatar', p.avatar, 'foto', p.foto, 'descripcion', p.descripcion,
         'es_dueno', p.role = 'owner', 'reservable', public.reservable(p), 'activo', p.activo, 'agenda_abierta', p.agenda_abierta,
         'last_seen', case when staff then p.last_seen end,
-        'horario', public.horario_de(p.id), 'telefono', case when staff then p.telefono end,
+        'horario', public.horario_de(p.id, me.barberia_id), 'telefono', case when staff then p.telefono end,
         'descanso', p.descanso_min, 'paso', p.paso_min, 'duraciones', p.duraciones)
         order by (p.role = 'owner') desc, p.nombre), '[]'::jsonb)
-      from public.profiles p where p.barberia_id = me.barberia_id and p.role in ('owner', 'barber')
+      from public.profiles p where public.del_equipo(p, me.barberia_id)
         and (staff or p.activo)),
     -- v2.0: el barbero no ve precios.
     'servicios', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -2069,7 +2083,7 @@ create or replace function public.armar_reserva(p_barberia uuid, p_barbero uuid,
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare bar public.profiles; dur int; tot int; items jsonb;
 begin
-  select * into bar from public.profiles where id = p_barbero and barberia_id = p_barberia and role in ('owner', 'barber');
+  select * into bar from public.profiles where id = p_barbero and public.del_equipo(profiles, p_barberia);
   if bar.id is null then raise exception 'Barbero no encontrado'; end if;
   if not public.reservable(bar) then
     raise exception '% no tiene la agenda abierta. Elige otro barbero o escríbele para coordinar.', public.nombre_de(bar);
@@ -2099,7 +2113,7 @@ begin
      and (p_inicio at time zone public.tz())::date > (now() at time zone public.tz())::date + public.regla('dias_prioridad') then
     raise exception 'Los viernes y sábados con más de % días de anticipación son para clientes Premium ⭐. Elige un día más cercano.', public.regla('dias_prioridad');
   end if;
-  perform public.validar_hora(p_barbero, p_inicio, p_inicio + make_interval(mins => dur));
+  perform public.validar_hora(p_barbero, p_inicio, p_inicio + make_interval(mins => dur), p_barberia);
   return jsonb_build_object('dur', dur, 'tot', tot, 'items', items);
 end $$;
 
@@ -2353,7 +2367,7 @@ begin
   if p_inicio > now() + make_interval(days => public.limite('dias', prem)) then
     raise exception 'Puedes reservar hasta % días adelante', public.limite('dias', prem);
   end if;
-  perform public.validar_hora(r.barbero_id, p_inicio, p_inicio + make_interval(mins => dur));
+  perform public.validar_hora(r.barbero_id, p_inicio, p_inicio + make_interval(mins => dur), r.barberia_id);
   begin
     update public.reservas set inicio = p_inicio, fin = p_inicio + make_interval(mins => dur), estado = 'agendada',
       abono_destino = null, saldo_hasta = null, anulada_at = null, anulada_por = null, motivo = null,
@@ -2425,7 +2439,7 @@ begin
     'calificada', exists (select 1 from public.calificaciones q where q.reserva_id = r.id and q.autor = 'cliente'),
     'google_resenas', (select b2.google_resenas from public.barberias b2 where b2.id = r.barberia_id and public.bar_tiene('resenas', b2.id)),  -- G53 ⭐
     'barbero', jsonb_build_object('id', bar.id, 'nombre', public.nombre_de(bar), 'avatar', bar.avatar, 'foto', bar.foto,
-      'horario', public.horario_de(bar.id), 'reservable', public.reservable(bar), 'paso', bar.paso_min),
+      'horario', public.horario_de(bar.id, r.barberia_id), 'reservable', public.reservable(bar), 'paso', bar.paso_min),
     'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,  -- G185 c: el color del negocio sale siempre (gratis)
      
       'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro,  -- 🌿 /r/ habla según el rubro
@@ -2525,10 +2539,10 @@ begin
     'registro', not susp and (select count(*) from public.profiles where barberia_id = b.id and role = 'client') < public.limite('clientes', prem),
     'dias_max', public.limite('dias', false),
     'barberos', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nombre', public.nombre_de(p), 'avatar', p.avatar, 'foto', p.foto,
-        'descripcion', p.descripcion, 'reservable', public.reservable(p), 'horario', public.horario_de(p.id),
+        'descripcion', p.descripcion, 'reservable', public.reservable(p), 'horario', public.horario_de(p.id, b.id),
         'descanso', p.descanso_min, 'paso', p.paso_min, 'duraciones', p.duraciones)
         order by (p.role = 'owner') desc, p.nombre), '[]'::jsonb)
-      from public.profiles p where p.barberia_id = b.id and p.role in ('owner', 'barber') and p.activo and not p.suspended),
+      from public.profiles p where public.del_equipo(p, b.id) and p.activo and not p.suspended),
     'servicios', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'nombre', s.nombre, 'precio', s.precio, 'duracion', s.duracion,
         'categoria', s.categoria, 'descripcion', s.descripcion, 'foto', s.foto, 'barberos', s.barberos) order by s.orden, s.nombre), '[]'::jsonb)
       from public.servicios s where s.barberia_id = b.id and s.visible),
@@ -2677,7 +2691,7 @@ begin
   r := public.reserva_staff(p_reserva);
   me := public.yo();
   if r.estado not in ('esperando_abono', 'en_revision', 'por_aprobar', 'agendada', 'confirmada') then raise exception 'Esta hora ya no está activa'; end if;
-  select * into bar from public.profiles where id = coalesce(p_barbero, r.barbero_id) and barberia_id = r.barberia_id and role in ('owner', 'barber');
+  select * into bar from public.profiles where id = coalesce(p_barbero, r.barbero_id) and public.del_equipo(profiles, r.barberia_id);
   if bar.id is null then raise exception 'Barbero no encontrado'; end if;
   if me.role = 'barber' and bar.id <> me.id then raise exception 'Solo el dueño puede pasar una hora a otro barbero'; end if;
   if p_inicio < now() then raise exception 'Esa hora ya pasó'; end if;
@@ -2700,7 +2714,7 @@ declare me public.profiles; bar public.profiles; c public.profiles; dur int; tot
 begin
   me := public.yo_activo();
   if not public.es_staff(me) then raise exception 'Solo la barbería'; end if;
-  select * into bar from public.profiles where id = p_barbero and barberia_id = me.barberia_id and role in ('owner', 'barber');
+  select * into bar from public.profiles where id = p_barbero and public.del_equipo(profiles, me.barberia_id);
   if bar.id is null then raise exception 'Barbero no encontrado'; end if;
   if me.role = 'barber' and bar.id <> me.id then raise exception 'Solo puedes agendar en tu calendario'; end if;
   if p_cliente is not null then
@@ -2885,7 +2899,7 @@ begin
   me := public.yo_activo();
   if not public.es_staff(me) then raise exception 'Solo la barbería'; end if;
   if me.role = 'barber' and p_barbero is distinct from me.id then raise exception 'Solo puedes bloquear tu calendario'; end if;
-  if p_barbero is not null and not exists (select 1 from public.profiles where id = p_barbero and barberia_id = me.barberia_id) then
+  if p_barbero is not null and not exists (select 1 from public.profiles where id = p_barbero and public.del_equipo(profiles, me.barberia_id)) then
     raise exception 'Barbero no encontrado';
   end if;
   if p_hasta <= p_desde or p_hasta - p_desde > interval '90 days' then raise exception 'Rango no válido'; end if;
@@ -2933,7 +2947,7 @@ begin
   me := public.yo_activo();
   if not public.es_staff(me) then raise exception 'Solo la barbería'; end if;
   if me.role = 'barber' and bar <> me.id then raise exception 'Solo tu caja'; end if;
-  if not exists (select 1 from public.profiles where id = bar and barberia_id = me.barberia_id and role in ('owner', 'barber')) then
+  if not exists (select 1 from public.profiles where id = bar and public.del_equipo(profiles, me.barberia_id)) then
     raise exception 'Barbero no encontrado';
   end if;
   if cli is not null and not exists (select 1 from public.profiles where id = cli and barberia_id = me.barberia_id) then cli := null; end if;
@@ -3118,7 +3132,7 @@ begin
   quien := coalesce(p_barbero, me.id);
   if quien <> me.id and me.role <> 'owner' then raise exception 'Solo el dueño puede cambiar la agenda de otro barbero'; end if;
   update public.profiles set agenda_abierta = coalesce(p_abierta, false)
-  where id = quien and barberia_id = me.barberia_id and role in ('owner', 'barber');
+  where id = quien and public.del_equipo(profiles, me.barberia_id);
   if not found then raise exception 'Barbero no encontrado'; end if;
 end $$;
 
@@ -3140,7 +3154,7 @@ begin
   end if;
   if p ? 'favorito' and nullif(p ->> 'favorito', '') is not null then
     -- G53: barbero favorito gratis para todos los clientes.
-    if not exists (select 1 from public.profiles where id = (p ->> 'favorito')::uuid and barberia_id = me.barberia_id and role in ('owner', 'barber')) then
+    if not exists (select 1 from public.profiles where id = (p ->> 'favorito')::uuid and public.del_equipo(profiles, me.barberia_id)) then
       raise exception 'Barbero no encontrado';
     end if;
   end if;
@@ -3543,7 +3557,7 @@ begin
         (select coalesce(sum(k.propina), 0) from public.caja k where k.barbero_id = p.id and k.fecha >= t0 and k.fecha < t1) as propinas,
         (select coalesce(sum(r.abono), 0) from public.reservas r where r.barbero_id = p.id and r.inicio >= t0 and r.inicio < t1
            and r.pagado_con in ('link', 'transferencia') and (r.estado in ('atendida', 'no_vino', 'confirmada', 'agendada') or r.abono_destino = 'perdido')) as abonos
-      from public.profiles p where p.barberia_id = me.barberia_id and p.role in ('owner', 'barber') and (solo is null or p.id = solo)) x),
+      from public.profiles p where public.del_equipo(p, me.barberia_id) and (solo is null or p.id = solo)) x),
     'servicios', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
       select s ->> 'nombre' as nombre, count(*) as veces, sum((s ->> 'precio')::int) as total
       from public.reservas r, jsonb_array_elements(r.servicios) s
@@ -3687,8 +3701,8 @@ begin
       o.suspended, public.is_premium(o.id) as premium, o.premium_until, o.trial_used, b.horario, b.abono,
       (b.link_pago is not null or b.datos_transferencia is not null) as cobra_abono, public.nota_barberia(b.id) as calificacion,
       (select count(*) from public.reservas r where r.barberia_id = b.id and r.created_at >= m0 and r.cliente_id is null and r.creada_por is null) as invitados,
-      (select max(p.last_seen) from public.profiles p where p.barberia_id = b.id and p.role in ('owner', 'barber')) as ultima_actividad,
-      (select count(*) from public.profiles p where p.barberia_id = b.id and p.role in ('owner', 'barber')) as barberos,
+      (select max(p.last_seen) from public.profiles p where public.del_equipo(p, b.id)) as ultima_actividad,
+      (select count(*) from public.profiles p where public.del_equipo(p, b.id)) as barberos,
       (select count(*) from public.profiles p where p.barberia_id = b.id and p.role = 'client') as clientes,
       (select count(*) from public.profiles p where p.barberia_id = b.id and p.role = 'client' and p.created_at >= m0) as clientes_nuevos,
       (select count(*) from public.profiles p where p.barberia_id = b.id and p.role = 'client' and public.is_premium(p.id)) as clientes_premium,
@@ -3721,7 +3735,7 @@ begin
         'atendidas', (select count(*) from public.reservas r where r.barbero_id = p.id and r.inicio >= m0 and r.estado = 'atendida'),
         'ventas', (select coalesce(sum(k.monto + k.propina), 0) from public.caja k where k.barbero_id = p.id and k.fecha >= m0))
         order by p.role desc, p.nombre), '[]'::jsonb)
-      from public.profiles p where p.barberia_id = p_id and p.role in ('owner', 'barber')),
+      from public.profiles p where public.del_equipo(p, p_id)),
     'servicios', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
       select s ->> 'nombre' as nombre, count(*) as veces from public.reservas r, jsonb_array_elements(r.servicios) s
       where r.barberia_id = p_id and r.estado = 'atendida' and r.inicio >= now() - interval '90 days' group by 1 order by 2 desc limit 8) x),
@@ -4064,7 +4078,8 @@ begin
     end if;
     select count(*) into n from public.profiles where barberia_id = b.id and role <> 'owner';
     perform public.auditar('Eliminar barbería', b.nombre || ' (' || b.codigo || ') · dueño ' || nom || ' · ' || t.email || ' · ' || n || ' cuenta(s) de equipo y clientes');
-    delete from auth.users where id in (select id from public.profiles where barberia_id = b.id and role <> 'owner');
+    -- 🏪 todos sus negocios (barbería y spa con el mismo correo): equipo y clientes de cada uno.
+    delete from auth.users where id in (select id from public.profiles where barberia_id in (select x.id from public.barberias x where x.owner_id = t.id) and role <> 'owner');
     delete from auth.users where id = t.id;
     return jsonb_build_object('ok', true, 'eliminada', b.nombre);
   end if;
@@ -4813,7 +4828,7 @@ begin
   return jsonb_build_object(
     'Barberías', (select coalesce(jsonb_agg(x order by x.creada), '[]') from (select b.nombre, b.codigo, o.email as dueno, b.whatsapp, b.direccion,
         public.is_premium(o.id) as premium, (select count(*) from public.profiles p where p.barberia_id = b.id and p.role = 'client') as clientes,
-        (select count(*) from public.profiles p where p.barberia_id = b.id and p.role in ('owner', 'barber')) as barberos, b.created_at as creada
+        (select count(*) from public.profiles p where public.del_equipo(p, b.id)) as barberos, b.created_at as creada
       from public.barberias b left join public.profiles o on o.id = b.owner_id) x),
     'Cuentas', (select coalesce(jsonb_agg(x order by x.creada), '[]') from (select p.email as correo, public.nombre_de(p) as nombre, p.role as rol, b.nombre as barberia,
         p.suspended as suspendida, p.created_at as creada from public.profiles p left join public.barberias b on b.id = p.barberia_id) x),
@@ -4912,7 +4927,7 @@ language sql stable security definer set search_path = '' as $$
       'ok', exists (select 1 from public.servicios s where s.barberia_id = b.id)),
     jsonb_build_object('k', 'abono', 't', 'Cómo te pagan el abono', 'd', 'Agrega tu link de pago o tus datos de transferencia. Sin esto no puedes cobrar el abono previo.', 'ir', 'equipo/#links',
       'ok', b.abono = 0 or coalesce(b.link_pago, '') <> '' or coalesce(b.pago1_link, '') <> '' or coalesce(b.pago2_link, '') <> '' or coalesce(b.datos_transferencia, '') <> ''))
-  from public.barberias b where b.owner_id = auth.uid()), '[]'::jsonb)
+  from public.barberias b where b.owner_id = auth.uid() and b.id = (select p.barberia_id from public.profiles p where p.id = auth.uid())), '[]'::jsonb)  -- 🏪 el negocio activo
 $$;
 
 -- v2.72 · G20 🏪 Negocios desde el Centro de Mando (núcleo cfx_negocios / cfx_premium_cuenta / cfx_key_aplicar).
@@ -11634,7 +11649,8 @@ revoke all on function public.cfx_redes_llave_app(text) from public, anon, authe
 -- G144 d 💬 WhatsApp del registro → pasa solo a 📱 Mis redes (núcleo cfx_redes_wa).
 create or replace function public.cfx_whatsapp_app(p_negocio uuid) returns text
 language sql stable security definer set search_path = '' as $$
-  select nullif(trim(b.whatsapp), '') from public.barberias b where b.owner_id = p_negocio limit 1
+  select nullif(trim(b.whatsapp), '') from public.barberias b where b.owner_id = p_negocio
+  order by (b.id = (select p.barberia_id from public.profiles p where p.id = p_negocio)) desc limit 1
 $$;
 revoke all on function public.cfx_whatsapp_app(uuid) from public, anon, authenticated;
 -- Packs de Barbería (los del núcleo son de la tienda y aquí saldrían más caros que sueltos). Solo si siguen los de fábrica:
@@ -12042,7 +12058,8 @@ select 'Barbería instalada ✅ versión ' || public.db_version() ||
 -- ---------- 3.29 · G162 🔁 Compras recurrentes (núcleo sql/recurrente.sql; módulo 'suscripciones' en bar_nuevos) ----------
 -- Ganchos: el nombre de la barbería en los avisos y qué cuentas son clientes de la barbería (para "Tus compras recurrentes").
 create or replace function public.cfx_negocio_nombre_app(n uuid) returns text
-language sql stable security definer set search_path = '' as $$ select nullif(trim(nombre), '') from public.barberias where owner_id = n limit 1 $$;
+language sql stable security definer set search_path = '' as $$ select nullif(trim(b.nombre), '') from public.barberias b where b.owner_id = n
+  order by (b.id = (select p.barberia_id from public.profiles p where p.id = n)) desc limit 1 $$;
 create or replace function public.cfx_recurrente_cliente_app(n uuid, c uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = c and p.role = 'client' and b.owner_id = n)
@@ -12114,3 +12131,51 @@ do $$ begin
     insert into public.cfx_config (clave, valor) values ('g185_colores', 'true'::jsonb) on conflict do nothing;
   end if;
 end $$;
+
+-- ---------- 3.38 · 🏪 Varios negocios con el mismo correo (barbería y spa) ----------
+-- Antes: un negocio por dueño (owner_id único). Ahora uno por dueño y rubro.
+alter table public.barberias drop constraint if exists barberias_owner_id_key;
+create unique index if not exists barberias_owner_rubro_uq on public.barberias (owner_id, rubro);
+-- Si se borra un negocio y el dueño tiene otro, su perfil pasa al otro antes (si no, el borrado en cascada se llevaría su perfil y el otro negocio).
+create or replace function public.barberias_antes_borrar_tg() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare otro uuid;
+begin
+  select id into otro from public.barberias where owner_id = old.owner_id and id <> old.id order by created_at limit 1;
+  if otro is not null then update public.profiles set barberia_id = otro where id = old.owner_id and barberia_id = old.id; end if;
+  return old;
+end $$;
+drop trigger if exists barberias_antes_borrar on public.barberias;
+create trigger barberias_antes_borrar before delete on public.barberias for each row execute function public.barberias_antes_borrar_tg();
+-- Un dueño entra con su correo y elige a qué negocio (cambiar_negocio). Plan Premium, módulos y Mercado Pago/Flow son del dueño:
+-- se comparten. Servicios, agenda, caja, equipo y clientes van por negocio. Máx. 1 negocio por rubro.
+create or replace function public.cambiar_negocio(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles;
+begin
+  select * into me from public.profiles where id = auth.uid();
+  if me.id is null or me.role <> 'owner' then raise exception 'Solo el dueño'; end if;
+  if not exists (select 1 from public.barberias where id = p_id and owner_id = me.id) then raise exception 'Ese negocio no es tuyo'; end if;
+  update public.profiles set barberia_id = p_id where id = me.id;
+  return public.mi_cuenta();
+end $$;
+
+create or replace function public.crear_negocio(p_nombre text, p_rubro text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles; v_r text := public.rubro_valido(p_rubro); v_n text := left(trim(coalesce(p_nombre, '')), 80); b uuid;
+begin
+  select * into me from public.profiles where id = auth.uid();
+  if me.id is null or me.role <> 'owner' or me.suspended then raise exception 'Solo el dueño puede crear otro negocio'; end if;
+  if lower(trim(coalesce(p_rubro, ''))) not in ('spa', 'barberia') then raise exception 'Elige barbería o spa'; end if;
+  if length(v_n) < 2 then raise exception 'Escribe el nombre del negocio'; end if;
+  if exists (select 1 from public.barberias where owner_id = me.id and rubro = v_r) then
+    raise exception 'Ya tienes %', case when v_r = 'spa' then 'un spa' else 'una barbería' end;
+  end if;
+  insert into public.barberias (codigo, nombre, owner_id, whatsapp, rubro)
+  values (public.nuevo_codigo(), v_n, me.id, (select whatsapp from public.barberias where id = me.barberia_id), v_r)
+  returning id into b;
+  update public.profiles set barberia_id = b where id = me.id;
+  return public.mi_cuenta();
+end $$;
+revoke all on function public.cambiar_negocio(uuid), public.crear_negocio(text, text), public.del_equipo(public.profiles, uuid) from public, anon;
+grant execute on function public.cambiar_negocio(uuid), public.crear_negocio(text, text) to authenticated;

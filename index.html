@@ -24,8 +24,6 @@
   .entrar .sub { text-align: center; color: var(--muted); font-size: 14.5px; margin: 0 0 16px; }
   .olvido { display: block; text-align: center; margin-top: 14px; font-size: 14.5px; }
   #cargando { text-align: center; margin-top: 30vh; color: var(--muted); }
-  #lgRubro { max-width: 430px; margin: 4vh auto -3vh; }
-  #lgRubro button { font-size: 15px; padding: 10px; }
 </style>
 <script src="shared/equipos.js"></script>
 <script src="shared/seguro.js"></script>
@@ -41,11 +39,6 @@
   </div>
   <div id="cIos" class="banner oscuro hidden" style="max-width:430px;margin:12px auto">
     <div class="grow chico">📲 <b>Para instalarla en iPhone:</b> toca <b>Compartir</b> (□↑) y luego <b>"Agregar a inicio"</b>.</div>
-  </div>
-  <!-- 🌿 Paso 3: misma cuenta para ambos rubros; la pestaña solo cambia la marca y los textos (?rubro=spa la recuerda) -->
-  <div class="seg hidden" id="lgRubro" role="tablist" aria-label="Tipo de negocio">
-    <button type="button" role="tab" data-rubro="barberia">💈 Barbería</button>
-    <button type="button" role="tab" data-rubro="spa">🌿 Spa</button>
   </div>
   <div class="card entrar hidden" id="cEntrar">
     <div class="logo-grande" id="lgLogo">💈</div>
@@ -107,23 +100,36 @@
     try { const b = await K.rpc('barberia_publica', { p_codigo: codigo }); if (b) { K.recordarBarberia(b); local = b; } } catch (e) { /* sin red */ }
   }
   const ajustes = await K.ajustes();
-  // 🌿 Pestañas Barbería | Spa: con una tienda conocida manda su rubro (sin pestañas); si no, se elige aquí y queda en ?rubro=.
-  const pintarRubro = (r, color) => {
-    Rubro.fijar(r);
-    document.querySelectorAll('#lgRubro [data-rubro]').forEach((b) => { const on = b.dataset.rubro === Rubro.rubro; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    document.title = (deDominio ? deDominio.nombre : (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería')) + ' · Reserva tu hora';
-    $('lgRegistro').href = 'registro/?rubro=' + Rubro.rubro;
-    if (!local) $('lgLogo').textContent = K.t('emoji');
-    if (color || Rubro.rubro === 'spa') C.aplicarColor(K.t('color'));  // 🌿 color de partida (el color propio de la tienda va después)
+  // 🌿 Sin pestañas: con tienda conocida manda su rubro. Si no, el correo decide: si ya entró en ESTE celular (barb:correos =
+  // { correo: rubro }, lo guarda cuenta.js al entrar) toma su marca e ícono; uno nuevo ve la marca neutra CodeFix.cl.
+  // No se pregunta al servidor: así nadie puede averiguar qué correos están registrados. ?rubro=spa|barberia lo fuerza.
+  const forzado = params.get('rubro');
+  const orig = { sub: $('lgSub').innerHTML, sin: $('lgSinCuenta').innerHTML, reg: $('lgRegistro').parentNode.innerHTML };
+  const deCorreo = (v) => (C.leer('correos', {}) || {})[String(v || '').trim().toLowerCase()] || null;
+  let pintado = '?';
+  const pintarRubro = (r) => {
+    r = r === 'spa' || r === 'barberia' ? r : null;
+    if (r === pintado) return;
+    pintado = r;
+    const html = document.documentElement;
+    if (r) html.removeAttribute('data-marca'); else html.setAttribute('data-marca', 'neutra');
+    if (!local) {
+      $('lgSub').innerHTML = r ? orig.sub : 'Ingresa con tu correo y tu clave';
+      $('lgSinCuenta').innerHTML = r ? orig.sin : '¿No tienes cuenta? Abre el link o QR de tu negocio para reservar sin cuenta o crearla.';
+      $('lgRegistro').parentNode.innerHTML = r ? orig.reg : '¿Tienes un negocio? <a href="registro/" id="lgRegistro">Crea su app gratis</a>';
+    }
+    if (r) Rubro.fijar(r); else C.aplicarIcono();
+    document.title = (deDominio ? deDominio.nombre : !r ? 'CodeFix.cl' : (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería')) + ' · Reserva tu hora';
+    if (r) $('lgRegistro').href = 'registro/?rubro=' + Rubro.rubro;
+    if (!local) C.aplicarColor(r ? K.t('color') : '#0f766e');  // color de partida (el color propio de la tienda va después)
   };
   if (local && local.rubro) pintarRubro(local.rubro);
   else {
-    $('lgRubro').classList.remove('hidden');
-    document.querySelectorAll('#lgRubro [data-rubro]').forEach((b) => { b.onclick = () => {
-      pintarRubro(b.dataset.rubro, true);
-      const u = new URL(location.href); u.searchParams.set('rubro', Rubro.rubro); history.replaceState(null, '', u);
-    }; });
-    pintarRubro(Rubro.rubro);
+    const segunCorreo = () => pintarRubro(forzado || deCorreo($('email').value));
+    $('email').value = C.leer('ultimoEmail', '');
+    segunCorreo();
+    $('email').addEventListener('input', segunCorreo);
+    $('email').addEventListener('change', segunCorreo);
   }
   if (local) {
     $('lgNombre').textContent = local.nombre;
@@ -140,7 +146,7 @@
   $('cargando').classList.add('hidden');
   $('cEntrar').classList.remove('hidden');
   if (window.CFX_QR) CFX_QR.pc($('lQR'));  // 💻 computador: entrar con el QR del celular
-  $('email').value = C.leer('ultimoEmail', '');
+  if (!$('email').value) $('email').value = C.leer('ultimoEmail', '');
   $('fEntrar').onsubmit = async (e) => {
     e.preventDefault();
     $('eEntrar').textContent = '';
@@ -150,6 +156,19 @@
       const cta = await K.entrar($('email').value, $('clave').value);
       C.guardar('ultimoEmail', $('email').value.trim().toLowerCase());
       if (!cta) throw new Error('Tu cuenta no está lista. Pide ayuda a ' + K.t('tu_negocio') + '.');
+      // 🔀 Mismo correo con barbería y spa: se elige a cuál entrar (queda como activo hasta cambiarlo en Más → Mis negocios).
+      if ((cta.negocios || []).length > 1) {
+        document.documentElement.setAttribute('data-marca', 'neutra'); C.aplicarIcono();  // neutro mientras elige
+        $('lgNombre').textContent = 'Elige tu negocio';
+        const elegido = await new Promise((listo) => {
+          const h = C.hoja('<h2>¿A dónde quieres entrar?</h2><div class="btns" style="flex-direction:column">' + cta.negocios.map((n) =>
+            '<button class="grande full' + (n.activo ? '' : ' gris') + '" data-neg="' + n.id + '">' + (n.rubro === 'spa' ? '🌿 ' : '💈 ') + C.esc(n.nombre) + '</button>').join('') + '</div>',
+            { alCerrar: () => listo(null) });
+          h.querySelectorAll('[data-neg]').forEach((x) => { x.onclick = () => { listo(x.dataset.neg); h.cerrar(); }; });
+        });
+        const act = cta.negocios.find((n) => n.activo);
+        if (elegido && (!act || act.id !== elegido)) { await K.rpc('cambiar_negocio', { p_id: elegido }); await aSuApp(await K.refrescar() || cta); return; }
+      }
       await aSuApp(cta);
     } catch (err) {
       $('eEntrar').textContent = err.message;

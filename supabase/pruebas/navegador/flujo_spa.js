@@ -48,25 +48,23 @@ async function registrar(p, url, boton, d) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    // 1) Login sin tienda conocida: pestañas, barbería por defecto con los textos de siempre
+    // 1) Login sin tienda conocida: SIN pestañas, marca neutra CodeFix.cl (ícono reserva.svg) hasta reconocer el correo
     const lg = await nuevaPagina(browser, 'login');
     await lg.goto(BASE + '?entrar=1');
     await lg.waitForSelector('#cEntrar:not(.hidden)');
-    ok(await lg.isVisible('#lgRubro'), 'el login muestra las pestañas Barbería | Spa');
-    ok(await lg.getAttribute('#lgRubro [data-rubro="barberia"]', 'aria-selected') === 'true', 'parte en Barbería');
+    ok(!(await lg.$('#lgRubro')), 'el login ya no tiene pestañas Barbería | Spa');
     let t = await texto(lg);
-    ok(t.includes('Ingresa con la cuenta que te dio tu barbería') && t.includes('¿Tienes una barbería?'), 'con barbería los textos son los de siempre');
-    await foto(lg, 'login-barberia');
-    await lg.click('#lgRubro [data-rubro="spa"]');
-    t = await texto(lg);
-    ok(t.includes('Ingresa con la cuenta que te dio tu spa') && t.includes('¿Tienes un spa?') && !/barber/i.test(t.replace('💈 Barbería', '')), 'la pestaña Spa cambia los textos');
-    ok(/[?&]rubro=spa/.test(lg.url()), 'la URL recuerda ?rubro=spa');
-    ok((await lg.getAttribute('#lgRegistro', 'href')) === 'registro/?rubro=spa', 'el link de registro lleva el rubro');
-    ok(await lg.evaluate(() => Rubro.rubro === 'spa' && document.getElementById('lgLogo').innerHTML.includes('🌿') || /spa|🌿/.test(document.getElementById('lgLogo').outerHTML)), 'el logo pasa a 🌿');
-    await foto(lg, 'login-spa');
+    ok(t.includes('Ingresa con tu correo y tu clave') && t.includes('¿Tienes un negocio?') && !/barber|💈|🌿/i.test(t), 'correo desconocido: textos neutros');
+    ok(await lg.evaluate(() => document.documentElement.dataset.marca === 'neutra' && /reserva\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'correo desconocido: ícono neutro');
+    ok((await lg.title()).startsWith('CodeFix.cl'), 'correo desconocido: título CodeFix.cl');
+    await foto(lg, 'login-neutro');
     await lg.goto(BASE + '?entrar=1&rubro=spa');
     await lg.waitForSelector('#cEntrar:not(.hidden)');
-    ok(await lg.getAttribute('#lgRubro [data-rubro="spa"]', 'aria-selected') === 'true', '?rubro=spa abre en la pestaña Spa');
+    t = await texto(lg);
+    ok(t.includes('Ingresa con la cuenta que te dio tu spa') && t.includes('¿Tienes un spa?'), '?rubro=spa fuerza la marca del spa');
+    ok((await lg.getAttribute('#lgRegistro', 'href')) === 'registro/?rubro=spa', 'el link de registro lleva el rubro');
+    ok(await lg.evaluate(() => /reserva-spa\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'ícono del spa en el login');
+    await foto(lg, 'login-spa');
 
     // 2) Registro: primer paso "¿Qué tienes?" → spa
     const spa = await nuevaPagina(browser, 'spa');
@@ -124,10 +122,24 @@ async function registrar(p, url, boton, d) {
     await cli.goto(BASE + '?entrar=1');
     await cli.waitForSelector('#cEntrar:not(.hidden)', { timeout: 15000 }).catch(() => {});
     if (await cli.isVisible('#cEntrar')) {
-      ok(!(await cli.isVisible('#lgRubro')), 'con la tienda conocida el login no muestra pestañas');
       ok((await texto(cli)).includes('Spa Armonía'), 'el login muestra el nombre del spa');
       await foto(cli, 'login-tienda-spa');
     }
+    // 5) Correo reconocido: en un celular donde Ana ya entró (sin tienda recordada), al escribir su correo el login toma el spa
+    await spa.evaluate(() => { localStorage.removeItem('barb:local'); });
+    await spa.evaluate(() => Cuenta.salir && Cuenta.salir()).catch(() => {});
+    await esperar(400);
+    await spa.evaluate(() => { localStorage.removeItem('barb:local'); });
+    await spa.goto(BASE + '?entrar=1'); await spa.waitForSelector('#cEntrar:not(.hidden)', { timeout: 15000 });
+    await spa.fill('#email', 'otro@correo.cl'); await esperar(200);
+    ok(await spa.evaluate(() => document.documentElement.dataset.marca === 'neutra'), 'un correo que no entró aquí: marca neutra');
+    await spa.fill('#email', 'Ana@Armonia.cl'); await esperar(300);
+    ok(await spa.evaluate(() => !document.documentElement.dataset.marca && Rubro.rubro === 'spa' && /reserva-spa\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'su correo: ícono y marca del spa');
+    ok((await texto(spa)).includes('tu spa'), 'su correo: textos del spa');
+    ok(await spa.evaluate(() => [...document.querySelectorAll('link[rel="icon"][type="image/svg+xml"]')].every((l) => /reserva-spa\.svg/.test(l.href))), 'favicon del spa');
+    const man = await spa.evaluate(async () => (await (await fetch(document.querySelector('link[rel="manifest"]').href)).json()).icons.map((i) => i.src).join(' '));
+    ok(/icon-spa-192\.png/.test(man) && /icon-spa-maskable-512\.png/.test(man), 'la app instalada usa el ícono del spa');
+    await foto(spa, 'login-correo-spa');
     ok(!errores.length, 'sin errores en consola: ' + errores.join(' · '));
     console.log('✅ flujo_spa: todo bien');
   } catch (e) { console.error(e.message); console.error(errores.join('\n')); process.exitCode = 1; }
