@@ -241,6 +241,10 @@
     '.cfx-pf .cfx-pf-cols button.on{box-shadow:0 0 0 3px var(--cfx-texto,#111827),0 6px 16px rgba(0,0,0,.25)!important;transform:scale(1.08)}.cfx-pf .cfx-pf-cols button.cfx-pf-lock{opacity:.4}' +
     '.cfx-pf-libre{flex-direction:row!important;align-items:center;gap:10px!important;text-transform:none!important;letter-spacing:0!important;font-size:14px!important;color:var(--cfx-texto,#111827)!important}' +
     '.cfx-pf-libre input{width:48px;height:40px;padding:0;border:0;background:none;flex:none;cursor:pointer}.cfx-pf-libre i{font-style:normal}' +
+    '.cfx-pf .cfx-pf-rueda{display:flex!important;align-items:center;gap:12px;width:100%;min-height:58px;margin:12px 0 0!important;padding:8px 12px!important;border-radius:14px!important;text-align:left;cursor:pointer;' +
+    'background:var(--cfx-campo,#f3f5f8)!important;color:var(--cfx-texto,#111827)!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;box-shadow:none!important;font:inherit!important}' +
+    '.cfx-pf-rueda>span:nth-child(2){flex:1;min-width:0}.cfx-pf-rueda b{display:block;font-weight:700}.cfx-pf-rueda small{display:block;font-size:12.5px;color:var(--cfx-texto-2,#5b6472)}.cfx-pf-rueda i{font-style:normal}' +
+    '.cfx-pf-rmu{flex:none;width:38px;height:38px;border-radius:50%;box-shadow:0 0 0 3px var(--cfx-tarjeta,#fff),0 0 0 4.5px var(--cfx-borde,#dce3ea)}' +
     // G48 🎨 Colores a tu gusto (fondo, texto, íconos).
     '.cfx-pf-mc{display:flex;flex-direction:column;gap:8px}.cfx-pf .cfx-pf-mcf{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;min-height:54px;padding:6px 10px;margin:0!important;border-radius:14px;' +
     'border:1.5px solid var(--pf-borde);background:var(--cfx-campo,#f3f5f8);text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:var(--cfx-texto,#111827)!important;cursor:pointer;position:relative}' +
@@ -2202,6 +2206,7 @@
       const ob = luz(g.barra) < 0.18, bi = legible(g.icono || (ob ? '#c4cdd6' : '#5b6472'), [g.barra], 4.5);
       st.setProperty('--cfx-barra', g.barra); st.setProperty('--cfx-barra-ink', bi); st.setProperty('--cfx-barra-on', HEX.test(marca) ? legible(marca, [g.barra], 3) : bi);
     }
+    r.classList.toggle('cfx-col-fondo', !!g.fondo);  // G185: con fondo propio (o tema) se apaga el brillo del color de la app detrás
     r.classList.toggle('cfx-col-ico', !!g.icono); r.classList.toggle('cfx-col-barra', !!g.barra); r.classList.toggle('cfx-col-deg', !!m2);
     degradar();
     return ajuste;
@@ -2265,6 +2270,120 @@
   if (document.body) new MutationObserver(() => pintarCols()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => pintarCols()); } catch (e) { /* navegador viejo */ }
   window.CFX_COLORES = { pintar: pintarCols, leer: colLeer, guardar: colGuardar, oscuro: esOscuro, legible, contraste, degradar };
+  // ---------- G185 🎨 Rueda de colores PROPIA (reemplaza el selector de Google/Chrome en las 6 apps) ----------
+  // CFX_RUEDA.abrir({ color, titulo, deg, alProbar(color, deg) }) → { color, deg } o null (cancelar).
+  //   deg: undefined = sin opción de degradado · '' = degradado apagado · '#hex' = degradado con ese 2º color (se elige ABAJO).
+  // Además, cualquier <input type="color"> de las apps abre esta rueda en vez del selector del navegador (data-cfx-nativo = el del navegador).
+  const RD_REC = 'cfx-rueda-rec';
+  const hsvDe = (c) => { const [r, g, b] = rgbDe(c).map((x) => x / 255), M = Math.max(r, g, b), c2 = M - Math.min(r, g, b);
+    let h = 0; if (c2) h = M === r ? ((g - b) / c2) % 6 : M === g ? (b - r) / c2 + 2 : (r - g) / c2 + 4;
+    return [(h * 60 + 360) % 360, M ? c2 / M : 0, M]; };
+  const hexHsv = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255; }; return hexDe([f(5), f(3), f(1)]); };
+  let rdCss = null;
+  function rdEstilo() {
+    if (rdCss) return; rdCss = document.createElement('style');
+    rdCss.textContent = 'dialog.cfx-rd{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;border:0;margin:0;padding:0 0 env(safe-area-inset-bottom);width:auto;height:auto;max-width:none;max-height:none;' +
+      'background:rgba(8,12,24,.55);color:inherit;overflow:visible;font-family:var(--cfx-letra,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif)}dialog.cfx-rd::backdrop{background:transparent}' +
+      '.cfx-rd-c{box-sizing:border-box;width:100%;max-width:440px;max-height:calc(100dvh - 12px);overflow:auto;padding:14px 16px 16px;border-radius:22px 22px 0 0;background:var(--cfx-tarjeta,#fff);color:var(--cfx-texto,#111827);' +
+      'border:1px solid var(--cfx-borde,#dce3ea);border-bottom:0;box-shadow:0 -12px 40px -12px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}' +
+      '.cfx-rd-c>b{font-size:16px}.cfx-rd-c label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--cfx-texto-2,#5b6472);margin:0}' +
+      '.cfx-rd-w{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:0 auto;touch-action:none;cursor:crosshair}.cfx-rd-w canvas{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.18)}' +
+      '.cfx-rd-pin{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 3px 10px rgba(0,0,0,.35);pointer-events:none}' +
+      '.cfx-rd-v{width:100%;height:28px;margin:0;-webkit-appearance:none;appearance:none;border-radius:99px;outline:none;box-shadow:inset 0 0 0 1px rgba(127,127,127,.35)}' +
+      '.cfx-rd-v::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3)}' +
+      '.cfx-rd-v::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45)}' +
+      '.cfx-rd-f{display:flex;align-items:center;gap:12px}.cfx-rd-mu{flex:none;width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 3px var(--cfx-tarjeta,#fff),0 0 0 4.5px var(--cfx-borde,#dce3ea)}' +
+      '.cfx-rd-hex{flex:1;min-width:0;box-sizing:border-box;padding:12px;border-radius:12px;border:1.5px solid var(--cfx-borde,#dce3ea);background:var(--cfx-campo,#f7f9fb);color:inherit;font:600 16px ui-monospace,monospace;text-transform:uppercase}' +
+      '.cfx-rd-rec{display:flex;flex-wrap:wrap;gap:10px}.cfx-rd-rec button{width:34px;height:34px;padding:0;border-radius:50%;border:3px solid var(--cfx-tarjeta,#fff);box-shadow:0 0 0 1.5px var(--cfx-borde,#dce3ea);cursor:pointer}' +
+      '.cfx-rd-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cfx-rd-2 button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 8px;border-radius:14px;cursor:pointer;' +
+      'background:var(--cfx-campo,#f1f4f7);color:var(--cfx-texto,#111827);border:1.5px solid var(--cfx-borde,#dce3ea);font:700 13.5px/1.2 inherit}' +
+      '.cfx-rd-2 button.on{border-color:var(--cfx-texto,#111827);box-shadow:0 0 0 1.5px var(--cfx-texto,#111827)}.cfx-rd-2 i{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}' +
+      '.cfx-rd-b{display:flex;gap:10px}.cfx-rd-b button{flex:1;min-height:48px;border-radius:14px;border:0;font:inherit;font-weight:700;font-size:15px;cursor:pointer}' +
+      '.cfx-rd-no{background:var(--cfx-campo,#f1f4f7);color:var(--cfx-texto,#111827);border:1px solid var(--cfx-borde,#dce3ea)!important}.cfx-rd-si{color:#fff}' +
+      '[hidden].cfx-rd-2{display:none}@media (min-width:700px){dialog.cfx-rd{align-items:center}.cfx-rd-c{border-radius:22px;border-bottom:1px solid var(--cfx-borde,#dce3ea)}}';
+    (document.head || document.documentElement).appendChild(rdCss);
+  }
+  const rdRecLeer = () => { try { return (JSON.parse(localStorage.getItem(RD_REC) || '[]') || []).filter((c) => HEX.test(c)).slice(0, 10); } catch (e) { return []; } };
+  const rdRecSumar = (c) => { try { localStorage.setItem(RD_REC, JSON.stringify([c].concat(rdRecLeer().filter((x) => x !== c)).slice(0, 10))); } catch (e) { /* lleno */ } };
+  function rueda(op) {
+    op = op || {}; rdEstilo();
+    const conDeg = op.deg !== undefined && op.deg !== null;
+    const cols = [HEX.test(op.color || '') ? op.color.toLowerCase() : '#2563eb', HEX.test(op.deg || '') ? op.deg.toLowerCase() : ''];
+    let degOn = conDeg && !!cols[1], idx = 0, hsv = hsvDe(cols[0]);
+    if (!cols[1]) cols[1] = hexHsv((hsv[0] + 40) % 360, Math.max(0.45, hsv[1]), Math.max(0.55, hsv[2]));
+    return new Promise((fin) => {
+      const antes = document.activeElement, v = document.createElement('dialog'); v.className = 'cfx-rd';
+      v.innerHTML = '<div class="cfx-rd-c" role="dialog" aria-modal="true" aria-label="' + esc(op.titulo || 'Elige un color') + '"><b>🎨 ' + esc(op.titulo || 'Elige un color') + '</b>' +
+        (conDeg ? '<div class="cfx-rd-2" data-rd-tabs' + (degOn ? '' : ' hidden') + '><button type="button" data-rd-t="0" class="on"><i></i>Principal</button><button type="button" data-rd-t="1"><i></i>2º color</button></div>' : '') +
+        '<div class="cfx-rd-w"><canvas aria-label="Rueda de colores: toca o arrastra"></canvas><span class="cfx-rd-pin"></span></div>' +
+        '<label for="cfxRdV">Brillo</label><input id="cfxRdV" class="cfx-rd-v" type="range" min="0" max="100" step="1">' +
+        '<div class="cfx-rd-f"><span class="cfx-rd-mu"></span><input class="cfx-rd-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código del color (#RRGGBB)"></div>' +
+        '<div data-rd-rec></div>' +
+        (conDeg ? '<label>Degradado</label><div class="cfx-rd-2" data-rd-deg><button type="button" data-rd-d="0">▬ Sin degradado</button><button type="button" data-rd-d="1">🌈 Con degradado</button></div>' : '') +
+        '<div class="cfx-rd-b"><button type="button" class="cfx-rd-no">Cancelar</button><button type="button" class="cfx-rd-si">✅ Usar este color</button></div></div>';
+      const q = (s) => v.querySelector(s), cv = q('canvas'), pin = q('.cfx-rd-pin'), vr = q('.cfx-rd-v'), hx = q('.cfx-rd-hex'), mu = q('.cfx-rd-mu'), si = q('.cfx-rd-si');
+      let dibV = -1, pend = 0;
+      function dibujar() {
+        if (dibV === hsv[2] && cv.width) return; dibV = hsv[2];
+        const S = Math.round(260 * Math.min(2, window.devicePixelRatio || 1)), R = S / 2; cv.width = cv.height = S;
+        const x2 = cv.getContext('2d'), im = x2.createImageData(S, S), d = im.data;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+          const dx = x - R + 0.5, dy = y - R + 0.5, r = Math.sqrt(dx * dx + dy * dy); if (r > R) continue;
+          const [cr, cg, cb] = rgbDe(hexHsv((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, r / (R - 1)), hsv[2])), o = (y * S + x) * 4;
+          d[o] = cr; d[o + 1] = cg; d[o + 2] = cb; d[o + 3] = r > R - 1 ? Math.round(255 * (R - r)) : 255;
+        }
+        x2.putImageData(im, 0, 0);
+      }
+      function pintar(probar) {
+        const c = hexHsv(hsv[0], hsv[1], hsv[2]); cols[idx] = c; dibujar();
+        const a = hsv[0] * Math.PI / 180; pin.style.left = (50 + Math.cos(a) * hsv[1] * 50) + '%'; pin.style.top = (50 + Math.sin(a) * hsv[1] * 50) + '%'; pin.style.background = c;
+        vr.value = Math.round(hsv[2] * 100); vr.style.background = 'linear-gradient(90deg,#000,' + hexHsv(hsv[0], hsv[1], 1) + ')';
+        if (document.activeElement !== hx) hx.value = c.toUpperCase();
+        const fondo = degOn ? 'linear-gradient(135deg,' + cols[0] + ',' + cols[1] + ')' : cols[0];
+        mu.style.background = fondo; si.style.background = fondo; si.style.color = legible('#ffffff', [cols[0]].concat(degOn ? [cols[1]] : []), 3);
+        v.querySelectorAll('[data-rd-t] i').forEach((i, k) => { i.style.background = cols[k]; });
+        if (probar !== false && op.alProbar) { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => { try { op.alProbar(cols[0], degOn ? cols[1] : ''); } catch (e) { /* la app no pudo probar */ } }); }
+      }
+      const rec = () => { const L = rdRecLeer(), c = q('[data-rd-rec]'); c.innerHTML = L.length ? '<label>Últimos que usaste</label><div class="cfx-rd-rec">' + L.map((x) => '<button type="button" data-rd-c="' + esc(x) + '" style="background:' + esc(x) + '" aria-label="' + esc(x) + '"></button>').join('') + '</div>' : ''; };
+      const tab = (k) => { idx = k; hsv = hsvDe(cols[k]); v.querySelectorAll('[data-rd-t]').forEach((b) => b.classList.toggle('on', +b.dataset.rdT === k)); dibV = -1; pintar(false); };
+      const degPoner = (on) => { degOn = on; const t = q('[data-rd-tabs]'); if (t) t.hidden = !on; v.querySelectorAll('[data-rd-d]').forEach((b) => b.classList.toggle('on', (b.dataset.rdD === '1') === on)); if (!on && idx) tab(0); else pintar(); };
+      const tocar = (e) => { const b = cv.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2, R = b.width / 2;
+        hsv[0] = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; hsv[1] = Math.min(1, Math.sqrt(dx * dx + dy * dy) / R); if (hsv[2] < 0.15) { hsv[2] = 0.85; } pintar(); };
+      const w = q('.cfx-rd-w');
+      let arr = false;
+      w.addEventListener('pointerdown', (e) => { e.preventDefault(); arr = true; try { w.setPointerCapture(e.pointerId); } catch (x) { /* nada */ } tocar(e); });
+      w.addEventListener('pointermove', (e) => { if (arr) tocar(e); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => w.addEventListener(t, () => { arr = false; }));
+      vr.oninput = () => { hsv[2] = +vr.value / 100; pintar(); };
+      hx.oninput = () => { let t = hx.value.trim(); if (t[0] !== '#') t = '#' + t; if (HEX.test(t)) { hsv = hsvDe(t.toLowerCase()); dibV = -1; pintar(); } };
+      hx.onblur = () => { hx.value = cols[idx].toUpperCase(); };
+      function cerrar(r) { document.removeEventListener('keydown', tecla, true); cancelAnimationFrame(pend); try { v.close(); } catch (e) { /* nada */ } v.remove(); try { if (antes && antes.focus) antes.focus({ preventScroll: true }); } catch (e) { /* nada */ } fin(r); }
+      function tecla(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(null); } else if (e.key === 'Enter' && document.activeElement === hx) { e.preventDefault(); si.click(); } }
+      v.addEventListener('click', (e) => {
+        if (e.target === v) return cerrar(null);
+        const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
+        if (b === si) { rdRecSumar(cols[0]); if (degOn) rdRecSumar(cols[1]); return cerrar({ color: cols[0], deg: conDeg ? (degOn ? cols[1] : '') : undefined }); }
+        if (b.classList.contains('cfx-rd-no')) return cerrar(null);
+        if (b.dataset.rdC) { hsv = hsvDe(b.dataset.rdC); dibV = -1; return pintar(); }
+        if (b.dataset.rdT) return tab(+b.dataset.rdT);
+        if (b.dataset.rdD) { degPoner(b.dataset.rdD === '1'); if (degOn) tab(1); }
+      });
+      v.addEventListener('cancel', (e) => { e.preventDefault(); cerrar(null); });
+      document.addEventListener('keydown', tecla, true);
+      document.body.appendChild(v); try { v.showModal(); } catch (e) { v.setAttribute('open', ''); }
+      rec(); if (conDeg) degPoner(degOn); pintar(false);
+    });
+  }
+  // Toda caja de color de las apps (Perfil del taller, fichas, etc.) abre la rueda propia, no la de Google.
+  document.addEventListener('click', (ev) => {
+    const i = ev.target && ev.target.closest ? ev.target.closest('input[type=color]') : null;
+    if (!i || ev.defaultPrevented || i.disabled || i.hasAttribute('data-cfx-nativo')) return;
+    ev.preventDefault();
+    const antes = i.value, avisar = (t) => i.dispatchEvent(new Event(t, { bubbles: true }));
+    rueda({ color: antes, titulo: i.getAttribute('aria-label') || i.title || 'Elige un color', alProbar: (c) => { i.value = c; avisar('input'); } })
+      .then((r) => { if (r) { i.value = r.color; avisar('input'); avisar('change'); } else if (i.value !== antes) { i.value = antes; avisar('input'); } });
+  });
+  window.CFX_RUEDA = { abrir: rueda, hsv: hsvDe, hex: hexHsv };
   // ---------- G87 G 🔤 Letra a tu gusto: tamaño (rango leve) y grosor. Por usuario y por app, en este celular ----------
   // Tamaño: zoom de toda la pantalla (íconos y cajas crecen juntos: todo sigue cuadrado y centrado). 112 % máx → en 360 px queda ≥ 320 px.
   // Grosor (de fábrica: delgada, más legible): se reescriben los pesos de las hojas de estilo (delgada: 800/900→700, 700→600 · gruesa: +100). "Aprende": si la persona
@@ -2566,7 +2685,7 @@
       const libre = valor(P.libre) && P.guardarColor;
       z.innerHTML = '<div class="cfx-pf">' + temasHtml() + (P.guardarColor ? '<label>Color de la app</label><div class="cfx-pf-cols">' + cols.map(([n, c]) => '<button type="button" data-c="' + esc(c) + '" title="' + esc(n) + '" aria-label="' + esc(n) + '" style="background:' + esc(c) + '" class="' +
         (c.toLowerCase() === act ? 'on' : '') + (P.bloqueo('color', c) ? ' cfx-pf-lock' : '') + '"></button>').join('') + '</div>' +
-        (libre ? '<label class="cfx-pf-libre"><input type="color" value="' + esc(HEX.test(act) ? act : '#2563eb') + '"><span>🎨 Color a tu gusto' + (P.bloqueo('libre') ? ' <i>⭐</i>' : '') + '</span></label>' : '') : '') +
+        (libre ? '<button type="button" class="cfx-pf-rueda" data-pe-rueda><span class="cfx-pf-rmu" style="background:' + esc(HEX.test(act) ? act : '#2563eb') + '"></span><span><b>🎨 Rueda de colores' + (P.bloqueo('libre') ? ' <i>⭐</i>' : '') + '</b><small>Cualquier color, con o sin degradado</small></span><span aria-hidden="true">›</span></button>' : '') : '') +
         (P.guardarModo ? '<label>Modo de pantalla</label><div class="cfx-pf-modos">' + MODOS.map(([k, i, t]) => '<button type="button" data-m="' + k + '" aria-pressed="' + (k === m) + '" class="' + (k === m ? 'on' : '') + '"><span>' + i + '</span>' + t + '</button>').join('') + '</div>' : '') + letraHtml() + '<div data-pe-barra></div><div data-pf-mc></div><button type="button" class="cfx-pe-fab" data-pe-fab>↺ Volver todo a lo de fábrica</button></div>';
       pintarBarraPe(z);
       // G48 🎨 Colores a tu gusto: fondo, texto e íconos (con el + del centro). Se guardan para el modo que se está viendo.
@@ -2619,12 +2738,21 @@
         lt.oninput = () => { const n = ltLeer(); n.t = val(); pintarLetra(n); if (txt) txt.textContent = n.t + ' %'; };
         lt.onchange = () => { const n = ltLeer(); n.t = val(); if (n.s > 0) n.s = -1; ltGuardar(n); pintarLetra(); aviso('🔤 Tamaño guardado'); };
       }
-      const lib = z.querySelector('input[type=color]');
-      if (lib) {
-        lib.onclick = (ev) => { if (pide('libre')) ev.preventDefault(); };
-        lib.oninput = () => P.probarColor && P.probarColor(lib.value);
-        lib.onchange = () => { z.querySelectorAll('[data-c]').forEach((x) => x.classList.remove('on')); listo(() => P.guardarColor(lib.value), '🎨 Color guardado'); };
-      }
+      // G185 🎨 Rueda de colores propia: color principal arriba; con o sin degradado ABAJO (2º color = marca2, en claro y oscuro).
+      const rb = z.querySelector('[data-pe-rueda]');
+      if (rb) rb.onclick = async (ev) => {
+        ev.preventDefault(); ev.stopPropagation(); if (pide('libre')) return;
+        const mo = esOscuro() ? 'oscuro' : 'claro', c0 = String(valor(P.color) || '').toLowerCase(), d0 = colLeer(mo).marca2 || '';
+        const probar = (c, d) => { if (P.probarColor) P.probarColor(c); pintarCols(Object.assign(colLeer(mo), { marca2: d || '' })); };
+        const r = await rueda({ titulo: 'Color de la app', color: HEX.test(c0) ? c0 : '#2563eb', deg: d0, alProbar: probar });
+        if (!r) { if (P.probarColor && HEX.test(c0)) P.probarColor(c0); colFirma = ''; pintarCols(); return; }
+        ['claro', 'oscuro'].forEach((m2) => { const g = colLeer(m2); if (r.deg) g.marca2 = r.deg; else delete g.marca2; colGuardar(m2, g, true); });
+        peCambio(); colFirma = '';
+        z.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x.dataset.c.toLowerCase() === r.color));
+        const mu = rb.querySelector('.cfx-pf-rmu'); if (mu) mu.style.background = r.deg ? 'linear-gradient(135deg,' + r.color + ',' + r.deg + ')' : r.color;
+        await listo(() => P.guardarColor(r.color), r.deg ? '🎨 Color y degradado guardados' : '🎨 Color guardado');
+        pintarCols(); pintarMC();
+      };
     }
     function verAvanzado(z) {
       zAct = z;
