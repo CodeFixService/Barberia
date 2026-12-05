@@ -127,3 +127,9 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 4. Push a main → la base se actualiza sola a 3.36; probar en producción: login, /b/ de una barbería real, Más → Links (🌐 Tu dominio), registro de un spa de prueba (y borrarlo).
 5. Avisar a las barberías del nuevo nombre/ícono («CodeFix.cl») si alguna pregunta por el acceso directo.
 6. Después: pendientes del núcleo (Términos con nombre, `enviar` con rubro, ícono en SaaS main) y Cloudflare Custom Hostnames antes de ofrecer dominios propios.
+
+## 🔑 4.00 · Ícono por rubro y login sin pestañas
+- Íconos: `icons/reserva-barberia.svg` (negro y dorado, poste de barbero) · `icons/reserva-spa.svg` (salvia, hoja) · `icons/reserva.svg` neutro (CodeFix.cl). PNG: `icon-<rubro>-192/512/maskable-512.png`. CSS en core.css por `html[data-rubro]` y `html[data-marca="neutra"]`; `Core.aplicarIcono()` (lo llama `Rubro.aplicar`) cambia favicon, apple-touch-icon y el manifest (blob con los íconos del rubro; nombre de la tienda si hay dominio propio).
+- Login (`index.html`): sin pestañas. Tienda conocida → su rubro. Si no, el correo escrito decide con `barb:correos` = { correo: rubro } (lo guarda `aplicarMarca` en cuenta.js al entrar; solo en ese celular, nunca se pregunta al servidor). Correo desconocido → marca neutra (ícono neutro, textos «tu negocio», color #0f766e). `?rubro=spa|barberia` lo fuerza.
+- Un correo = una cuenta (Supabase Auth): para probar un spa con el mismo Gmail usar un alias `tucorreo+spa@gmail.com`.
+- Pruebas: flujo_spa.js (login neutro, ?rubro=spa, correo reconocido → ícono/favicon/manifest del spa), g_spa, g_dominio, flujo6 ✅.

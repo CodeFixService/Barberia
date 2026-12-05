@@ -53,6 +53,7 @@
     r.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.getAttribute('data-t')); });
     r.querySelectorAll('[data-t-title]').forEach((el) => { el.title = t(el.getAttribute('data-t-title')); });
     if (document.documentElement) document.documentElement.setAttribute('data-rubro', rubro);
+    if (global.Core && global.Core.aplicarIcono) global.Core.aplicarIcono();  // favicon + ícono de la app según el rubro
   }
   function fijar(r) {
     rubro = valido(r);

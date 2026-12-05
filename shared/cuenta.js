@@ -49,6 +49,8 @@
     C.aplicarColor(color || base);
     try { localStorage.setItem('barb:color', JSON.stringify(color || base).slice(1, -1)); } catch (e) { /* lleno */ }
     if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null, rubro: b.rubro });
+    // 🌿 Login sin pestañas: este celular recuerda el rubro de cada correo que entró (solo aquí, nunca se pregunta al servidor).
+    if (a && a.email && b && b.rubro) { const m = C.leer('correos', {}) || {}; const k = String(a.email).toLowerCase(); if (m[k] !== b.rubro) { m[k] = b.rubro; C.guardar('correos', m); } }
   }
 
   // Todos los colores y el personalizado: cliente Premium, equipo de barbería Premium o el admin.
