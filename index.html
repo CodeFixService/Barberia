@@ -156,6 +156,19 @@
       const cta = await K.entrar($('email').value, $('clave').value);
       C.guardar('ultimoEmail', $('email').value.trim().toLowerCase());
       if (!cta) throw new Error('Tu cuenta no está lista. Pide ayuda a ' + K.t('tu_negocio') + '.');
+      // 🔀 Mismo correo con barbería y spa: se elige a cuál entrar (queda como activo hasta cambiarlo en Más → Mis negocios).
+      if ((cta.negocios || []).length > 1) {
+        document.documentElement.setAttribute('data-marca', 'neutra'); C.aplicarIcono();  // neutro mientras elige
+        $('lgNombre').textContent = 'Elige tu negocio';
+        const elegido = await new Promise((listo) => {
+          const h = C.hoja('<h2>¿A dónde quieres entrar?</h2><div class="btns" style="flex-direction:column">' + cta.negocios.map((n) =>
+            '<button class="grande full' + (n.activo ? '' : ' gris') + '" data-neg="' + n.id + '">' + (n.rubro === 'spa' ? '🌿 ' : '💈 ') + C.esc(n.nombre) + '</button>').join('') + '</div>',
+            { alCerrar: () => listo(null) });
+          h.querySelectorAll('[data-neg]').forEach((x) => { x.onclick = () => { listo(x.dataset.neg); h.cerrar(); }; });
+        });
+        const act = cta.negocios.find((n) => n.activo);
+        if (elegido && (!act || act.id !== elegido)) { await K.rpc('cambiar_negocio', { p_id: elegido }); await aSuApp(await K.refrescar() || cta); return; }
+      }
       await aSuApp(cta);
     } catch (err) {
       $('eEntrar').textContent = err.message;

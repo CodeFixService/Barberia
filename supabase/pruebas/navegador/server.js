@@ -95,6 +95,7 @@ http.createServer(async (req, res) => {
         // Como Supabase con "Confirm email" apagado: crea la cuenta (el trigger decide si se permite) y entrega la sesión.
         const email = String(body.email || '').toLowerCase();
         let u;
+        if ((await su('select 1 from auth.users where lower(email) = $1', [email])).length) return send(422, { code: 422, error_code: 'user_already_exists', msg: 'User already registered' });  // como Supabase
         try { [u] = await su('insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id, email', [email, JSON.stringify(body.data || {})]); }
         catch (e) { return send(500, { code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' }); }
         await su('insert into mock_pass (email, pass) values ($1, $2) on conflict (email) do update set pass = excluded.pass', [email, body.password]);
