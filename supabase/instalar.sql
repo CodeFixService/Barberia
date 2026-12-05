@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.35'::text $$;
+language sql immutable as $$ select '3.36'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -5028,7 +5028,10 @@ create table if not exists public.cfx_pagos (
 alter table public.cfx_pagos add column if not exists cupon text;
 alter table public.cfx_pagos add column if not exists meses int check (meses is null or meses between 1 and 24);
 -- G19: pago de un módulo o pack (null = Premium).
-alter table public.cfx_pagos add column if not exists producto text check (producto is null or producto ~ '^[a-z_]{2,30}$');
+alter table public.cfx_pagos add column if not exists producto text check (producto is null or producto ~ '^[a-z0-9_]{2,30}$');
+-- G164 b: 'equipos_N' (📱 N equipos más) lleva números.
+alter table public.cfx_pagos drop constraint if exists cfx_pagos_producto_check;
+alter table public.cfx_pagos add constraint cfx_pagos_producto_check check (producto is null or producto ~ '^[a-z0-9_]{2,30}$');
 alter table public.cfx_pagos drop constraint if exists cfx_pagos_medio_check;
 alter table public.cfx_pagos add constraint cfx_pagos_medio_check check (medio in ('link', 'transferencia', 'tarjeta', 'mp', 'flow'));
 -- G85 ⚡ Mercado Pago automático: cuándo se abrió y el n° de pago que lo confirmó (un pago de MP sirve una sola vez).
@@ -5106,8 +5109,8 @@ begin
   if p_periodo = 'meses' and coalesce(p_meses, 0) not between 2 and 11 then raise exception 'Elige de 2 a 11 meses'; end if;
   -- Módulo o pack (G19): solo el dueño del negocio, 1 mes o 1 año, y que se venda en esta app.
   if p_producto is not null then
-    if public.cfx_negocio_cuenta((y ->> 'id')::uuid) is distinct from (y ->> 'id')::uuid then raise exception 'Pide al dueño del negocio que haga el pago'; end if;
-    if p_periodo not in ('mensual', 'anual') or not coalesce((public.cfx_venta() ->> 'activo')::boolean, false) or cardinality(public.cfx_venta_modulos(p_producto)) = 0 then raise exception 'Módulo no válido'; end if;
+    if public.cfx_negocio_dueno(public.cfx_negocio_cuenta((y ->> 'id')::uuid)) is distinct from (y ->> 'id')::uuid then raise exception 'Pide al dueño del negocio que haga el pago'; end if;  -- G164 b: Billetera (el negocio no es la cuenta)
+    if p_periodo not in ('mensual', 'anual') or not public.cfx_venta_item_ok(p_producto) then raise exception 'Módulo no válido'; end if;
     if public.cfx_modulo_pronto(p_producto) is not null then raise exception '🔜 Todavía no disponible: %', public.cfx_modulo_pronto(p_producto); end if;  -- G163
   end if;
   if coalesce(p_monto, 0) < 1 then raise exception 'Escribe el monto que pagaste'; end if;
@@ -5438,12 +5441,12 @@ begin
   if coalesce(p_regalo, false) and p_periodo = 'inicio' then raise exception 'El primer pago es para tu cuenta: elige otro plan para regalar'; end if;
   if coalesce(p_regalo, false) and p_producto is not null and y ->> 'rol' <> 'negocio' then raise exception 'Los módulos se regalan desde una cuenta de negocio'; end if;
   if p_producto is not null and not coalesce(p_regalo, false) then
-    if public.cfx_negocio_cuenta((y ->> 'id')::uuid) is distinct from (y ->> 'id')::uuid then raise exception 'Pide al dueño del negocio que haga el pago'; end if;
-    if p_periodo not in ('mensual', 'anual') or not coalesce((public.cfx_venta() ->> 'activo')::boolean, false) or cardinality(public.cfx_venta_modulos(p_producto)) = 0 then raise exception 'Módulo no válido'; end if;
+    if public.cfx_negocio_dueno(public.cfx_negocio_cuenta((y ->> 'id')::uuid)) is distinct from (y ->> 'id')::uuid then raise exception 'Pide al dueño del negocio que haga el pago'; end if;  -- G164 b: Billetera (el negocio no es la cuenta)
+    if p_periodo not in ('mensual', 'anual') or not public.cfx_venta_item_ok(p_producto) then raise exception 'Módulo no válido'; end if;
     if public.cfx_modulo_pronto(p_producto) is not null then raise exception '🔜 Todavía no disponible: %', public.cfx_modulo_pronto(p_producto); end if;  -- G163
     cup := null;
   elsif p_producto is not null then
-    if p_periodo not in ('mensual', 'anual') or not coalesce((public.cfx_venta() ->> 'activo')::boolean, false) or cardinality(public.cfx_venta_modulos(p_producto)) = 0 then raise exception 'Módulo no válido'; end if;
+    if p_periodo not in ('mensual', 'anual') or not public.cfx_venta_item_ok(p_producto) then raise exception 'Módulo no válido'; end if;
     if public.cfx_modulo_pronto(p_producto) is not null then raise exception '🔜 Todavía no disponible: %', public.cfx_modulo_pronto(p_producto); end if;  -- G163
     cup := null;
   end if;
@@ -5839,7 +5842,7 @@ create table if not exists public.cfx_mp_subs (
   email       text not null default '',
   nombre      text not null default '',
   rol         text not null,
-  producto    text check (producto is null or producto ~ '^[a-z_]{2,30}$'),
+  producto    text check (producto is null or producto ~ '^[a-z0-9_]{2,30}$'),
   periodo     text not null check (periodo in ('mensual', 'anual')),
   monto       int not null check (monto > 0),
   pagador     text not null default '',
@@ -5853,6 +5856,8 @@ create table if not exists public.cfx_mp_subs (
   updated_at  timestamptz not null default now()
 );
 create index if not exists cfx_mp_subs_cuenta on public.cfx_mp_subs (cuenta, created_at desc);
+alter table public.cfx_mp_subs drop constraint if exists cfx_mp_subs_producto_check;  -- G164 b: 'equipos_N' lleva números
+alter table public.cfx_mp_subs add constraint cfx_mp_subs_producto_check check (producto is null or producto ~ '^[a-z0-9_]{2,30}$');
 create index if not exists cfx_mp_subs_viva on public.cfx_mp_subs (revisado_at) where estado <> 'cancelada';
 alter table public.cfx_mp_subs enable row level security;
 revoke all on public.cfx_mp_subs from anon, authenticated;
@@ -5887,8 +5892,8 @@ begin
   if y ->> 'rol' not in ('negocio', 'cliente') then raise exception 'Pide al dueño de la cuenta que lo active'; end if;
   if p_periodo not in ('mensual', 'anual') then raise exception 'La renovación automática es para 1 mes o 1 año'; end if;
   if pr is not null then
-    if public.cfx_negocio_cuenta(u) is distinct from u then raise exception 'Pide al dueño del negocio que lo active'; end if;
-    if not coalesce((public.cfx_venta() ->> 'activo')::boolean, false) or cardinality(public.cfx_venta_modulos(pr)) = 0 then raise exception 'Módulo no válido'; end if;
+    if public.cfx_negocio_dueno(public.cfx_negocio_cuenta(u)) is distinct from u then raise exception 'Pide al dueño del negocio que lo active'; end if;
+    if not public.cfx_venta_item_ok(pr) then raise exception 'Módulo no válido'; end if;
   end if;
   if m !~ '^[^@\s"<>]+@[^@\s"<>]+\.[a-z]{2,}$' or length(m) > 120 then raise exception 'Escribe el correo de tu cuenta de Mercado Pago'; end if;
   if v !~ '^https://[^\s"<>]+$' then raise exception 'Falta la dirección de regreso'; end if;
@@ -5899,7 +5904,7 @@ begin
   if monto < 1 then raise exception 'Este plan aún no tiene precio'; end if;
   -- Si lo que pagó sigue activo, el 1.er cobro es 1 día antes de que venza (no paga 2 veces lo mismo).
   if pr is null then h := (select max(hasta) from public.cfx_pagos where cuenta = u and producto is null and estado = 'aprobado' and not regalo);
-  else h := (select max(hasta) from public.cfx_modulos_negocio where negocio = u and modulo = any (public.cfx_venta_modulos(pr))); end if;
+  else h := (select max(hasta) from public.cfx_modulos_negocio where negocio = public.cfx_negocio_cuenta(u) and modulo = any (public.cfx_venta_modulos(pr))); end if;
   ini := greatest(now() + interval '5 minutes', coalesce(h - interval '1 day', now()));
   update public.cfx_mp_subs set estado = 'cancelada', updated_at = now() where cuenta = u and producto is not distinct from pr and estado = 'pendiente';  -- intento sin autorizar
   insert into public.cfx_mp_subs (cuenta, email, nombre, rol, producto, periodo, monto, pagador, inicio)
@@ -6223,9 +6228,10 @@ begin
   else
     n := public.cfx_negocio_cuenta(p_cuenta);
     if n is null then return jsonb_build_object('error', 'Esta key es para negocios'); end if;
-    nom := coalesce((select c.nombre from public.cfx_modulos_catalogo() c where c.clave = k.item), public.cfx_venta() #>> array['packs', k.item, 'nombre'], k.item);
+    nom := coalesce(case when public.cfx_equipos_n(k.item) is not null then '📱 ' || public.cfx_equipos_n(k.item) || ' equipos más' end,  -- G164 b
+      (select c.nombre from public.cfx_modulos_catalogo() c where c.clave = k.item), public.cfx_venta() #>> array['packs', k.item, 'nombre'], k.item);
     if cardinality(public.cfx_venta_modulos(k.item)) = 0 then return jsonb_build_object('error', 'Este módulo ya no está disponible'); end if;
-    if not exists (select 1 from unnest(public.cfx_venta_modulos(k.item)) x where not exists (
+    if public.cfx_equipos_n(k.item) is null and not exists (select 1 from unnest(public.cfx_venta_modulos(k.item)) x where not exists (
         select 1 from public.cfx_modulos_negocio m where m.negocio = n and m.modulo = x and m.hasta > now())) then
       return jsonb_build_object('error', 'Ya tienes ' || nom || ' activo. Guarda la key para cuando venza o para otro negocio.');
     end if;
@@ -7783,7 +7789,22 @@ language sql immutable as $$
          ('calendario', '📅 Cerrar fechas', 'Cierra días por vacaciones o uso propio: nadie puede reservar esas fechas y la ficha lo muestra.'),
          ('avisame', '🔔 Lista de espera', 'Si tu lugar está ocupado, la gente se anota y le avisamos apenas lo marques disponible: no pierdes al próximo cliente.'),
          -- G112 d: 🎬 Estudio de contenido (las 5 apps con negocios; mismo motor del Centro de Mando, sin IA de pago).
-         ('estudio', '🎬 Estudio de contenido', 'Ideas para TikTok, Instagram y Facebook con gancho, guión, copy y hashtags listos para copiar. Arma tu semana y aprende de TUS métricas qué funciona.')
+         ('estudio', '🎬 Estudio de contenido', 'Ideas para TikTok, Instagram y Facebook con gancho, guión, copy y hashtags listos para copiar. Arma tu semana y aprende de TUS métricas qué funciona.'),
+         -- G164 b: 📱 equipos extra (no es un módulo de la app: se vende por cantidad, 'equipos_N'; núcleo sql/equipos.sql).
+         ('equipos', '📱 Equipos extra', 'Más celulares, tablets o computadores conectados a la vez con cada cuenta de tu negocio.')
+$$;
+
+-- G164 b · 📱 Equipos extra a la venta: el producto 'equipos_N' = N equipos más (1 a 20) para cada cuenta del negocio.
+-- Precio por equipo al mes y si se vende: cfx_config 'equipos' (precio, venta; CM → Control → 📱 Equipos). No depende de "Vender módulos".
+create or replace function public.cfx_equipos_n(p_item text) returns int
+language sql immutable as $$ select case when p_item ~ '^equipos_([1-9]|1[0-9]|20)$' then substr(p_item, 9)::int end $$;
+create or replace function public.cfx_equipos_precio() returns int
+language sql stable security definer set search_path = '' as $$
+  select greatest(0, least(1000000, coalesce(((select valor from public.cfx_config where clave = 'equipos') ->> 'precio')::int, 500)))
+$$;
+create or replace function public.cfx_equipos_venta_on() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(((select valor from public.cfx_config where clave = 'equipos') ->> 'venta')::boolean, true) and public.cfx_equipos_precio() > 0
 $$;
 
 create or replace function public.cfx_venta() returns jsonb
@@ -7793,7 +7814,8 @@ $$;
 -- Precio al mes de un módulo o pack (0 = incluido gratis).
 create or replace function public.cfx_venta_precio(p_item text) returns int
 language sql stable security definer set search_path = '' as $$
-  select coalesce((v #>> array['packs', p_item, 'precio'])::int, (v #>> array['precios', p_item])::int, (v ->> 'precio')::int, 0)
+  select case when public.cfx_equipos_n(p_item) is not null then public.cfx_equipos_n(p_item) * public.cfx_equipos_precio()  -- G164 b
+    else coalesce((v #>> array['packs', p_item, 'precio'])::int, (v #>> array['precios', p_item])::int, (v ->> 'precio')::int, 0) end
   from (select public.cfx_venta() v) x
 $$;
 -- ¿Está prendida la venta de módulos en esta app? (si no, todo funciona como antes del G19)
@@ -7821,10 +7843,17 @@ create or replace function public.cfx_venta_modulos(p_item text) returns text[]
 language plpgsql stable security definer set search_path = '' as $$
 declare p jsonb := public.cfx_venta() #> array['packs', p_item];
 begin
+  if public.cfx_equipos_n(p_item) is not null then return case when public.cfx_equipos_venta_on() then array['equipos'] else '{}'::text[] end; end if;  -- G164 b
   if p is null then return case when p_item = any(public.cfx_modulos_de_app()) then array[p_item] else '{}'::text[] end; end if;
   if p ->> 'modulos' = '*' then return public.cfx_modulos_de_app(); end if;
   return array(select x from jsonb_array_elements_text(coalesce(p -> 'modulos', '[]')) x where x = any(public.cfx_modulos_de_app()));
 end $$;
+-- ¿Se puede pagar este producto? Módulo o pack con "Vender módulos" prendido, o 📱 equipos extra con su venta prendida (G164 b).
+create or replace function public.cfx_venta_item_ok(p_item text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case when public.cfx_equipos_n(p_item) is not null then public.cfx_equipos_venta_on() and cardinality(public.cfx_modulos_de_app()) > 0  -- CM: sin módulos
+    else public.cfx_venta_on() and cardinality(public.cfx_venta_modulos(p_item)) > 0 end
+$$;
 
 -- G74 b · 🎁 Campaña de lanzamiento: {"modulos": [...], "meses": 3, "hasta": "AAAA-MM-DD"} en cfx_venta() -> 'campana'.
 -- Activa hasta el día "hasta" incluido (hora de Chile): sin cron, se apaga sola al pasar la fecha.
@@ -7889,6 +7918,9 @@ create or replace function public.cfx_modulos_dar(p_negocio uuid, p_item text, p
 language plpgsql security definer set search_path = '' as $$
 declare k text; h timestamptz; mx timestamptz;
 begin
+  if p_negocio is not null and public.cfx_equipos_n(p_item) is not null then  -- G164 b: 📱 N equipos más (núcleo sql/equipos.sql)
+    return public.cfx_equipos_sumar(p_negocio, public.cfx_equipos_n(p_item), p_dias, p_origen);
+  end if;
   if p_negocio is null or cardinality(public.cfx_venta_modulos(p_item)) = 0 then raise exception 'Módulo no válido'; end if;
   foreach k in array public.cfx_venta_modulos(p_item) loop
     if coalesce(p_dias, 0) <= 0 then delete from public.cfx_modulos_negocio where negocio = p_negocio and modulo = k; continue; end if;
@@ -7961,6 +7993,7 @@ declare v jsonb := public.cfx_venta(); n uuid := public.cfx_negocio_cuenta(auth.
 begin
   if n is null or public.cfx_negocio_dueno(n) is distinct from auth.uid() then raise exception 'Solo el dueño del negocio'; end if;
   if dias <= 0 then raise exception 'La prueba gratis no está disponible ahora'; end if;
+  if public.cfx_equipos_n(p_item) is not null then raise exception 'Los equipos extra no tienen prueba gratis'; end if;  -- G164 b
   if not coalesce((v ->> 'activo')::boolean, false) or cardinality(public.cfx_venta_modulos(p_item)) = 0 then raise exception 'Módulo no válido'; end if;
   if pack and exists (select 1 from public.cfx_modulos_pruebas where negocio = n and item like 'pack:%') then raise exception 'Ya usaste la prueba gratis de un pack'; end if;
   if not pack and exists (select 1 from public.cfx_modulos_pruebas where negocio = n and item = p_item) then raise exception 'Ya usaste la prueba gratis de este módulo'; end if;
@@ -8105,6 +8138,7 @@ begin
 end $$;
 
 revoke all on function public.cfx_modulos_catalogo(), public.cfx_venta(), public.cfx_venta_on(), public.cfx_venta_precio(text), public.cfx_venta_activa(text), public.cfx_venta_modulos(text), public.cfx_modulo_nota(text), public.cfx_modulo_pronto(text),
+  public.cfx_equipos_n(text), public.cfx_equipos_precio(), public.cfx_equipos_venta_on(), public.cfx_venta_item_ok(text),
   public.cfx_negocio_cuenta(uuid), public.cfx_negocio_dueno(uuid), public.cfx_negocio_premium(uuid), public.cfx_modulo_plan(text, uuid), public.cfx_modulo_de(text, uuid), public.cfx_modulo_mio(text),
   public.cfx_modulos_dar(uuid, text, int, text), public.cfx_modulos_avisar(), public.cfx_modulos_borrar(uuid),
   public.cfx_campana(), public.cfx_campana_puede(text, uuid) from public, anon, authenticated;
@@ -11329,6 +11363,8 @@ end $$;
 -- · Cerrar = se borra su sesión en auth.sessions (se acaba su token de refresco) + marca 'cerrado': ese equipo, al abrir, vuelve al ingreso.
 -- · Tope: CM → Control → 📱 Equipos (por app, por defecto 3) + equipos extra comprados o regalados (cfx_modulos_negocio, módulo 'equipos').
 -- · Administrador: sin tope. Re-entrar en el mismo equipo no suma: cierra su sesión vieja.
+-- · G164 b: ✏️ cada equipo puede llevar un nombre propio ("Caja del local"), que sigue al equipo aunque vuelva a entrar.
+--   📱 Equipos extra a la VENTA por cantidad ('equipos_N' en 🧩 Módulos y en Mis equipos; precio por equipo en cfx_config 'equipos').
 create table if not exists public.cfx_equipos (
   sesion      uuid primary key,
   usuario     uuid not null,
@@ -11339,14 +11375,18 @@ create table if not exists public.cfx_equipos (
   pendiente   timestamptz,
   cerrado     timestamptz
 );
+alter table public.cfx_equipos add column if not exists propio text check (propio is null or char_length(propio) <= 40);  -- G164 b ✏️
+-- G164 b: cuántos equipos extra compró el negocio (null = los 'extra' de la app, como antes).
+alter table public.cfx_modulos_negocio add column if not exists cantidad int check (cantidad is null or cantidad between 1 and 50);
 create index if not exists cfx_equipos_usuario_idx on public.cfx_equipos (usuario) where cerrado is null;
 alter table public.cfx_equipos enable row level security;
 revoke all on public.cfx_equipos from anon, authenticated;
-insert into public.cfx_config (clave, valor) values ('equipos', jsonb_build_object('tope', 3, 'extra', 2)) on conflict (clave) do nothing;
+insert into public.cfx_config (clave, valor) values ('equipos', jsonb_build_object('tope', 3, 'extra', 2, 'precio', 500, 'venta', true)) on conflict (clave) do nothing;
 
 create or replace function public.cfx_equipos_conf() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('tope', greatest(1, least(20, coalesce((c ->> 'tope')::int, 3))), 'extra', greatest(0, least(20, coalesce((c ->> 'extra')::int, 2))))
+  select jsonb_build_object('tope', greatest(1, least(20, coalesce((c ->> 'tope')::int, 3))), 'extra', greatest(0, least(20, coalesce((c ->> 'extra')::int, 2))),
+    'precio', greatest(0, least(1000000, coalesce((c ->> 'precio')::int, 500))), 'venta', coalesce((c ->> 'venta')::boolean, true))
   from (select coalesce((select valor from public.cfx_config where clave = 'equipos'), '{}'::jsonb) c) x
 $$;
 -- ¿Es administrador? (sin tope). public.cfx_es_admin() lanza error si no lo es.
@@ -11364,8 +11404,30 @@ declare c jsonb := public.cfx_equipos_conf(); n uuid;
 begin
   if p_usuario = auth.uid() and public.cfx_equipos_admin() then return null; end if;
   begin n := public.cfx_negocio_cuenta(p_usuario); exception when others then n := null; end;
-  return (c ->> 'tope')::int + case when exists (select 1 from public.cfx_modulos_negocio m where m.negocio = coalesce(n, p_usuario) and m.modulo = 'equipos' and m.hasta > now())
-    then (c ->> 'extra')::int else 0 end;
+  return (c ->> 'tope')::int + coalesce((select coalesce(m.cantidad, (c ->> 'extra')::int) from public.cfx_modulos_negocio m  -- G164 b: los comprados
+    where m.negocio = coalesce(n, p_usuario) and m.modulo = 'equipos' and m.hasta > now()), 0);
+end $$;
+-- G164 b · Compra de N equipos extra por p_dias (lo llama cfx_modulos_dar con 'equipos_N'). La compra fija CUÁNTOS extra tiene el negocio:
+-- misma cantidad → se alarga; otra cantidad → los días que le quedaban se convierten en proporción (nada se pierde). p_dias <= 0 = quitar.
+create or replace function public.cfx_equipos_sumar(p_negocio uuid, p_cant int, p_dias int, p_origen text default 'pago') returns timestamptz
+language plpgsql security definer set search_path = '' as $$
+declare m public.cfx_modulos_negocio; ant int; h timestamptz;
+begin
+  if p_negocio is null or coalesce(p_cant, 0) not between 1 and 20 then raise exception 'Cantidad de equipos no válida'; end if;
+  if coalesce(p_dias, 0) <= 0 then delete from public.cfx_modulos_negocio where negocio = p_negocio and modulo = 'equipos'; return null; end if;
+  select * into m from public.cfx_modulos_negocio where negocio = p_negocio and modulo = 'equipos' for update;
+  if m.negocio is not null and m.hasta > now() then
+    ant := coalesce(m.cantidad, (public.cfx_equipos_conf() ->> 'extra')::int);
+    h := case when ant = p_cant then m.hasta + make_interval(days => p_dias)
+              else now() + make_interval(days => p_dias) + (m.hasta - now()) * ant / p_cant end;
+    update public.cfx_modulos_negocio set hasta = h, cantidad = p_cant, avisado = null,
+      origen = case when p_origen = 'prueba' then origen else coalesce(p_origen, 'pago') end where negocio = p_negocio and modulo = 'equipos';
+  else
+    h := now() + make_interval(days => p_dias);
+    insert into public.cfx_modulos_negocio as q (negocio, modulo, hasta, origen, cantidad) values (p_negocio, 'equipos', h, coalesce(p_origen, 'pago'), p_cant)
+    on conflict (negocio, modulo) do update set hasta = excluded.hasta, origen = excluded.origen, cantidad = excluded.cantidad, avisado = null;
+  end if;
+  return h;
 end $$;
 -- Cierra un equipo: marca y borra su sesión (su token de refresco deja de servir).
 create or replace function public.cfx_equipo_cortar(p_sesion uuid) returns void
@@ -11389,7 +11451,8 @@ end $$;
 -- Mis equipos abiertos (el actual primero), sin datos de otros.
 create or replace function public.cfx_equipos_lista(p_usuario uuid, p_sid uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('sesion', sesion, 'nombre', nombre, 'creado', creado, 'visto', visto, 'este', sesion = p_sid, 'pendiente', pendiente is not null)
+  select coalesce(jsonb_agg(jsonb_build_object('sesion', sesion, 'nombre', coalesce(propio, nombre), 'tipo', nombre, 'propio', propio,  -- G164 b ✏️
+      'creado', creado, 'visto', visto, 'este', sesion = p_sid, 'pendiente', pendiente is not null)
     order by (sesion = p_sid) desc, visto desc), '[]'::jsonb)
   from public.cfx_equipos where usuario = p_usuario and cerrado is null
 $$;
@@ -11417,13 +11480,15 @@ begin
   for s in select sesion from public.cfx_equipos where usuario = u and dispositivo = disp and sesion <> sid and cerrado is null loop
     perform public.cfx_equipo_cortar(s);
   end loop;
-  insert into public.cfx_equipos as q (sesion, usuario, dispositivo, nombre) values (sid, u, disp, coalesce(nom, 'Equipo'))
+  insert into public.cfx_equipos as q (sesion, usuario, dispositivo, nombre, propio) values (sid, u, disp, coalesce(nom, 'Equipo'),
+    (select x.propio from public.cfx_equipos x where x.usuario = u and x.dispositivo = disp and x.propio is not null order by x.visto desc limit 1))  -- G164 b: su nombre lo sigue
   on conflict (sesion) do update set visto = now(), dispositivo = excluded.dispositivo, nombre = coalesce(nom, q.nombre);
   t := public.cfx_sesion_tope(u);
   select count(*) into abiertos from public.cfx_equipos where usuario = u and cerrado is null and pendiente is null and sesion <> sid;
   if t is not null and abiertos >= t then
     update public.cfx_equipos set pendiente = coalesce(pendiente, now()) where sesion = sid;
-    return jsonb_build_object('exceso', true, 'tope', t, 'equipos', public.cfx_equipos_lista(u, sid));
+    return jsonb_build_object('exceso', true, 'tope', t, 'equipos', public.cfx_equipos_lista(u, sid),
+      'venta', public.cfx_equipos_venta_on() and cardinality(public.cfx_modulos_de_app()) > 0);  -- G164 b: "súmalos en 🧩 Módulos"
   end if;
   update public.cfx_equipos set pendiente = null where sesion = sid;
   return jsonb_build_object('ok', true, 'tope', t);
@@ -11449,6 +11514,37 @@ begin
   return jsonb_build_object('ok', true, 'este', p_sesion = sid);
 end $$;
 
+-- G164 b ✏️ Ponerle nombre a uno de MIS equipos ("Caja del local"). Vacío = vuelve al automático ("Chrome · Android").
+create or replace function public.cfx_equipo_nombrar(p_sesion uuid, p_nombre text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); nom text := left(nullif(trim(regexp_replace(coalesce(p_nombre, ''), '[<>\r\n\t]', '', 'g')), ''), 40); d text;
+begin
+  if u is null then return jsonb_build_object('error', 'Inicia sesión'); end if;
+  select dispositivo into d from public.cfx_equipos where sesion = p_sesion and usuario = u and cerrado is null;
+  if d is null then return jsonb_build_object('error', 'Ese equipo ya no está abierto'); end if;
+  update public.cfx_equipos set propio = nom where usuario = u and dispositivo = d;  -- también sus sesiones viejas: el nombre sigue al equipo
+  return jsonb_build_object('ok', true, 'nombre', nom);
+end $$;
+-- G164 b 📱 Para la tarjeta "Más equipos" (🧩 Módulos y Mis equipos): cuántos tiene, cuántos compró y a qué precio (con su descuento Premium).
+create or replace function public.cfx_equipos_venta() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); n uuid; c jsonb := public.cfx_equipos_conf(); v jsonb := public.cfx_venta(); m public.cfx_modulos_negocio; d int := 0; dp int; pre boolean := false; t int;
+begin
+  if u is null then return jsonb_build_object('error', 'Inicia sesión'); end if;
+  begin n := public.cfx_negocio_cuenta(u); exception when others then n := null; end;
+  t := public.cfx_sesion_tope(u);
+  if n is null or t is null or cardinality(public.cfx_modulos_de_app()) = 0 then return jsonb_build_object('venta', false, 'tope', t); end if;  -- clientes (no pagan), administrador (sin tope) y CM (sin módulos)
+  pre := public.cfx_negocio_premium(n);
+  dp := greatest(0, least(90, coalesce((v ->> 'descuento_premium')::int, 0)));
+  if pre then d := dp; end if;
+  select * into m from public.cfx_modulos_negocio where negocio = n and modulo = 'equipos' and hasta > now();
+  return jsonb_build_object('venta', public.cfx_equipos_venta_on(), 'dueno', public.cfx_negocio_dueno(n) = u, 'tope', t, 'base', (c ->> 'tope')::int,
+    'extra', case when m.negocio is not null then coalesce(m.cantidad, (c ->> 'extra')::int) else 0 end, 'hasta', m.hasta, 'origen', m.origen,
+    'lista', public.cfx_equipos_precio(), 'precio', round(public.cfx_equipos_precio() * (100 - d) / 100.0)::int, 'descuento', d, 'premium', pre,
+    'descuento_pro', case when pre then 0 else dp end, 'anual_meses', greatest(1, least(12, coalesce((v ->> 'anual_meses')::int, 10))), 'max', 20,
+    'abiertos', (select count(*) from public.cfx_equipos where usuario = u and cerrado is null and pendiente is null));
+end $$;
+
 -- CM → Control → 📱 Equipos: tope de la app y cuántos suma el extra.
 create or replace function public.cfx_equipos_conf_admin() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -11456,16 +11552,21 @@ begin
   perform public.cfx_es_admin();
   return public.cfx_equipos_conf() || jsonb_build_object('cuentas', (select count(distinct usuario) from public.cfx_equipos where cerrado is null),
     'abiertos', (select count(*) from public.cfx_equipos where cerrado is null),
-    'extras', (select count(*) from public.cfx_modulos_negocio where modulo = 'equipos' and hasta > now()));
+    'extras', (select count(*) from public.cfx_modulos_negocio where modulo = 'equipos' and hasta > now()),
+    'vendidos', (select coalesce(sum(coalesce(cantidad, 0)), 0) from public.cfx_modulos_negocio where modulo = 'equipos' and hasta > now() and origen = 'pago'));
 end $$;
-create or replace function public.cfx_equipos_guardar(p_tope int, p_extra int) returns jsonb
+-- G164 b: + precio por equipo extra al mes y si se vende (null = deja lo que había).
+drop function if exists public.cfx_equipos_guardar(int, int);
+create or replace function public.cfx_equipos_guardar(p_tope int, p_extra int, p_precio int default null, p_venta boolean default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare c jsonb := public.cfx_equipos_conf(); pr int := coalesce(p_precio, (public.cfx_equipos_conf() ->> 'precio')::int); ve boolean := coalesce(p_venta, (public.cfx_equipos_conf() ->> 'venta')::boolean);
 begin
   perform public.cfx_es_admin();
   if coalesce(p_tope, 0) not between 1 and 20 or coalesce(p_extra, -1) not between 0 and 20 then return jsonb_build_object('error', 'Tope de 1 a 20 y extra de 0 a 20'); end if;
-  insert into public.cfx_config (clave, valor) values ('equipos', jsonb_build_object('tope', p_tope, 'extra', p_extra))
+  if pr not between 0 and 1000000 then return jsonb_build_object('error', 'Precio por equipo de $0 a $1.000.000'); end if;
+  insert into public.cfx_config (clave, valor) values ('equipos', jsonb_build_object('tope', p_tope, 'extra', p_extra, 'precio', pr, 'venta', ve))
   on conflict (clave) do update set valor = excluded.valor;
-  begin perform public.cfx_anotar('equipos', 'tope ' || p_tope || ' + extra ' || p_extra); exception when others then null; end;
+  begin perform public.cfx_anotar('equipos', 'tope ' || p_tope || ' + extra ' || p_extra || ' · $' || pr || ' por equipo' || case when ve then '' else ' (venta apagada)' end); exception when others then null; end;
   return public.cfx_equipos_conf_admin();
 end $$;
 -- ➕ Equipos extra a una cuenta por su correo (p_dias = 0 los quita). Queda como el módulo 'equipos' de su negocio.
@@ -11487,11 +11588,11 @@ begin
 end $$;
 
 revoke all on function public.cfx_equipos_conf(), public.cfx_equipos_admin(), public.cfx_sesion_tope(uuid), public.cfx_equipo_cortar(uuid), public.cfx_equipos_limpiar(uuid),
-  public.cfx_equipos_lista(uuid, uuid), public.cfx_equipo_sid() from public, anon, authenticated;
+  public.cfx_equipos_lista(uuid, uuid), public.cfx_equipo_sid(), public.cfx_equipos_sumar(uuid, int, int, text) from public, anon, authenticated;
 revoke all on function public.cfx_equipo_registrar(text, text), public.cfx_equipos_mios(), public.cfx_equipo_cerrar(uuid), public.cfx_equipos_conf_admin(),
-  public.cfx_equipos_guardar(int, int), public.cfx_equipos_dar(text, int) from public, anon;
+  public.cfx_equipos_guardar(int, int, int, boolean), public.cfx_equipos_dar(text, int), public.cfx_equipo_nombrar(uuid, text), public.cfx_equipos_venta() from public, anon;
 grant execute on function public.cfx_equipo_registrar(text, text), public.cfx_equipos_mios(), public.cfx_equipo_cerrar(uuid), public.cfx_equipos_conf_admin(),
-  public.cfx_equipos_guardar(int, int), public.cfx_equipos_dar(text, int) to authenticated;
+  public.cfx_equipos_guardar(int, int, int, boolean), public.cfx_equipos_dar(text, int), public.cfx_equipo_nombrar(uuid, text), public.cfx_equipos_venta() to authenticated;
 do $$
 begin
   perform cron.unschedule(jobid) from cron.job where jobname = 'cfx-equipos';

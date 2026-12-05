@@ -11,6 +11,7 @@
 //   Al entrar por el enlace se desbloquea solo y ofrece cambiar la clave (lo hace iniciar(); si la página se va a otra: await CFX_QR.despues()).
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   let O = null, vuelta = 0;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rpc = async (f, a) => { const { data, error } = await O.sb.rpc(f, a || {}); if (error) throw new Error(error.message); return data; };
@@ -68,20 +69,20 @@
     if (!el || !O) return;
     if (!esPC()) {  // celular sin sesión: si llegó por el QR, se le explica qué hacer; si no, nada
       const q = new URLSearchParams(location.search).get('qr');
-      el.hidden = !q; if (q) { css(); el.className = 'cfx-qr'; el.innerHTML = '<p>💻 Inicia sesión aquí para dejar entrar al computador.</p>'; }
+      el.hidden = !q; if (q) { css(); el.className = 'cfx-qr'; el.innerHTML = '<p>' + IC('💻 ', 'servidor') + 'Inicia sesión aquí para dejar entrar al computador.</p>'; }
       return;
     }
     css(); el.hidden = false; el.className = 'cfx-qr';
     const yo = ++vuelta;
     const fin = (html, boton) => {
-      el.innerHTML = html + (boton ? '<button type="button" class="alt small" data-cq-otro>🔄 Otro código</button>' : '');
+      el.innerHTML = html + (boton ? '<button type="button" class="alt small" data-cq-otro>' + IC('🔄 ', 'refrescar') + 'Otro código</button>' : '');
       const b = el.querySelector('[data-cq-otro]'); if (b) b.onclick = () => pc(el);
     };
     el.innerHTML = '<p>Preparando el código…</p>';
     let r;
     try { await libreria(); r = await rpc('cfx_qr_crear', { p_equipo: equipo() }); } catch (e) { return fin('<p>No se pudo crear el código QR. Entra con tu correo y contraseña.</p>', true); }
     if (!r || !r.ok) return fin('<p>' + esc((r && r.error) || 'No se pudo crear el código QR.') + '</p>', true);
-    el.innerHTML = '<h3>📱 Entra con tu celular</h3><p>Abre la cámara del celular (con tu sesión iniciada) y apunta aquí.</p>' +
+    el.innerHTML = '<h3>' + IC('📱 ', 'celular') + 'Entra con tu celular</h3><p>Abre la cámara del celular (con tu sesión iniciada) y apunta aquí.</p>' +
       '<div data-cq-lienzo></div><p>o en el celular: menú → <b>Entrar en un computador</b> y escribe</p><div class="cq-cod">' + esc(formato(r.codigo)) + '</div>' +
       '<p data-cq-t>Vence en 2:00</p>';
     el.querySelector('[data-cq-lienzo]').appendChild(lienzo(enlace(r.token)));
@@ -94,7 +95,7 @@
       if (document.hidden && s > 0) continue;  // pestaña escondida: no gasta consultas
       let e; try { e = await rpc('cfx_qr_estado', { p_token: r.token, p_secreto: r.secreto }); } catch (x) { continue; }
       if (e === 'aprobado') {
-        el.innerHTML = '<p class="cq-ok">✅ Aprobado en el celular. Entrando…</p>';
+        el.innerHTML = '<p class="cq-ok">' + IC('✅ ', 'ok', 'verde') + 'Aprobado en el celular. Entrando…</p>';
         try {
           const { data, error } = await O.sb.functions.invoke(O.funcion, { body: { accion: 'qr_entrar', token: r.token, secreto: r.secreto } });
           if (error || !data || !data.ok) throw new Error((data && data.error) || 'No se pudo entrar');
@@ -105,7 +106,7 @@
         } catch (x) { fin('<p>' + esc(x.message) + '. Entra con tu correo y contraseña o pide otro código.</p>', true); }
         return;
       }
-      if (e === 'vencido' || s === 0) return fin('<p>⌛ El código venció.</p>', true);
+      if (e === 'vencido' || s === 0) return fin('<p>' + IC('⌛ ', 'arena') + 'El código venció.</p>', true);
     }
   }
 
@@ -113,10 +114,10 @@
   async function confirmar(codigo) {
     let v;
     try { v = await rpc('cfx_qr_ver', { p: codigo }); } catch (e) { v = { ok: false, error: e.message }; }
-    if (!v || !v.ok) { dialogo('<h2>💻 Entrar en un computador</h2><p class="cq-err">' + esc((v && v.error) || 'No se pudo revisar el código.') + '</p><div class="cq-pie"><button type="button" data-cerrar>Entendido</button></div>'); return false; }
+    if (!v || !v.ok) { dialogo('<h2>' + IC('💻 ', 'servidor') + 'Entrar en un computador</h2><p class="cq-err">' + esc((v && v.error) || 'No se pudo revisar el código.') + '</p><div class="cq-pie"><button type="button" data-cerrar>Entendido</button></div>'); return false; }
     return new Promise((listo) => {
       const d = dialogo('<h2>¿Entrar en el computador?</h2><p>Se abrirá tu cuenta en <span class="cq-eq">' + esc(v.equipo) + '</span>.</p>' +
-        '<p>⚠️ Solo si ese computador está frente a ti. Si alguien te mandó este código, toca <b>No</b>.</p><p class="cq-err"></p>' +
+        '<p>' + IC('⚠️ ', 'alerta', 'ambar') + 'Solo si ese computador está frente a ti. Si alguien te mandó este código, toca <b>No</b>.</p><p class="cq-err"></p>' +
         '<div class="cq-pie"><button type="button" class="alt" data-cerrar>No</button><button type="button" data-si>Sí, entrar</button></div>');
       let ok = false;
       d.addEventListener('close', () => listo(ok));
@@ -125,7 +126,7 @@
         let r; try { r = await rpc('cfx_qr_aprobar', { p: codigo }); } catch (e) { r = { ok: false, error: e.message }; }
         if (!r || !r.ok) { d.querySelector('.cq-err').textContent = (r && r.error) || 'No se pudo aprobar.'; ev.target.disabled = false; return; }
         ok = true;
-        d.firstChild.innerHTML = '<h2>✅ Listo</h2><p>El computador está entrando a tu cuenta. Para salir de ahí, usa Cerrar sesión en el computador.</p><div class="cq-pie"><button type="button" data-cerrar>Entendido</button></div>';
+        d.firstChild.innerHTML = '<h2>' + IC('✅ ', 'ok', 'verde') + 'Listo</h2><p>El computador está entrando a tu cuenta. Para salir de ahí, usa Cerrar sesión en el computador.</p><div class="cq-pie"><button type="button" data-cerrar>Entendido</button></div>';
       };
     });
   }
@@ -138,10 +139,10 @@
   }
   function celular() {
     const cam = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
-    const d = dialogo('<h2>💻 Entrar en un computador</h2><p>1. En el computador abre esta app: verás un QR y un código.</p>' +
+    const d = dialogo('<h2>' + IC('💻 ', 'servidor') + 'Entrar en un computador</h2><p>1. En el computador abre esta app: verás un QR y un código.</p>' +
       '<p>2. Escanea el QR con la cámara del celular, o escribe aquí el código:</p>' +
       '<input data-cod maxlength="7" autocomplete="off" autocapitalize="characters" placeholder="ABC-123" aria-label="Código del computador">' +
-      (cam ? '<button type="button" class="alt" data-cam style="width:100%;margin-top:8px">📷 Escanear el QR</button><video data-vid playsinline muted hidden></video>' : '') +
+      (cam ? '<button type="button" class="alt" data-cam style="width:100%;margin-top:8px">' + IC('📷 ', 'camara') + 'Escanear el QR</button><video data-vid playsinline muted hidden></video>' : '') +
       '<p class="cq-err"></p><div class="cq-pie"><button type="button" class="alt" data-cerrar>Cancelar</button><button type="button" data-seguir>Continuar</button></div>');
     let flujo = null;
     const parar = () => { if (flujo) flujo.getTracks().forEach((x) => x.stop()); flujo = null; };
@@ -175,14 +176,14 @@
   const SALIDA = () => location.origin + location.pathname;
   const malClave = (e) => !!e && (e.code === 'invalid_credentials' || /invalid login credentials/i.test(e.message || ''));
   function bloqueo(email) {
-    const d = dialogo('<h2>🔒 Por seguridad pausamos la clave</h2><p>Hubo 3 intentos con clave incorrecta. <b>Tu cuenta está bien</b>: entra con un enlace que te mandamos al correo.</p>' +
+    const d = dialogo('<h2>' + IC('🔒 ', 'candado') + 'Por seguridad pausamos la clave</h2><p>Hubo 3 intentos con clave incorrecta. <b>Tu cuenta está bien</b>: entra con un enlace que te mandamos al correo.</p>' +
       '<p class="cq-eq">' + esc(email) + '</p><p class="cq-err"></p>' +
-      '<div class="cq-pie"><button type="button" class="alt" data-cerrar>Cerrar</button><button type="button" data-enlace>📧 Enviarme el enlace</button></div>');
+      '<div class="cq-pie"><button type="button" class="alt" data-cerrar>Cerrar</button><button type="button" data-enlace>' + IC('📧 ', 'correo') + 'Enviarme el enlace</button></div>');
     d.querySelector('[data-enlace]').onclick = async (ev) => {
       ev.target.disabled = true;
       const { error } = await O.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: SALIDA() } });
       if (error && /rate|seconds|segundos|429/i.test(error.message || '')) { d.querySelector('.cq-err').textContent = 'Espera un minuto y vuelve a tocar.'; ev.target.disabled = false; return; }
-      d.firstChild.innerHTML = '<h2>📧 Revisa tu correo</h2><p>Si <b>' + esc(window.CFX_TAPAR ? CFX_TAPAR.correo(email) || email : email) + '</b> tiene cuenta, te llegó un enlace para entrar (mira también en spam). Ábrelo en este equipo.</p>' +
+      d.firstChild.innerHTML = '<h2>' + IC('📧 ', 'correo') + 'Revisa tu correo</h2><p>Si <b>' + esc(window.CFX_TAPAR ? CFX_TAPAR.correo(email) || email : email) + '</b> tiene cuenta, te llegó un enlace para entrar (mira también en spam). Ábrelo en este equipo.</p>' +
         '<div class="cq-pie"><button type="button" data-cerrar>Entendido</button></div>';
     };
     return d;
@@ -215,7 +216,7 @@
       let r; try { r = await rpc('cfx_login_desbloquear'); } catch (e) { return false; }
       try { sessionStorage.setItem(k, '1'); } catch (e) { /* privado */ }
       if (!r || !r.estaba) return false;
-      const d = dialogo('<h2>✅ Entraste con el enlace</h2><p>Tu clave quedó activa otra vez. Si no la recuerdas, crea una nueva ahora.</p>' +
+      const d = dialogo('<h2>' + IC('✅ ', 'ok', 'verde') + 'Entraste con el enlace</h2><p>Tu clave quedó activa otra vez. Si no la recuerdas, crea una nueva ahora.</p>' +
         '<input type="password" class="cq-clave" data-nueva autocomplete="new-password" placeholder="Nueva clave (mínimo 6)" aria-label="Nueva clave"><p class="cq-err"></p>' +
         '<div class="cq-pie"><button type="button" class="alt" data-cerrar>Ahora no</button><button type="button" data-guardar>Guardar clave</button></div>');
       d.querySelector('[data-guardar]').onclick = async (ev) => {
@@ -224,7 +225,7 @@
         ev.target.disabled = true;
         const { error } = await O.sb.auth.updateUser({ password: v });
         if (error) { d.querySelector('.cq-err').textContent = /same|different/i.test(error.message) ? 'Usa una clave distinta a la anterior.' : 'No se pudo guardar. Intenta de nuevo.'; ev.target.disabled = false; return; }
-        d.firstChild.innerHTML = '<h2>✅ Clave nueva guardada</h2><p class="cq-ok">La próxima vez entra con tu correo y esta clave.</p><div class="cq-pie"><button type="button" data-cerrar>Listo</button></div>';
+        d.firstChild.innerHTML = '<h2>' + IC('✅ ', 'ok', 'verde') + 'Clave nueva guardada</h2><p class="cq-ok">La próxima vez entra con tu correo y esta clave.</p><div class="cq-pie"><button type="button" data-cerrar>Listo</button></div>';
       };
       await new Promise((ok) => d.addEventListener('close', ok));
       return true;
@@ -243,7 +244,7 @@
     if (enTemporal) return; let debo = false;
     try { debo = await rpc('cfx_clave_debo'); } catch (e) { return; }  // base sin G87 C: nada
     if (debo !== true) return; enTemporal = true;
-    const d = dialogo('<h2>🔑 Crea tu clave</h2><p>Entraste con una clave temporal. Por seguridad, crea la tuya para seguir.</p>' +
+    const d = dialogo('<h2>' + IC('🔑 ', 'llave') + 'Crea tu clave</h2><p>Entraste con una clave temporal. Por seguridad, crea la tuya para seguir.</p>' +
       '<input type="password" class="cq-clave" data-nueva autocomplete="new-password" placeholder="Nueva clave (mínimo 6)" aria-label="Nueva clave"><p class="cq-err"></p>' +
       '<div class="cq-pie"><button type="button" data-guardar>Guardar mi clave</button></div>');
     d.dataset.fijo = '1'; d.addEventListener('cancel', (ev) => ev.preventDefault());  // no se cierra con Esc ni tocando afuera
@@ -255,7 +256,7 @@
       if (error) { d.querySelector('.cq-err').textContent = /same|different/i.test(error.message) ? 'Usa una clave distinta a la temporal.' : 'No se pudo guardar. Intenta de nuevo.'; ev.target.disabled = false; return; }
       try { await rpc('cfx_clave_cambiada'); } catch (e) { /* queda para la próxima */ }
       enTemporal = false;
-      d.firstChild.innerHTML = '<h2>✅ Clave guardada</h2><p class="cq-ok">La próxima vez entra con tu correo y esta clave.</p><div class="cq-pie"><button type="button" data-cerrar>Listo</button></div>';
+      d.firstChild.innerHTML = '<h2>' + IC('✅ ', 'ok', 'verde') + 'Clave guardada</h2><p class="cq-ok">La próxima vez entra con tu correo y esta clave.</p><div class="cq-pie"><button type="button" data-cerrar>Listo</button></div>';
     };
   }
 

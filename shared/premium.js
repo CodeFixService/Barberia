@@ -3,6 +3,7 @@
    y la primera vez muestra "¡Ya eres Premium!" con lo que incluye. Sin Premium no cambia nada. */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_PREMIUM) return;
   const css = document.createElement('style');
   css.textContent =
@@ -23,7 +24,7 @@
     try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
     const d = document.createElement('dialog');
     d.className = 'cfx-hola';
-    d.innerHTML = '<div><div style="font-size:52px">⭐</div><h2>¡Ya eres Premium!</h2><p>Gracias por apoyar. Esto es lo que tienes ahora:</p>' +
+    d.innerHTML = '<div><div style="font-size:52px">' + IC('⭐', 'estrella', 'oro solo') + '</div><h2>¡Ya eres Premium!</h2><p>Gracias por apoyar. Esto es lo que tienes ahora:</p>' +
       ((o.beneficios || []).length ? '<ul>' + o.beneficios.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>' : '') +
       (o.hasta && !/infinity/i.test(String(o.hasta)) ? '<p>Activo hasta el <b>' + new Date(o.hasta).toLocaleDateString('es-CL') + '</b>.</p>' : '') +
       '<button type="button">¡Vamos!</button></div>';

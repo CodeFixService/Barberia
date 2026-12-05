@@ -8,6 +8,7 @@
    Antes de borrar ofrece bajar un respaldo (si la app pasa `respaldo: () => ({Hoja: filas})`) y pide escribir BORRAR. */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_LIMPIAR) return;
 
   const CSS = '.cfx-lm{border:0;padding:0;border-radius:18px;max-width:360px;width:calc(100% - 32px);background:#141821;color:#eef1f6;box-shadow:0 20px 60px #0009;font:inherit}' +
@@ -32,8 +33,8 @@
   // → null (cancelado) o { respaldo: bool }
   function confirmar(nombre, conRespaldo) {
     return new Promise((ok) => {
-      const d = dialogo('<div class="ic">🧹</div><h3>Limpiar ' + esc(nombre) + '</h3><p>Se borra solo el registro del reporte para empezar de cero. Productos y clientes quedan intactos.</p>' +
-        '<div class="av">⚠️ No se puede deshacer.</div>' + (conRespaldo ? '<label><input type="checkbox" class="rs" checked> Bajar respaldo en Excel antes</label>' : '') +
+      const d = dialogo('<div class="ic">' + IC('🧹', 'escoba', 'solo') + '</div><h3>Limpiar ' + esc(nombre) + '</h3><p>Se borra solo el registro del reporte para empezar de cero. Productos y clientes quedan intactos.</p>' +
+        '<div class="av">' + IC('⚠️ ', 'alerta', 'ambar') + 'No se puede deshacer.</div>' + (conRespaldo ? '<label><input type="checkbox" class="rs" checked> Bajar respaldo en Excel antes</label>' : '') +
         '<input type="text" placeholder="Escribe BORRAR" autocomplete="off"><div class="bt"><button class="no">Cancelar</button><button class="si" disabled>Borrar</button></div>');
       const inp = d.querySelector('input[type=text]'), si = d.querySelector('.si'); let r = null;
       inp.oninput = () => { si.disabled = inp.value.trim().toUpperCase() !== 'BORRAR'; };

@@ -7,6 +7,7 @@
      CFX_RECURRENTE.mias(zona, { rpc })  → el cliente con cuenta (sin ninguna: la zona queda oculta). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   const esc = window.CFX_ESC || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const D = () => window.CFX_DIALOGO || { avisar: async () => {}, confirmar: async () => false, pedir: async () => null };
   const aviso = (t) => (window.CFX_AVISO ? window.CFX_AVISO(t) : D().avisar(t));
@@ -35,50 +36,50 @@
     z.innerHTML = '<p class="cfx-rc-sut">Cargando…</p>';
     let d, cli = [], prods = [];
     try { [d, cli, prods] = await Promise.all([r1(rpc, 'cfx_recurrente_lista'), o.clientes ? o.clientes().catch(() => []) : [], o.productos ? o.productos().catch(() => []) : []]); }
-    catch (e) { z.innerHTML = '<p class="cfx-rc-mal">⚠️ ' + esc(e.message || e) + '</p>'; return; }
+    catch (e) { z.innerHTML = '<p class="cfx-rc-mal">' + IC('⚠️ ', 'alerta', 'ambar') + esc(e.message || e) + '</p>'; return; }
     cli = cli || []; prods = (prods || []).filter((p) => p && p.nombre);
     try { const id = new URL(location.href).searchParams.get('cfx_rec'); if (id) await rpc('cfx_recurrente_revisar', { p_id: id }); } catch (e) { /* sin red */ }
     const L = d.items || [], R = d.resumen || {};
     const sinMod = !d.puede;
-    const resumen = '<div class="cfx-rc-k"><div>💰 Al mes<b>' + plata(R.al_mes) + '</b></div><div>🔁 Activas<b>' + (R.activas || 0) + '</b></div>' +
-      '<div>✅ Cobrado este mes<b>' + plata(R.cobrado_mes) + '</b></div><div>⏳ Por cobrar<b>' + plata(R.por_cobrar) + '</b></div></div>' +
-      ((R.proximas || []).length ? '<details open><summary>📅 Próximas (30 días)</summary>' + R.proximas.map((p) => '<p>' + esc(fecha(p.fecha)) + ' · ' + esc(p.nombre) + ' · ' + plata(p.total) + '</p>').join('') + '</details>' : '');
+    const resumen = '<div class="cfx-rc-k"><div>' + IC('💰 ', 'billete') + 'Al mes<b>' + plata(R.al_mes) + '</b></div><div>' + IC('🔁 ', 'repetir') + 'Activas<b>' + (R.activas || 0) + '</b></div>' +
+      '<div>' + IC('✅ ', 'ok', 'verde') + 'Cobrado este mes<b>' + plata(R.cobrado_mes) + '</b></div><div>' + IC('⏳ ', 'arena') + 'Por cobrar<b>' + plata(R.por_cobrar) + '</b></div></div>' +
+      ((R.proximas || []).length ? '<details open><summary>' + IC('📅 ', 'calendario') + 'Próximas (30 días)</summary>' + R.proximas.map((p) => '<p>' + esc(fecha(p.fecha)) + ' · ' + esc(p.nombre) + ' · ' + plata(p.total) + '</p>').join('') + '</details>' : '');
     const tarjeta = (x) => {
       const pe = x.pendiente;
       return '<div class="cfx-rc-c" data-id="' + esc(x.id) + '"><b>' + esc(x.nombre) + ' · ' + plata(x.total) + '</b>' +
         '<span class="cfx-rc-sut">' + esc(lineas(x)) + '</span>' +
-        '<span>' + (x.activa ? '📅 ' + esc(cadaTxt(x.cada)) + ' · próximo ' + esc(fecha(x.proxima)) + (x.aviso ? ' · 🔔 ' + x.aviso + ' d antes' : '') : '⏸️ Pausada · ' + esc(cadaTxt(x.cada))) +
-        (x.auto ? ' · <b class="cfx-rc-ok">⚡ Automático</b>' : '') + (x.entrega === 'despacho' ? ' · 🚚' : '') + '</span>' +
-        (pe ? '<span>⏳ Por cobrar ' + plata(pe.monto) + ' (' + esc(fecha(pe.fecha)) + ')' + (pe.ref ? ' · en su pedido' : '') + '</span>' : '') +
-        (x.error ? '<span class="cfx-rc-mal">⚠️ ' + esc(x.error) + '</span>' : '') +
+        '<span>' + (x.activa ? IC('📅 ', 'calendario') + esc(cadaTxt(x.cada)) + ' · próximo ' + esc(fecha(x.proxima)) + (x.aviso ? ' · ' + IC('🔔', 'campana', 'en') + ' ' + x.aviso + ' d antes' : '') : IC('⏸️ ', 'pausa') + 'Pausada · ' + esc(cadaTxt(x.cada))) +
+        (x.auto ? ' · <b class="cfx-rc-ok">' + IC('⚡ ', 'rayo') + 'Automático</b>' : '') + (x.entrega === 'despacho' ? ' · ' + IC('🚚', 'camion', 'en') : '') + '</span>' +
+        (pe ? '<span>' + IC('⏳ ', 'arena') + 'Por cobrar ' + plata(pe.monto) + ' (' + esc(fecha(pe.fecha)) + ')' + (pe.ref ? ' · en su pedido' : '') + '</span>' : '') +
+        (x.error ? '<span class="cfx-rc-mal">' + IC('⚠️ ', 'alerta', 'ambar') + esc(x.error) + '</span>' : '') +
         '<div class="cfx-rc-b">' +
-        (pe && !pe.ref ? '<button type="button" class="small" data-a="cobrar">📲 Cobrar</button><button type="button" class="small alt" data-a="pagado">✅ Pagado</button>' : '') +
-        (!sinMod ? '<button type="button" class="small alt" data-a="estado">' + (x.activa ? '⏸️ Pausar' : '▶️ Seguir') + '</button><button type="button" class="small alt" data-a="editar">✏️ Editar</button>' : '') +
-        (!sinMod && d.mp && x.activa && !x.auto ? '<button type="button" class="small alt" data-a="auto">⚡ Cobro automático</button>' : '') +
+        (pe && !pe.ref ? '<button type="button" class="small" data-a="cobrar">' + IC('📲 ', 'celular') + 'Cobrar</button><button type="button" class="small alt" data-a="pagado">' + IC('✅ ', 'ok', 'verde') + 'Pagado</button>' : '') +
+        (!sinMod ? '<button type="button" class="small alt" data-a="estado">' + (x.activa ? IC('⏸️ ', 'pausa') + 'Pausar' : IC('▶️ ', 'play') + 'Seguir') + '</button><button type="button" class="small alt" data-a="editar">' + IC('✏️ ', 'lapiz') + 'Editar</button>' : '') +
+        (!sinMod && d.mp && x.activa && !x.auto ? '<button type="button" class="small alt" data-a="auto">' + IC('⚡ ', 'rayo') + 'Cobro automático</button>' : '') +
         '<button type="button" class="small alt" data-a="borrar" aria-label="Borrar">🗑️</button></div>' +
-        ((x.historial || []).length ? '<details><summary>🧾 Historial (' + x.veces + ')</summary>' + x.historial.map((h) => '<p class="cfx-rc-sut">' + esc(fecha(h.fecha)) + ' · ' + plata(h.monto) + ' · ' +
-          (h.estado === 'pagado' ? '✅ ' + (h.medio === 'auto' ? '⚡ automático' : h.medio === 'manual' ? 'a mano' : h.medio === 'flow' ? '💳 Webpay' : '⚡ Mercado Pago') : h.estado === 'fallo' ? '⚠️ no se pudo' : '⏳ pendiente') + '</p>').join('') + '</details>' : '') + '</div>';
+        ((x.historial || []).length ? '<details><summary>' + IC('🧾 ', 'recibo') + 'Historial (' + x.veces + ')</summary>' + x.historial.map((h) => '<p class="cfx-rc-sut">' + esc(fecha(h.fecha)) + ' · ' + plata(h.monto) + ' · ' +
+          (h.estado === 'pagado' ? IC('✅', 'ok', 'verde en') + ' ' + (h.medio === 'auto' ? IC('⚡', 'rayo', 'en') + ' automático' : h.medio === 'manual' ? 'a mano' : h.medio === 'flow' ? IC('💳', 'tarjeta', 'en') + ' Webpay' : IC('⚡', 'rayo', 'en') + ' Mercado Pago') : h.estado === 'fallo' ? IC('⚠️', 'alerta', 'ambar en') + ' no se pudo' : IC('⏳', 'arena', 'en') + ' pendiente') + '</p>').join('') + '</details>' : '') + '</div>';
     };
     z.innerHTML = '<div class="cfx-rc"><p class="cfx-rc-sut">Lo que tu cliente compra fijo (productos, servicios o accesos): le avisamos antes, el día que toca se crea solo y se cobra.</p>' +
-      (sinMod ? '<p>🧩 Es un módulo: pruébalo gratis o actívalo.' + (L.length ? ' Tus compras recurrentes siguen aquí, en pausa hasta activarlo.' : '') + '</p><button type="button" class="ok" data-a="probar">▶️ Probar módulo</button>' : '') +
+      (sinMod ? '<p>' + IC('🧩 ', 'apps') + 'Es un módulo: pruébalo gratis o actívalo.' + (L.length ? ' Tus compras recurrentes siguen aquí, en pausa hasta activarlo.' : '') + '</p><button type="button" class="ok" data-a="probar">' + IC('▶️ ', 'play') + 'Probar módulo</button>' : '') +
       (L.length ? resumen : '') +
-      (!sinMod ? '<button type="button" class="ok" data-a="nueva" style="width:100%">➕ Nueva compra recurrente</button><div data-form hidden></div>' : '') +
+      (!sinMod ? '<button type="button" class="ok" data-a="nueva" style="width:100%">' + IC('➕ ', 'mas') + 'Nueva compra recurrente</button><div data-form hidden></div>' : '') +
       '<h3>Tus compras recurrentes</h3>' + (L.length ? L.map(tarjeta).join('') : '<p class="cfx-rc-sut">Aún no tienes. Ej.: 1 kg de café cada 15 días, un corte cada mes, la mantención cada 6 meses.</p>') + '</div>';
     const caja = z.firstChild, form = caja.querySelector('[data-form]');
     const recargar = () => montar(z, o);
 
     function abrirForm(x) {
       x = x || {}; form.hidden = false;
-      const optC = cli.length ? '<label for="rcCli">Cliente</label><select id="rcCli" name="cliente"><option value="">✍️ Escribir nombre…</option>' +
+      const optC = cli.length ? '<label for="rcCli">Cliente</label><select id="rcCli" name="cliente"><option value="">Escribir nombre…</option>' +
         cli.map((c, i) => '<option value="' + i + '"' + (x.cuenta && c.cuenta === x.cuenta ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('') + '</select>' : '';
-      const optP = '<option value="">' + (o.conClave ? 'Elige…' : '✍️ Escribir…') + '</option>' + prods.map((p, i) => '<option value="' + i + '">' + esc(p.nombre) + ' · ' + plata(p.precio) + '</option>').join('');
+      const optP = '<option value="">' + (o.conClave ? 'Elige…' : 'Escribir…') + '</option>' + prods.map((p, i) => '<option value="' + i + '">' + esc(p.nombre) + ' · ' + plata(p.precio) + '</option>').join('');
       const linea = (l) => { l = l || {}; const i = l.clave != null ? prods.findIndex((p) => String(p.clave) === String(l.clave)) : -1;
         return '<div class="cfx-rc-l" data-l>' + (prods.length ? '<select class="n" name="producto" aria-label="Producto">' + optP.replace('value="' + i + '"', 'value="' + i + '" selected') + '</select>' : '') +
           (o.conClave ? '' : '<input class="n" data-nom maxlength="80" placeholder="Qué (ej. Corte de pelo)" aria-label="Qué" value="' + esc(i >= 0 ? '' : l.nombre || '') + '"' + (i >= 0 ? ' hidden' : '') + '>' +
             '<input class="p" data-pre type="number" min="0" inputmode="numeric" placeholder="Precio" aria-label="Precio" value="' + (i >= 0 || l.precio == null ? '' : l.precio) + '"' + (i >= 0 ? ' hidden' : '') + '>') +
           '<input class="c" data-cant type="number" min="1" max="99" value="' + (l.cant || 1) + '" aria-label="Cantidad"></div>'; };
       const cada = x.cada || 30, otro = !CADA.includes(cada);
-      form.innerHTML = '<div class="cfx-rc-f"><b>' + (x.id ? '✏️ Editar' : '➕ Nueva') + ' compra recurrente</b>' + optC +
+      form.innerHTML = '<div class="cfx-rc-f"><b>' + (x.id ? IC('✏️ ', 'lapiz') + 'Editar' : IC('➕ ', 'mas') + 'Nueva') + ' compra recurrente</b>' + optC +
         '<div class="cfx-rc-row"><div data-libre><label for="rcNom">Nombre del cliente</label><input id="rcNom" maxlength="80" value="' + esc(x.nombre || '') + '"></div>' +
         '<div><label for="rcWa">WhatsApp</label><input id="rcWa" inputmode="tel" maxlength="16" placeholder="+56 9…" value="' + esc(x.whatsapp || '') + '"></div></div>' +
         '<label>¿Qué compra?</label><div data-ls>' + ((x.items || []).length ? x.items.map(linea).join('') : linea()) + '</div>' +
@@ -86,12 +87,12 @@
         '<div class="cfx-rc-row"><div><label for="rcCada">Cada</label><select id="rcCada" name="cada">' + CADA.map((n) => '<option value="' + n + '"' + (n === cada ? ' selected' : '') + '>' + esc(cadaTxt(n)) + '</option>').join('') +
         '<option value="otro"' + (otro ? ' selected' : '') + '>Otro…</option></select><input id="rcDias" type="number" min="7" max="365" placeholder="Días (7 a 365)" aria-label="Días" value="' + (otro ? cada : '') + '"' + (otro ? '' : ' hidden') + '></div>' +
         '<div><label for="rcDesde">Primera vez</label><input id="rcDesde" type="date" min="' + hoy() + '" value="' + esc(x.proxima && x.proxima >= hoy() ? x.proxima : hoy()) + '"></div>' +
-        '<div><label for="rcAv">🔔 Avisar</label><select id="rcAv" name="aviso">' + [[0, 'Sin aviso'], [1, '1 día antes'], [2, '2 días antes'], [3, '3 días antes'], [7, '1 semana antes']].map(([v, t]) =>
+        '<div><label for="rcAv">' + IC('🔔 ', 'campana') + 'Avisar</label><select id="rcAv" name="aviso">' + [[0, 'Sin aviso'], [1, '1 día antes'], [2, '2 días antes'], [3, '3 días antes'], [7, '1 semana antes']].map(([v, t]) =>
           '<option value="' + v + '"' + (v === (x.aviso == null ? 1 : x.aviso) ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div></div>' +
-        (o.despacho ? '<div data-env><label for="rcEnt">Entrega</label><select id="rcEnt" name="entrega"><option value="retiro">🏪 Retiro en tienda</option><option value="despacho"' + (x.entrega === 'despacho' ? ' selected' : '') + '>🚚 Despacho</option></select>' +
+        (o.despacho ? '<div data-env><label for="rcEnt">Entrega</label><select id="rcEnt" name="entrega"><option value="retiro">Retiro en tienda</option><option value="despacho"' + (x.entrega === 'despacho' ? ' selected' : '') + '>Despacho</option></select>' +
           '<input id="rcDir" maxlength="200" placeholder="Dirección y comuna" aria-label="Dirección de despacho" value="' + esc(x.direccion || '') + '"' + (x.entrega === 'despacho' ? '' : ' hidden') + '></div>' : '') +
         '<p class="cfx-rc-sut" data-nota></p><p data-tot></p>' +
-        '<div class="cfx-rc-b"><button type="button" class="ok" data-a="guardar" data-id="' + esc(x.id || '') + '">🔁 Guardar</button><button type="button" class="alt" data-a="cerrar">Cancelar</button></div></div>';
+        '<div class="cfx-rc-b"><button type="button" class="ok" data-a="guardar" data-id="' + esc(x.id || '') + '">' + IC('🔁 ', 'repetir') + 'Guardar</button><button type="button" class="alt" data-a="cerrar">Cancelar</button></div></div>';
       form.cfxLinea = linea; pintarForm(); form.scrollIntoView({ block: 'nearest' });
     }
     const leerItems = () => [...form.querySelectorAll('[data-l]')].map((l) => {
@@ -171,12 +172,12 @@
     L = Array.isArray(L) ? L : [];
     if (!L.length) { z.innerHTML = ''; z.hidden = true; return; }
     z.hidden = false;
-    z.innerHTML = '<div class="cfx-rc"><h2>🔁 Tus compras recurrentes</h2>' + L.map((x) => '<div class="cfx-rc-c" data-id="' + esc(x.id) + '"><b>' + esc(x.tienda) + ' · ' + plata(x.total) + '</b>' +
-      '<span class="cfx-rc-sut">' + esc(lineas(x)) + '</span><span>' + (x.activa ? '📅 ' + esc(cadaTxt(x.cada)) + ' · próximo ' + esc(fecha(x.proxima)) : '⏸️ Pausada · ' + esc(cadaTxt(x.cada))) + (x.auto ? ' · <b class="cfx-rc-ok">⚡ se paga solo</b>' : '') + '</span>' +
-      (x.pendiente && !x.pendiente.ref ? '<span>⏳ Por pagar ' + plata(x.pendiente.monto) + '</span>' : '') +
-      '<div class="cfx-rc-b">' + (x.pendiente && !x.pendiente.ref ? '<button type="button" class="small" data-a="pagar">💳 Pagar</button>' : '') +
-      '<button type="button" class="small alt" data-a="estado">' + (x.activa ? '⏸️ Pausar' : '▶️ Seguir') + '</button>' +
-      (x.mp && x.activa && !x.auto ? '<button type="button" class="small alt" data-a="auto">⚡ Pago automático</button>' : '') + '</div></div>').join('') + '</div>';
+    z.innerHTML = '<div class="cfx-rc"><h2>' + IC('🔁 ', 'repetir') + 'Tus compras recurrentes</h2>' + L.map((x) => '<div class="cfx-rc-c" data-id="' + esc(x.id) + '"><b>' + esc(x.tienda) + ' · ' + plata(x.total) + '</b>' +
+      '<span class="cfx-rc-sut">' + esc(lineas(x)) + '</span><span>' + (x.activa ? IC('📅 ', 'calendario') + esc(cadaTxt(x.cada)) + ' · próximo ' + esc(fecha(x.proxima)) : IC('⏸️ ', 'pausa') + 'Pausada · ' + esc(cadaTxt(x.cada))) + (x.auto ? ' · <b class="cfx-rc-ok">' + IC('⚡ ', 'rayo') + 'se paga solo</b>' : '') + '</span>' +
+      (x.pendiente && !x.pendiente.ref ? '<span>' + IC('⏳ ', 'arena') + 'Por pagar ' + plata(x.pendiente.monto) + '</span>' : '') +
+      '<div class="cfx-rc-b">' + (x.pendiente && !x.pendiente.ref ? '<button type="button" class="small" data-a="pagar">' + IC('💳 ', 'tarjeta') + 'Pagar</button>' : '') +
+      '<button type="button" class="small alt" data-a="estado">' + (x.activa ? IC('⏸️ ', 'pausa') + 'Pausar' : IC('▶️ ', 'play') + 'Seguir') + '</button>' +
+      (x.mp && x.activa && !x.auto ? '<button type="button" class="small alt" data-a="auto">' + IC('⚡ ', 'rayo') + 'Pago automático</button>' : '') + '</div></div>').join('') + '</div>';
     z.firstChild.onclick = async (ev) => {
       const b = ev.target.closest('button[data-a]'); if (!b) return; const x = L.find((y) => y.id === b.closest('[data-id]').dataset.id); if (!x) return;
       b.disabled = true;

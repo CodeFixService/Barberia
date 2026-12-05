@@ -11,6 +11,7 @@
    · EstLinks.ventana(zona, o)     → caja 🔗 Anotar por link (link → red/fecha, 📸 pantallazo → números, se corrigen y 💾). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.EstLinks) return;
   const esc = window.CFX_ESC || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const sin = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -163,7 +164,7 @@
     const ult = S.slice(-4), ant = S.slice(-8, -4), pm = (A) => A.reduce((a, s) => a + s.v, 0) / A.length;
     const cambio = ant.length ? Math.round((pm(ult) / (pm(ant) || 1) - 1) * 100) : null;
     const fmt = (v) => Math.round(v).toLocaleString('es-CL'), dm = (k) => k.slice(8, 10) + '/' + k.slice(5, 7);
-    return '<div class="e-card el-graf"><b>📈 Vistas por semana</b><p class="e-sub">Promedio por publicación' + (cambio != null ? ' · últimas 4 semanas ' + (cambio >= 0 ? '▲ ' : '▼ ') + Math.abs(cambio) + ' % vs las 4 anteriores' : '') + '</p>' +
+    return '<div class="e-card el-graf"><b>' + IC('📈 ', 'tendencia') + 'Vistas por semana</b><p class="e-sub">Promedio por publicación' + (cambio != null ? ' · últimas 4 semanas ' + (cambio >= 0 ? '▲ ' : '▼ ') + Math.abs(cambio) + ' % vs las 4 anteriores' : '') + '</p>' +
       '<svg class="el-linea" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Vistas promedio por semana">' +
       '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" class="el-eje"/>' +
       '<polyline points="' + pts + '" class="el-pl"/>' +
@@ -185,7 +186,7 @@
     const sumV = tot('vistas') || 0, tasa = (k) => sumV ? (tot(k) * 1000 / sumV) : 0;
     const f1 = (x) => (Math.round(x * 10) / 10).toLocaleString('es-CL');
     let x = '';
-    if (P.length < 5) x += '<div class="e-card el-aviso">⚠️ <b>Con ' + P.length + ' publicación' + (P.length > 1 ? 'es' : '') + ' aún es poco</b><p class="e-sub">Desde 5 las conclusiones empiezan a valer; desde 15 son firmes. Anota cada una (🔗 por link es lo más rápido).</p></div>';
+    if (P.length < 5) x += '<div class="e-card el-aviso">' + IC('⚠️ ', 'alerta', 'ambar') + '<b>Con ' + P.length + ' publicación' + (P.length > 1 ? 'es' : '') + ' aún es poco</b><p class="e-sub">Desde 5 las conclusiones empiezan a valer; desde 15 son firmes. Anota cada una (' + IC('🔗', 'enlace', 'en') + ' por link es lo más rápido).</p></div>';
     x += '<div class="el-kpis">' +
       '<div class="el-kpi"><span>' + P.length + '</span>publicaciones</div>' +
       '<div class="el-kpi"><span>' + med.toLocaleString('es-CL') + '</span>vistas (mediana)</div>' +
@@ -199,18 +200,18 @@
     };
     // 🧭 Qué hacer (solo con grupos de 2 o más publicaciones: con 1 no se concluye)
     const firmes = (A) => A.filter((g) => g.n >= 2), rec = [];
-    const top = (A, n, verbo) => { const F = firmes(A); if (F.length >= 2 && F[0].v >= 1.15) rec.push('✅ ' + verbo + ' <b>' + esc(n(F[0].k)) + '</b>: rinde ' + Math.round(F[0].v * 100) + ' % de lo normal (' + F[0].n + ').'); };
-    const malo = (A, n, verbo) => { const F = firmes(A); const b = F[F.length - 1]; if (F.length >= 2 && b.v <= 0.75) rec.push('🛑 ' + verbo + ' <b>' + esc(n(b.k)) + '</b>: queda en ' + Math.round(b.v * 100) + ' % (' + b.n + ').'); };
+    const top = (A, n, verbo) => { const F = firmes(A); if (F.length >= 2 && F[0].v >= 1.15) rec.push(IC('✅ ', 'ok', 'verde') + verbo + ' <b>' + esc(n(F[0].k)) + '</b>: rinde ' + Math.round(F[0].v * 100) + ' % de lo normal (' + F[0].n + ').'); };
+    const malo = (A, n, verbo) => { const F = firmes(A); const b = F[F.length - 1]; if (F.length >= 2 && b.v <= 0.75) rec.push(IC('🛑 ', 'prohibido', 'rojo') + verbo + ' <b>' + esc(n(b.k)) + '</b>: queda en ' + Math.round(b.v * 100) + ' % (' + b.n + ').'); };
     top(G.formato, nF, 'Haz más de'); malo(G.formato, nF, 'Deja o cambia');
     top(G.dia, nF, 'Publica el'); top(G.hora, nF, 'Mejor horario: en la');
     top(G.red, (k) => RN[k] || k, 'Tu red más fuerte es'); top(G.tema, nF, 'Tu tema estrella:'); malo(G.tema, nF, 'Descansa el tema');
     const ord = P.slice().sort((a, b) => valor(b, obj) - valor(a, obj)), mej = ord[0];
-    if (mej && P.length >= 3) rec.push('🏆 Tu mejor: «' + esc(String(mej.titulo || mej.datos.gancho || '').slice(0, 70)) + '»' + (mej.datos.formato ? ' (' + esc(mej.datos.formato) + ')' : '') + '. Repite su gancho con otro tema.');
+    if (mej && P.length >= 3) rec.push(IC('🏆 ', 'trofeo', 'oro') + 'Tu mejor: «' + esc(String(mej.titulo || mej.datos.gancho || '').slice(0, 70)) + '»' + (mej.datos.formato ? ' (' + esc(mej.datos.formato) + ')' : '') + '. Repite su gancho con otro tema.');
     const sinCli = !tot('clientes') && obj === 'vender';
-    if (sinCli) rec.push('💡 Anota cuántos <b>clientes</b> llegaron por cada publicación (pregúntales "¿cómo nos conociste?"): es el dato que más ayuda a vender.');
-    if (!tot('guardados') && !tot('compartidos')) rec.push('💡 Suma <b>guardados y compartidos</b> (salen en las estadísticas de cada publicación): dicen qué contenido vale de verdad.');
-    x += '<div class="e-card"><b>🧭 Qué hacer ahora</b>' + (rec.length ? rec.map((r) => '<p class="e-sub">' + r + '</p>').join('') : '<p class="e-sub">Aún no hay diferencias claras: sigue probando formatos distintos (2 o más de cada uno) y anota sus números.</p>') + '</div>';
-    x += barras('🎞️ Formatos', G.formato, nF) + barras('📅 Días', G.dia, nF) + barras('⏰ Horario', G.hora, nF) + (G.red.length > 1 ? barras('📱 Redes', G.red, (k) => RN[k] || k) : '') + barras('🏷️ Temas', G.tema, nF);
+    if (sinCli) rec.push(IC('💡 ', 'ampolleta') + 'Anota cuántos <b>clientes</b> llegaron por cada publicación (pregúntales "¿cómo nos conociste?"): es el dato que más ayuda a vender.');
+    if (!tot('guardados') && !tot('compartidos')) rec.push(IC('💡 ', 'ampolleta') + 'Suma <b>guardados y compartidos</b> (salen en las estadísticas de cada publicación): dicen qué contenido vale de verdad.');
+    x += '<div class="e-card"><b>' + IC('🧭 ', 'brujula') + 'Qué hacer ahora</b>' + (rec.length ? rec.map((r) => '<p class="e-sub">' + r + '</p>').join('') : '<p class="e-sub">Aún no hay diferencias claras: sigue probando formatos distintos (2 o más de cada uno) y anota sus números.</p>') + '</div>';
+    x += barras(IC('🎞️ ', 'pelicula') + 'Formatos', G.formato, nF) + barras(IC('📅 ', 'calendario') + 'Días', G.dia, nF) + barras(IC('⏰ ', 'reloj') + 'Horario', G.hora, nF) + (G.red.length > 1 ? barras(IC('📱 ', 'celular') + 'Redes', G.red, (k) => RN[k] || k) : '') + barras(IC('🏷️ ', 'etiqueta') + 'Temas', G.tema, nF);
     return '<div class="el">' + x + '</div>';
   }
 
@@ -273,27 +274,27 @@
     const p = b.closest('.el-graf').querySelector('.el-det'); if (p) p.textContent = b.getAttribute('data-det');
   });
   const FORMATO_TIPO = { reel: 'Reel', video: 'Video', short: 'Short', post: 'Post / foto', carrusel: 'Carrusel', historia: 'Historia' };
-  const CAMPOS = [['vistas', '👁️ Vistas'], ['alcance', '📡 Alcance'], ['me_gusta', '❤️ Me gusta'], ['comentarios', '💬 Comentarios'], ['compartidos', '🔁 Compartidos'], ['guardados', '🔖 Guardados'], ['seguidores', '👥 Seguidores nuevos'], ['clientes', '💰 Clientes que llegaron']];
+  const CAMPOS = [['vistas', IC('👁️ ', 'ojo') + 'Vistas'], ['alcance', IC('📡 ', 'mundo') + 'Alcance'], ['me_gusta', IC('❤️ ', 'corazon', 'rojo') + 'Me gusta'], ['comentarios', IC('💬 ', 'chat') + 'Comentarios'], ['compartidos', IC('🔁 ', 'repetir') + 'Compartidos'], ['guardados', IC('🔖 ', 'marcador') + 'Guardados'], ['seguidores', IC('👥 ', 'usuarios') + 'Seguidores nuevos'], ['clientes', IC('💰 ', 'billete') + 'Clientes que llegaron']];
   // o = { puede, temas: [..], m (métricas ya anotadas), link, alGuardar({ link, red, formato, fecha, hora, tema, titulo, m }), alCancelar, conTexto }
   function ventana(z, o) {
     css(); o = o || {};
     const m0 = o.m || {};
-    z.innerHTML = '<div class="e-card el-ven"><b>🔗 Anotar una publicación</b>' +
-      '<p class="e-sub">1) Pega el link · 2) 📸 sube el pantallazo de sus estadísticas y leemos los números (en tu teléfono, la foto no se sube) · 3) corrige si hace falta y guarda.</p>' +
+    z.innerHTML = '<div class="e-card el-ven"><b>' + IC('🔗 ', 'enlace') + 'Anotar una publicación</b>' +
+      '<p class="e-sub">1) Pega el link · 2) ' + IC('📸', 'camara', 'en') + ' sube el pantallazo de sus estadísticas y leemos los números (en tu teléfono, la foto no se sube) · 3) corrige si hace falta y guarda.</p>' +
       '<label>Link de la publicación<input data-el="link" inputmode="url" autocomplete="off" autocapitalize="off" maxlength="300" placeholder="Pega el link del reel, TikTok o post" value="' + esc(o.link || '') + '"></label><p class="el-link-det" data-el="det" aria-live="polite"></p>' +
       (o.conTexto !== false ? '<label>¿De qué trataba? (opcional)<input data-el="titulo" maxlength="200" placeholder="ej. el error de esperar a que falle" value="' + esc(o.titulo || '') + '"></label>' +
         '<label>Tema (opcional)<input data-el="tema" maxlength="60" list="cfxElTemas" placeholder="ej. Mantención" value="' + esc(o.tema || '') + '"><datalist id="cfxElTemas">' + (o.temas || []).map((t) => '<option value="' + esc(t) + '">').join('') + '</datalist></label>' : '') +
       '<div class="e-grid"><label>Fecha<input type="date" data-el="fecha" value="' + esc(o.fecha || '') + '"></label><label>Hora<input type="time" data-el="hora" step="3600" value="' + esc(o.hora || '') + '"></label></div>' +
-      '<button type="button" class="alt e-big" data-el="foto">📸 Leer pantallazo de estadísticas</button><p class="e-sub" data-el="estado" aria-live="polite"></p>' +
+      '<button type="button" class="alt e-big" data-el="foto">' + IC('📸 ', 'camara') + 'Leer pantallazo de estadísticas</button><p class="e-sub" data-el="estado" aria-live="polite"></p>' +
       '<div class="el-m">' + CAMPOS.map(([k, n]) => '<label>' + n + '<input type="number" min="0" inputmode="numeric" data-elm="' + k + '" value="' + (m0[k] != null ? +m0[k] : '') + '"></label>').join('') + '</div>' +
       '<details><summary class="e-sub">¿Dónde veo las estadísticas?</summary><p class="e-sub">Instagram: abre el reel → <b>Ver estadísticas</b>. TikTok: abre el video → ⋯ → <b>Estadísticas</b>. Facebook: debajo de la publicación → <b>Ver estadísticas</b>. Saca pantallazo (si son 2 pantallas, sube las 2: se suman sin repetir). Míralas a los 7 días.</p></details>' +
-      '<div class="e-b"><button type="button" class="ok" data-el="guardar"' + (o.puede === false ? ' disabled' : '') + '>💾 Guardar</button><button type="button" class="alt" data-el="cancelar">Cancelar</button></div></div>';
+      '<div class="e-b"><button type="button" class="ok" data-el="guardar"' + (o.puede === false ? ' disabled' : '') + '>' + IC('💾 ', 'guardar') + 'Guardar</button><button type="button" class="alt" data-el="cancelar">Cancelar</button></div></div>';
     const q = (s) => z.querySelector('[data-el="' + s + '"]');
     let info = null;
     const verLink = () => {
       info = leerLink(q('link').value);
-      q('det').innerHTML = !q('link').value.trim() ? '' : !info ? '⚠️ No reconozco ese link (sirve de Instagram, TikTok, Facebook o YouTube).' :
-        '✓ ' + esc(RN[info.red] || info.red) + (info.tipo ? ' · ' + esc(FORMATO_TIPO[info.tipo] || info.tipo) : '') + (info.fecha ? ' · 📅 ' + esc(info.fecha.slice(8, 10) + '/' + info.fecha.slice(5, 7) + '/' + info.fecha.slice(0, 4)) + (info.exacta ? '' : ' (aprox.)') : ' · escribe la fecha');
+      q('det').innerHTML = !q('link').value.trim() ? '' : !info ? IC('⚠️ ', 'alerta', 'ambar') + 'No reconozco ese link (sirve de Instagram, TikTok, Facebook o YouTube).' :
+        IC('✓ ', 'check') + esc(RN[info.red] || info.red) + (info.tipo ? ' · ' + esc(FORMATO_TIPO[info.tipo] || info.tipo) : '') + (info.fecha ? ' · ' + IC('📅', 'calendario', 'en') + ' ' + esc(info.fecha.slice(8, 10) + '/' + info.fecha.slice(5, 7) + '/' + info.fecha.slice(0, 4)) + (info.exacta ? '' : ' (aprox.)') : ' · escribe la fecha');
       if (info && info.fecha && !q('fecha').dataset.mano) q('fecha').value = info.fecha;
       if (info && info.hora && !q('hora').dataset.mano) q('hora').value = info.hora;
     };

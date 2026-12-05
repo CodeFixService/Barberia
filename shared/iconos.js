@@ -3,7 +3,12 @@
    en cualquier parte del texto (inicio, medio o final: "Hola 👋") y también en lo que se dibuja después.
    Los emojis que son contenido no se tocan: selector de íconos o avatares, logos del negocio, mensajes de chat,
    campos de texto y listas desplegables (option no admite íconos).
-   Para que un elemento conserve su emoji: class="no-ico" o data-emoji. */
+   Para que un elemento conserve su emoji: class="no-ico" o data-emoji.
+   QA 1.1 · Íconos escritos directo en el código (sin emoji, sin parpadeo): el catálogo se pone en la página como
+   <symbol id="ic-NOMBRE"> y se usa así:
+     HTML: <span class="ic-e"><svg><use href="#ic-carro"/></svg></span>Carro     (clases extra: solo · en · verde · rojo · ambar · oro · azul · gris)
+     JS:   CodeFixIconos.ic('carro') → el mismo HTML;  CodeFixIconos.ic('ok', 'verde solo')
+   Mismo dibujo (24×24, línea 2) y tamaño (1,12 em) que el cambio automático, que queda solo de respaldo. */
 (function () {
   'use strict';
   if (window.CodeFixIconos) return;
@@ -140,6 +145,27 @@
     dado: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v.01M15 15v.01M12 12v.01"/>',
     compartir: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
     enviar: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+    // QA 1.1 · los que faltaban (★ ✓ ✕ y emojis sin ícono)
+    cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    estrellaLlena: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/>',
+    menos: '<path d="M5 12h14"/>',
+    pesos: '<path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.8 0-4.5 1.4-4.5 3.3 0 4.4 9 2.4 9 6.9 0 1.9-1.8 3.3-4.5 3.3-2.2 0-3.9-.8-4.8-2.2"/>',
+    matraz: '<path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/>',
+    bola: '<circle cx="12" cy="10.5" r="7"/><path d="M7 20.5h10M8.5 17l-1 3.5M15.5 17l1 3.5M9.5 8a3 3 0 0 1 2.5-1.5"/>',
+    letras: '<path d="M3 18l4-11 4 11M4.5 14h5M14 11.5a2.5 2.5 0 0 1 5 0V18M19 14.5h-2.5a2 2 0 1 0 0 4c1.4 0 2.5-1 2.5-2.5"/>',
+    chincheta: '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/>',
+    marcador: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    anzuelo: '<circle cx="14" cy="4" r="1.5"/><path d="M14 5.5V14a4 4 0 0 1-8 0v-3l2.5 2"/>',
+    ventana: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6 6.5h.01M8.5 6.5h.01"/>',
+    pelicula: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/>',
+    izquierda: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    volver: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    siguiente: '<path d="M5 5l9 7-9 7zM19 5v14"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
+    bolsa: '<path d="M6 2.5L3 6.5v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-13l-3-4zM3 6.5h18M16 10.5a4 4 0 0 1-8 0"/>',  // QA 1.2 · Productos / tienda del cliente
+    ticket: '<path d="M2.5 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2h-15a2 2 0 0 0-2 2zM13 5v2M13 17v2M13 11v2"/>',  // QA 1.2 · cupones
+    semaforo: '<rect x="7.5" y="2.5" width="9" height="19" rx="3"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/>',
     bicho: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7.5a3 3 0 0 1 6 0M12 11v9M7 11H3.5M17 11h3.5M7 15H3M17 15h4M7.5 18.5L4.5 21M16.5 18.5l3 2.5M9.5 4.5L8 2.5M14.5 4.5L16 2.5"/>'
   };
   // emoji (sin variante) → [ícono, color]
@@ -172,6 +198,12 @@
   asignar('🔌', 'enchufe'); asignar('📶', 'senal'); asignar('🔋', 'bateria', 'verde'); asignar('🪫', 'bateriaBaja', 'rojo'); asignar('🎬 🎥 📹', 'video');
   asignar('🤖', 'bot'); asignar('🙈', 'ojoNo'); asignar('🥈 🥉 🏅 🎖', 'medalla', 'oro'); asignar('😕 😞 😩 😐 😬 🙁 😢', 'triste'); asignar('🤔', 'ayuda');
   asignar('🎤 🎙', 'microfono'); asignar('⬜ ◻ ◽ ☐ ▫', 'casilla'); asignar('🎮', 'control'); asignar('🎧', 'audifonos'); asignar('🔢', 'numeros'); asignar('⚽ 🏀', 'pelota'); asignar('🎲', 'dado');
+  // QA 1.1 · emojis que no tenían ícono (los avatares 🐱 🐶 🦁 🦊 y © quedan como están: son contenido)
+  asignar('➖', 'menos'); asignar('💲', 'pesos'); asignar('🧪', 'matraz'); asignar('🔮', 'bola'); asignar('🔤', 'letras');
+  asignar('📌', 'chincheta'); asignar('🔖', 'marcador'); asignar('🎣', 'anzuelo'); asignar('🪟', 'ventana'); asignar('🎞', 'pelicula');
+  asignar('⬅ ◀', 'izquierda'); asignar('↩', 'volver'); asignar('⏭', 'siguiente'); asignar('🆕', 'chispa'); asignar('ℹ', 'info', 'azul');
+  asignar('🚦', 'semaforo'); asignar('🚨', 'alerta', 'rojo'); asignar('👩 👨 🙋', 'usuario'); asignar('🚐', 'camion'); asignar('🌈', 'paleta');
+  asignar('🦶', 'huella'); asignar('🧴', 'belleza'); asignar('😟 😠', 'triste'); asignar('⛓', 'enlace');
 
   // G81 b · El ícono sigue al CONTEXTO: si la palabra que va justo después del emoji es una acción conocida,
   // manda la palabra (ej. "📣 Compartir" ya no sale con parlante, "⚙️ Imprimir" sale con impresora).
@@ -192,7 +224,7 @@
   const clave = (e) => e.replace(/[️\u{1F3FB}-\u{1F3FF}]/gu, '');
   const css = document.createElement('style');
   css.textContent = '.ic-e{display:inline-flex;align-items:center;justify-content:center;vertical-align:-.17em;margin-right:.4em;flex:none;line-height:1}' +
-    '.ic-e.solo,.ic-e.en{margin-right:0}.ic-e svg{width:1.12em;height:1.12em;display:block}.ic-e.verde{color:#16a34a}.ic-e.rojo{color:#dc2626}' +
+    '.ic-e.solo,.ic-e.en{margin-right:0}.ic-e svg{width:1.12em;height:1.12em;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic-e.verde{color:#16a34a}.ic-e.rojo{color:#dc2626}' +
     '.ic-e.ambar{color:#d97706}.ic-e.oro{color:#f59e0b}.ic-e.azul{color:#2563eb}.ic-e.gris{color:#94a3b8}';
   document.head.appendChild(css);
 
@@ -273,13 +305,43 @@
     pendiente.add(e.closest(BLOQUE) || e); // el bloque entero: así sabe si el ícono va al inicio
     if (!programado) { programado = true; requestAnimationFrame(correr); }
   }
+  // QA 1.1 · Catálogo en la página (<symbol id="ic-NOMBRE">) para <svg><use href="#ic-NOMBRE"/></svg> escrito en el código.
+  function catalogo() {
+    if (document.getElementById('cfx-iconos')) return true;
+    const d = document.createElement('div');
+    d.innerHTML = '<svg id="cfx-iconos" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">' +
+      Object.keys(P).map((n) => '<symbol id="ic-' + n + '" viewBox="0 0 24 24">' + P[n] + '</symbol>').join('') + '</svg>';
+    document.documentElement.appendChild(d.firstChild); // fuera del <body>: aunque la app reemplace el <body>, el catálogo sigue
+    return true;
+  }
+  const ic = (n, clase) => (catalogo(), P[n] ? '<span class="ic-e' + (clase ? ' ' + clase : '') + '"><svg aria-hidden="true"><use href="#ic-' + n + '"/></svg></span>' : '');
   function iniciar() {
     procesar(document.body);
     obs = new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') anotar(m.target); else m.addedNodes.forEach(anotar); }));
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
+  // QA 1.7 · Texto que llega como DATO con emojis (estados, medios de pago, tipos): HTML escapado con cada emoji ya como ícono escrito
+  // (mismo nombre/color de M, palabra de W y lugar: al inicio se come el espacio, en medio "en", solo "solo"). Lo que no está en M queda igual.
+  const escH = (x) => x.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  function txt(s) {
+    s = String(s == null ? '' : s);
+    const solo = !s.replace(EMO, '').trim();
+    let out = '', ult = 0, prim = true, m;
+    EMO.lastIndex = 0;
+    while ((m = EMO.exec(s))) {
+      let d = M[clave(m[0])]; if (!d) continue;
+      if (!ESTADO.has(d[0])) { const w = LETRA.exec(s.slice(m.index + m[0].length)), o = w && W[w[1].toLowerCase()]; if (o && o !== d[0]) d = [o, '']; }
+      const antes = s.slice(ult, m.index), alInicio = prim && !antes.trim();
+      if (antes && !alInicio) out += escH(antes);
+      out += ic(d[0], [d[1], solo ? 'solo' : alInicio ? '' : 'en'].filter(Boolean).join(' '));
+      ult = m.index + m[0].length; prim = false;
+      if (alInicio) ult += /^\s*/.exec(s.slice(ult))[0].length;
+    }
+    return out + escH(s.slice(ult));
+  }
   // Para el núcleo: svg('usuario') dibuja un ícono por nombre; deEmoji('👤') da el nombre del ícono de ese emoji (o null).
   const deEmoji = (e) => { const m = RX.exec(String(e || '')); const d = m && M[m[2].replace(/️/g, '')]; return d ? d[0] : null; };
-  window.CodeFixIconos = { procesar, iconos: Object.keys(P), svg: (n) => (P[n] ? svg(n) : ''), deEmoji };
+  window.CodeFixIconos = { procesar, iconos: Object.keys(P), svg: (n) => (P[n] ? svg(n) : ''), ic, deEmoji, txt };
+  catalogo(); // ya, sin esperar el <body>: los íconos escritos en el código se ven apenas se dibujan
   if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
 })();

@@ -18,6 +18,7 @@
    rpc(nombre, args) debe devolver una promesa con los datos (cada app pasa su propia función). */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_PAGOS) return;
   const AQUI = ((document.currentScript && document.currentScript.src) || '').replace(/[^/]*$/, '');
   const css = document.createElement('style');
@@ -58,6 +59,9 @@
   const mpMarcado = () => { try { const t = +localStorage.getItem(MP_KEY) || 0; return t && Date.now() - t < 2 * 864e5; } catch (e) { return false; } };
 
   const esc = (s) => window.CFX_ESC(s);  // seguro.js (núcleo)
+  // G164 b: 'equipos_N' = 📱 N equipos más (núcleo equipos.js); el resto, módulo o pack por su clave.
+  const NOMPROD = (p, pre) => /^equipos_\d+$/.test(p) ? '📱 ' + p.slice(8) + ' equipos más' : pre + p;
+  const TX = (s) => (window.CodeFixIconos && window.CodeFixIconos.txt ? window.CodeFixIconos.txt(s) : esc(s));  // QA 1.7: dato con emoji → ícono escrito + texto escapado
   const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
   const color = () => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || getComputedStyle(document.documentElement).getPropertyValue('--marca').trim() || '#2563eb';
   async function copiar(t) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); } }
@@ -131,9 +135,9 @@
     // G85: un solo pago general para las 7 apps: ⚡ Mercado Pago automático, 🔗 link general abierto y 🏦 transferencia.
     const PCT = { mp: Number(c.comision_pct) || 0, flow: Number(c.comision_pct) || 0, link: Number(c.comision_pct) || 0, transferencia: 0 };
     const L = planes(e, pr), medios = [e.mp ? 'mp' : null, e.flow ? 'flow' : null, c.link ? 'link' : null, t.numero ? 'transferencia' : null].filter(Boolean);
-    const NOMBRE_MEDIO = { mp: '⚡ Mercado Pago', flow: '💳 Webpay', link: '🔗 Link de pago', transferencia: '🏦 Transferencia' };
+    const NOMBRE_MEDIO = { mp: IC('⚡ ', 'rayo') + 'Mercado Pago', flow: IC('💳 ', 'tarjeta') + 'Webpay', link: IC('🔗 ', 'enlace') + 'Link de pago', transferencia: IC('🏦 ', 'banco') + 'Transferencia' };
     let plan = L[0], medio = medios[0], foto = null;
-    const ayudaChat = window.CFX_AYUDA ? '<p style="text-align:center"><a href="#" data-chat>💬 ¿Dudas? Escríbenos por el chat</a></p>' : '';
+    const ayudaChat = window.CFX_AYUDA ? '<p style="text-align:center"><a href="#" data-chat>' + IC('💬 ', 'chat') + '¿Dudas? Escríbenos por el chat</a></p>' : '';
     const pie = (obligatorio ? (o.salir ? '<button type="button" data-salir style="width:100%;margin-top:10px">' + esc(o.salirTexto || 'Cerrar sesión') + '</button>' : '') : '<button type="button" data-x style="width:100%;margin-top:10px">Ahora no</button>') +
       ayudaChat + (c.whatsapp ? '<p style="text-align:center"><a href="https://wa.me/' + esc(String(c.whatsapp).replace(/\D/g, '')) + '" target="_blank" rel="noopener">¿Prefieres WhatsApp? Escríbenos</a></p>' : '') +
       (window.CFX_AYUDA ? '<p style="text-align:center;font-size:12px">Al pagar aceptas los <a href="#" data-terminos>Términos y condiciones</a>.</p>' : '');
@@ -142,25 +146,25 @@
     const miSub = (e.subs || []).find((s) => (s.producto || null) === (pr ? pr.clave : null)) || null;
     const cada = (k) => k === 'anual' ? 'cada año' : 'cada mes';
     const subHtml = () => !miSub ? '' : miSub.estado === 'pendiente'
-      ? '<div class="cp-ok cp-sub"><b>⏳ Falta autorizar tu tarjeta</b><br><small>Renovación automática ' + cada(miSub.periodo) + ' · ' + pesos(miSub.monto) + '. Si ya la autorizaste en Mercado Pago, toca Revisar.</small>' +
-        '<div class="cp-fila"><button type="button" class="cp-si" data-subrev>🔄 Ya autoricé, revisar</button><button type="button" data-subq>Quitar</button></div><p class="cp-err" id="cpSubErr" style="margin:4px 0 0;min-height:0"></p></div>'
-      : '<div class="cp-ok cp-sub"><b>🔁 Se renueva solo ' + cada(miSub.periodo) + '</b> · ' + pesos(miSub.monto) + '<br><small>' + (miSub.estado === 'pausada' ? '⏸️ Pausada en Mercado Pago. ' : '') +
+      ? '<div class="cp-ok cp-sub"><b>' + IC('⏳ ', 'arena') + 'Falta autorizar tu tarjeta</b><br><small>Renovación automática ' + cada(miSub.periodo) + ' · ' + pesos(miSub.monto) + '. Si ya la autorizaste en Mercado Pago, toca Revisar.</small>' +
+        '<div class="cp-fila"><button type="button" class="cp-si" data-subrev>' + IC('🔄 ', 'refrescar') + 'Ya autoricé, revisar</button><button type="button" data-subq>Quitar</button></div><p class="cp-err" id="cpSubErr" style="margin:4px 0 0;min-height:0"></p></div>'
+      : '<div class="cp-ok cp-sub"><b>' + IC('🔁 ', 'repetir') + 'Se renueva solo ' + cada(miSub.periodo) + '</b> · ' + pesos(miSub.monto) + '<br><small>' + (miSub.estado === 'pausada' ? IC('⏸️ ', 'pausa') + 'Pausada en Mercado Pago. ' : '') +
         (miSub.cobros ? miSub.cobros + (miSub.cobros === 1 ? ' cobro' : ' cobros') + ' · último el ' + fechaL(miSub.ultimo) : '1.er cobro el ' + fechaL(miSub.inicio)) + '. Si la quitas, lo pagado sigue activo hasta que venza.</small>' +
         '<div class="cp-fila"><button type="button" data-subq>Quitar renovación automática</button></div><p class="cp-err" id="cpSubErr" style="margin:4px 0 0;min-height:0"></p></div>';
     // G87 K: 🔑 keys que compré (🎁 regalo o respaldo): siempre a la vista para copiarlas.
-    const misKeys = (e.keys || []).length ? '<details style="margin-top:8px"><summary>🎁 Mis keys compradas (' + e.keys.length + ')</summary>' + e.keys.map((k) =>
-      '<div class="cp-dato"><span>' + esc(k.producto ? '🧩 ' + k.producto : '⭐ Premium') + ' · ' + (+k.dias || 0) + ' d' + (k.usada ? ' · ✓ usada' : '') + '</span><b>' + esc(k.key) + '</b><button type="button" data-copkey="' + esc(k.key) + '">Copiar</button></div>').join('') + '</details>' : '';
-    const keyHtml = misKeys + '<details style="margin-top:8px"><summary>🔑 Tengo una key</summary><div class="cp-fila"><input id="cpKey" placeholder="CFX-XXXX-XXXX-XXXX" autocapitalize="characters"><button type="button" data-key>Activar</button></div><p class="cp-err" id="cpKeyErr"></p></details>';
+    const misKeys = (e.keys || []).length ? '<details style="margin-top:8px"><summary>' + IC('🎁 ', 'regalo') + 'Mis keys compradas (' + e.keys.length + ')</summary>' + e.keys.map((k) =>
+      '<div class="cp-dato"><span>' + TX(k.producto ? NOMPROD(k.producto, '🧩 ') : '⭐ Premium') + ' · ' + (+k.dias || 0) + ' d' + (k.usada ? ' · ' + IC('✓', 'check', 'en') + ' usada' : '') + '</span><b>' + esc(k.key) + '</b><button type="button" data-copkey="' + esc(k.key) + '">Copiar</button></div>').join('') + '</details>' : '';
+    const keyHtml = misKeys + '<details style="margin-top:8px"><summary>' + IC('🔑 ', 'llave') + 'Tengo una key</summary><div class="cp-fila"><input id="cpKey" placeholder="CFX-XXXX-XXXX-XXXX" autocapitalize="characters"><button type="button" data-key>Activar</button></div><p class="cp-err" id="cpKeyErr"></p></details>';
     // G95: 🎁 Probar Premium N días gratis, una sola vez por correo (todos parten gratis). Sin tarjeta.
     let recargar = false;
     const prueba = () => !pr && !obligatorio && e.prueba_pro && e.prueba_pro.puede
-      ? '<div class="cp-ok" style="text-align:center"><b>🎁 Prueba Premium ' + e.prueba_pro.dias + ' días gratis</b><br><small>Una sola vez. Sin tarjeta. Al terminar vuelves a gratis sin perder nada.</small>' +
-        '<button type="button" class="cp-si" data-propro style="width:100%;margin-top:8px">🎁 Probar ' + e.prueba_pro.dias + ' días gratis</button><p class="cp-err" id="cpProErr" style="margin:4px 0 0;min-height:0"></p></div>' : '';
-    const lib = e.liberado_hasta ? '<div class="cp-ok">🎁 Registro liberado hasta el <b>' + new Date(e.liberado_hasta).toLocaleDateString('es-CL') + '</b>: puedes usar la app sin pagar.</div>' : '';
+      ? '<div class="cp-ok" style="text-align:center"><b>' + IC('🎁 ', 'regalo') + 'Prueba Premium ' + e.prueba_pro.dias + ' días gratis</b><br><small>Una sola vez. Sin tarjeta. Al terminar vuelves a gratis sin perder nada.</small>' +
+        '<button type="button" class="cp-si" data-propro style="width:100%;margin-top:8px">' + IC('🎁 ', 'regalo') + 'Probar ' + e.prueba_pro.dias + ' días gratis</button><p class="cp-err" id="cpProErr" style="margin:4px 0 0;min-height:0"></p></div>' : '';
+    const lib = e.liberado_hasta ? '<div class="cp-ok">' + IC('🎁 ', 'regalo') + 'Registro liberado hasta el <b>' + new Date(e.liberado_hasta).toLocaleDateString('es-CL') + '</b>: puedes usar la app sin pagar.</div>' : '';
     if (u && u.estado === 'pendiente' && AUTO[u.medio]) {
       // G85: abrió Mercado Pago (G38: o Flow): confirmar (por si ya pagó) o pagar de otra forma.
-      caja.innerHTML = '<h2>⏳ Esperando tu pago</h2><div class="cp-ok">Abriste ' + AUTO[u.medio] + ' por <b>' + pesos(u.monto) + '</b>. Apenas ' + AUTO[u.medio] + ' lo apruebe, tu plan se activa solo y te llega un aviso.</div>' +
-        '<button type="button" class="cp-si" data-mpver style="width:100%;margin-top:10px">🔄 Ya pagué, revisar</button><p class="cp-err" id="cpErr"></p>' +
+      caja.innerHTML = '<h2>' + IC('⏳ ', 'arena') + 'Esperando tu pago</h2><div class="cp-ok">Abriste ' + AUTO[u.medio] + ' por <b>' + pesos(u.monto) + '</b>. Apenas ' + AUTO[u.medio] + ' lo apruebe, tu plan se activa solo y te llega un aviso.</div>' +
+        '<button type="button" class="cp-si" data-mpver style="width:100%;margin-top:10px">' + IC('🔄 ', 'refrescar') + 'Ya pagué, revisar</button><p class="cp-err" id="cpErr"></p>' +
         '<button type="button" data-mpotra style="width:100%;margin-top:8px">Pagar de otra forma</button>' + pie;
       caja.addEventListener('click', async (ev) => {
         const b = ev.target.closest('[data-mpver],[data-mpotra]'); if (!b) return;
@@ -173,9 +177,9 @@
         } catch (x) { caja.querySelector('#cpErr').textContent = (x && x.message) || String(x); b.disabled = false; }
       });
     } else if (u && u.estado === 'pendiente') {
-      caja.innerHTML = '<h2>⏳ Pago en revisión</h2><div class="cp-ok">Recibimos tu comprobante de <b>' + pesos(u.monto) + '</b>. Normalmente lo revisamos en 5 a 10 minutos y te llega un aviso apenas se active.</div>' + pie;
+      caja.innerHTML = '<h2>' + IC('⏳ ', 'arena') + 'Pago en revisión</h2><div class="cp-ok">Recibimos tu comprobante de <b>' + pesos(u.monto) + '</b>. Normalmente lo revisamos en 5 a 10 minutos y te llega un aviso apenas se active.</div>' + pie;
     } else if (!medios.length) {
-      caja.innerHTML = '<h2>' + (obligatorio ? 'Activa tu cuenta' : pr ? esc(pr.nombre) : '⭐ Hazte Premium') + '</h2>' + lib + prueba() + '<p>Los pagos aún no están configurados. Escríbenos y te ayudamos.</p>' + keyHtml + pie;
+      caja.innerHTML = '<h2>' + (obligatorio ? 'Activa tu cuenta' : pr ? esc(pr.nombre) : IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium') + '</h2>' + lib + prueba() + '<p>Los pagos aún no están configurados. Escríbenos y te ayudamos.</p>' + keyHtml + pie;
     } else {
       let cupon = null;  // { codigo, pct }: descuento sobre el precio del plan (no sobre "otro monto")
       const conCupon = (p) => cupon && !o._renovar ? Math.round(p * (100 - cupon.pct) / 100) : p;
@@ -191,9 +195,9 @@
         const precio = (x) => x.k === 'meses' ? x.p * x.m : x.p;
         // 🏷️ Cupón bien a la vista (Premium; los módulos traen su propio descuento Premium).
         const cajaCupon = pr ? '' : cupon
-          ? '<div class="cp-cupon on"><span>🏷️</span><b>Cupón ' + esc(cupon.codigo) + ' · −' + cupon.pct + '%<small>Ya está descontado del total</small></b><button type="button" data-sincupon>Quitar</button></div>'
-          : '<div class="cp-cupon"><span>🏷️</span><input id="cpCupon" placeholder="¿Tienes cupón?" autocapitalize="characters" autocomplete="off" aria-label="Cupón de descuento"><button type="button" data-cupon>Aplicar</button></div>';
-        caja.innerHTML = '<h2>' + (obligatorio ? '🚀 Activa tu cuenta' : pr ? esc(pr.nombre) : '⭐ Hazte Premium') + '</h2>' + lib + subHtml() + prueba() +
+          ? '<div class="cp-cupon on"><span>' + IC('🏷️', 'etiqueta', 'solo') + '</span><b>Cupón ' + esc(cupon.codigo) + ' · −' + cupon.pct + '%<small>Ya está descontado del total</small></b><button type="button" data-sincupon>Quitar</button></div>'
+          : '<div class="cp-cupon"><span>' + IC('🏷️', 'etiqueta', 'solo') + '</span><input id="cpCupon" placeholder="¿Tienes cupón?" autocapitalize="characters" autocomplete="off" aria-label="Cupón de descuento"><button type="button" data-cupon>Aplicar</button></div>';
+        caja.innerHTML = '<h2>' + (obligatorio ? IC('🚀 ', 'cohete') + 'Activa tu cuenta' : pr ? esc(pr.nombre) : IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium') + '</h2>' + lib + subHtml() + prueba() +
           (obligatorio ? '<p>Para empezar a usar la app haz tu primer pago. Te da ' + esc(plan.d) + '; después puedes seguir en Premium o quedar en la versión gratis.</p>' : '') +
           (mp ? '<div class="cp-pasos tres"><div>Toca Pagar</div><div>Paga en ' + AUTO[medio] + '</div><div>Se activa solo</div></div>'
             : '<div class="cp-pasos"><div>Paga el total</div><div>Saca un pantallazo</div><div>Súbelo aquí</div><div>Espera 5–10 min</div></div>') +
@@ -204,16 +208,16 @@
           cajaCupon +
           (medios.length > 1 ? '<div class="cp-tabs">' + medios.map((m) => '<button type="button" data-m="' + m + '" class="' + (m === medio ? 'on' : '') + '">' + NOMBRE_MEDIO[m] + '</button>').join('') + '</div>' : '') +
           // G161: regla de entrega a la vista (⚡/💳 al tiro · 🔗/🏦 verificación humana).
-          '<small class="cfx-regla">⚡ Mercado Pago o 💳 Webpay: se activa al tiro · 🔗 Link o 🏦 transferencia: ⏳ lo revisa una persona y recién ahí se activa.</small>' +
+          '<small class="cfx-regla">' + IC('⚡ ', 'rayo') + 'Mercado Pago o ' + IC('💳', 'tarjeta', 'en') + ' Webpay: se activa al tiro · ' + IC('🔗', 'enlace', 'en') + ' Link o ' + IC('🏦', 'banco', 'en') + ' transferencia: ' + IC('⏳', 'arena', 'en') + ' lo revisa una persona y recién ahí se activa.</small>' +
           (mp ? '<div class="cp-caja"><div id="cpDesglose">' + desglose() + '</div>' +
-              (ren ? '<label class="cp-renovar" style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="cpRenovar"' + (o._renovar ? ' checked' : '') + ' style="width:auto;min-height:0"> 🔁 Renovar solo ' + cada(plan.k) + ' (se cobra a tu tarjeta; lo quitas cuando quieras)</label>' +
+              (ren ? '<label class="cp-renovar" style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="cpRenovar"' + (o._renovar ? ' checked' : '') + ' style="width:auto;min-height:0"> ' + IC('🔁 ', 'repetir') + 'Renovar solo ' + cada(plan.k) + ' (se cobra a tu tarjeta; lo quitas cuando quieras)</label>' +
                 (o._renovar ? '<label for="cpMpCorreo">Correo de tu cuenta de Mercado Pago</label><input id="cpMpCorreo" type="email" inputmode="email" autocomplete="email" value="' + esc(o._mpCorreo || (e.yo && e.yo.email) || '') + '">' : '') : '') +
-              (obligatorio || plan.k === 'inicio' || o._renovar ? '' : '<label class="cp-regalo" style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="cpRegalo"' + (o._regalo ? ' checked' : '') + ' style="width:auto;min-height:0"> 🎁 Es para otra cuenta (te damos una key para regalar)</label>') +
-              (medio === 'flow' ? '<button type="button" class="cp-mp cp-flow" data-mp>💳 Pagar con Webpay</button>' : (o._renovar ? '<button type="button" class="cp-mp" data-mp>🔁 Autorizar en Mercado Pago</button>' : '<button type="button" class="cp-mp" data-mp>⚡ Pagar con Mercado Pago</button>')) +
+              (obligatorio || plan.k === 'inicio' || o._renovar ? '' : '<label class="cp-regalo" style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px"><input type="checkbox" id="cpRegalo"' + (o._regalo ? ' checked' : '') + ' style="width:auto;min-height:0"> ' + IC('🎁 ', 'regalo') + 'Es para otra cuenta (te damos una key para regalar)</label>') +
+              (medio === 'flow' ? '<button type="button" class="cp-mp cp-flow" data-mp>' + IC('💳 ', 'tarjeta') + 'Pagar con Webpay</button>' : (o._renovar ? '<button type="button" class="cp-mp" data-mp>' + IC('🔁 ', 'repetir') + 'Autorizar en Mercado Pago</button>' : '<button type="button" class="cp-mp" data-mp>' + IC('⚡ ', 'rayo') + 'Pagar con Mercado Pago</button>')) +
               (o._renovar ? '<div class="cp-ayuda">Autorizas tu tarjeta <b>1 vez</b> en Mercado Pago (entra con la cuenta de ese correo). Se cobra sola ' + cada(plan.k) + ' y tu plan se extiende solo (te llega un aviso).' + (cupon ? ' El cupón es solo para un pago suelto.' : '') + '</div><p class="cp-err" id="cpErr"></p></div>' + (pr ? '' : keyHtml) + pie : '') +
               (o._renovar ? '' : '<div class="cp-ayuda">' + (medio === 'flow' ? 'Pagas en Flow con Webpay (débito, crédito o prepago), transferencia o MACH.' : 'Pagas con tarjeta, débito o saldo de Mercado Pago.') + ' Al terminar vuelves a la app y tu plan <b>se activa solo, al tiro</b> (te llega un aviso). Sin comprobante.</div><p class="cp-err" id="cpErr"></p></div>' + (pr ? '' : keyHtml) + pie)
-          : '<div class="cp-caja"><div id="cpDesglose">' + desglose() + '</div><div class="cp-fila"><button type="button" data-copiar>📋 Copiar monto</button>' +
-            (medio === 'link' && url ? '<a class="cp-btn" href="' + esc(url) + '" target="_blank" rel="noopener">🔗 Abrir link de pago</a>' : '') + '</div>' +
+          : '<div class="cp-caja"><div id="cpDesglose">' + desglose() + '</div><div class="cp-fila"><button type="button" data-copiar>' + IC('📋 ', 'portapapeles') + 'Copiar monto</button>' +
+            (medio === 'link' && url ? '<a class="cp-btn" href="' + esc(url) + '" target="_blank" rel="noopener">' + IC('🔗 ', 'enlace') + 'Abrir link de pago</a>' : '') + '</div>' +
           (medio === 'transferencia'
             ? '<div class="cp-ayuda">Copia cada dato, abre la app de tu banco y pégalo (mantén presionado el campo → <b>Pegar</b>). La transferencia no tiene cargo extra.</div>' +
               datos.map((x, i) => '<div class="cp-dato"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b>' + (/^(Banco|Tipo de cuenta)$/.test(x[0]) ? '' : '<button type="button" data-d="' + i + '">Copiar</button>') + '</div>').join('')
@@ -308,7 +312,7 @@
                 b.textContent = 'Reintentando…';
               }
             }
-            caja.innerHTML = '<h2>✅ ¡Recibido!</h2><div class="cp-ok">Ya nos llegó tu comprobante. Lo revisamos en 5 a 10 minutos y te llega un aviso apenas se active. Puedes cerrar esta ventana.</div>' + pie;
+            caja.innerHTML = '<h2>' + IC('✅ ', 'ok', 'verde') + '¡Recibido!</h2><div class="cp-ok">Ya nos llegó tu comprobante. Lo revisamos en 5 a 10 minutos y te llega un aviso apenas se active. Puedes cerrar esta ventana.</div>' + pie;
             if (o.alPagar) o.alPagar();
           } catch (x) { err.textContent = (x && x.message) || String(x); b.disabled = false; b.textContent = 'Enviar comprobante'; }
         }
@@ -321,7 +325,7 @@
         try {
           const r = await o.rpc('cfx_key_canjear', { p_codigo: caja.querySelector('#cpKey').value });
           if (r && r.error) throw new Error(r.error);
-          caja.innerHTML = '<h2>🎉 ¡Listo!</h2><div class="cp-ok">' + esc(r.nombre || 'Premium') + ' activo por ' + r.dias + ' días.</div><button type="button" data-x style="width:100%;margin-top:10px">Continuar</button>';
+          caja.innerHTML = '<h2>' + IC('🎉 ', 'chispa') + '¡Listo!</h2><div class="cp-ok">' + esc(r.nombre || 'Premium') + ' activo por ' + r.dias + ' días.</div><button type="button" data-x style="width:100%;margin-top:10px">Continuar</button>';
           obligatorio = false; clearInterval(vigia); if (o.alPagar) o.alPagar();
         } catch (x) { caja.querySelector('#cpKeyErr').textContent = (x && x.message) || String(x); }
         return;
@@ -331,7 +335,7 @@
         pp.disabled = true;
         try {
           const r = await o.rpc('cfx_pro_probar');
-          caja.innerHTML = '<h2>🎉 ¡Listo!</h2><div class="cp-ok">⭐ Premium gratis hasta el <b>' + new Date(r.hasta).toLocaleDateString('es-CL') + '</b>. Al terminar vuelves a gratis y no pierdes nada.</div>' +
+          caja.innerHTML = '<h2>' + IC('🎉 ', 'chispa') + '¡Listo!</h2><div class="cp-ok">' + IC('⭐ ', 'estrella', 'oro') + 'Premium gratis hasta el <b>' + new Date(r.hasta).toLocaleDateString('es-CL') + '</b>. Al terminar vuelves a gratis y no pierdes nada.</div>' +
             '<button type="button" class="cp-si" data-x style="width:100%;margin-top:10px">Continuar</button>';
           recargar = true; if (o.alPrueba) o.alPrueba(r);
         } catch (x) { pp.disabled = false; const er = caja.querySelector('#cpProErr'); if (er) er.textContent = (x && x.message) || String(x); }
@@ -352,20 +356,20 @@
   const fechaL = (f) => { try { return new Date(f).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (x) { return ''; } };
   // G112 c2 · 🔄 Desde cuándo está la llave; con más de 1 año: "Cámbiala" (si alguien la vio, la nueva la deja sin uso).
   const llaveDesde = (m) => (m.conectado && m.desde ? ' Pegada el ' + esc(fechaL(m.desde)) + '.' : '');
-  const llaveRotar = (m, donde) => (m.conectado && m.rotar ? '<p class="cp-mpn-nota" data-cfx-rotar style="color:var(--cfx-aviso)">🔄 Esta llave tiene más de 1 año: crea una nueva en ' + esc(donde) + ' y pégala aquí.</p>' : '');
-  const queEs = (p) => (p.producto ? '🧩 Módulo ' + p.producto : '⭐ Premium') + ' · ' + (p.periodo === 'anual' ? '1 año' : p.periodo === 'meses' ? (p.meses || 2) + ' meses' : p.periodo === 'inicio' ? 'primer pago' : '1 mes');
+  const llaveRotar = (m, donde) => (m.conectado && m.rotar ? '<p class="cp-mpn-nota" data-cfx-rotar style="color:var(--cfx-aviso)">' + IC('🔄 ', 'refrescar') + 'Esta llave tiene más de 1 año: crea una nueva en ' + esc(donde) + ' y pégala aquí.</p>' : '');
+  const queEs = (p) => (p.producto ? NOMPROD(p.producto, '🧩 Módulo ') : '⭐ Premium') + ' · ' + (p.periodo === 'anual' ? '1 año' : p.periodo === 'meses' ? (p.meses || 2) + ' meses' : p.periodo === 'inicio' ? 'primer pago' : '1 mes');
   const listo = (p) => {
-    const fin = '<button type="button" data-comp style="width:100%;margin-top:10px">🧾 Ver comprobante</button><button type="button" data-x class="cp-si" style="width:100%;margin-top:8px">Continuar</button>';
-    if (!p) return '<h2>🎉 ¡Pago aprobado!</h2><div class="cp-ok">Mercado Pago confirmó tu pago: tu plan ya está activo. ¡Gracias!</div><button type="button" data-x style="width:100%;margin-top:10px">Continuar</button>';
+    const fin = '<button type="button" data-comp style="width:100%;margin-top:10px">' + IC('🧾 ', 'recibo') + 'Ver comprobante</button><button type="button" data-x class="cp-si" style="width:100%;margin-top:8px">Continuar</button>';
+    if (!p) return '<h2>' + IC('🎉 ', 'chispa') + '¡Pago aprobado!</h2><div class="cp-ok">Mercado Pago confirmó tu pago: tu plan ya está activo. ¡Gracias!</div><button type="button" data-x style="width:100%;margin-top:10px">Continuar</button>';
     if (p.key_regalo) {
       const m = (p.regalo ? '🎁 Te regalo ' : '🔑 Key de ') + queEs(p) + ' (' + (+p.dias || 0) + ' días).\nKey: ' + p.key_regalo + '\nSe activa en la app → Premium → 🔑 Tengo una key (1 uso).';
-      return '<h2>' + (p.regalo ? '🎁 ¡Tu regalo está listo!' : '✅ Pago aprobado') + '</h2><div class="cp-ok">' + (p.regalo ? 'Comparte esta key con quien quieras regalar: la activa en Premium → 🔑 Tengo una key. Sirve 1 vez.'
-        : 'No se pudo activar solo, pero tu pago quedó guardado en esta key: actívala en Premium → 🔑 Tengo una key.') + '</div>' +
-        '<p style="margin:10px 0 2px;text-align:center">' + esc(queEs(p)) + '</p><div style="font:700 19px/1.3 ui-monospace,monospace;text-align:center;white-space:nowrap;overflow-x:auto;padding:12px 8px;border:2px dashed var(--cp-color);border-radius:12px">' + esc(p.key_regalo) + '</div>' +
-        '<button type="button" data-copkey="' + esc(p.key_regalo) + '" style="width:100%;margin-top:8px">📋 Copiar key</button>' +
+      return '<h2>' + (p.regalo ? IC('🎁 ', 'regalo') + '¡Tu regalo está listo!' : IC('✅ ', 'ok', 'verde') + 'Pago aprobado') + '</h2><div class="cp-ok">' + (p.regalo ? 'Comparte esta key con quien quieras regalar: la activa en Premium → ' + IC('🔑', 'llave', 'en') + ' Tengo una key. Sirve 1 vez.'
+        : 'No se pudo activar solo, pero tu pago quedó guardado en esta key: actívala en Premium → ' + IC('🔑', 'llave', 'en') + ' Tengo una key.') + '</div>' +
+        '<p style="margin:10px 0 2px;text-align:center">' + TX(queEs(p)) + '</p><div style="font:700 19px/1.3 ui-monospace,monospace;text-align:center;white-space:nowrap;overflow-x:auto;padding:12px 8px;border:2px dashed var(--cp-color);border-radius:12px">' + esc(p.key_regalo) + '</div>' +
+        '<button type="button" data-copkey="' + esc(p.key_regalo) + '" style="width:100%;margin-top:8px">' + IC('📋 ', 'portapapeles') + 'Copiar key</button>' +
         '<a class="cp-btn" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(m) + '">💬 Enviar por WhatsApp</a>' + fin;
     }
-    return '<h2>🎉 ¡Pago aprobado!</h2><div class="cp-ok">' + esc(queEs(p)) + (p.hasta ? ' activo hasta el <b>' + fechaL(p.hasta) + '</b>' : ' activo') + '. ¡Gracias!</div>' + fin;
+    return '<h2>' + IC('🎉 ', 'chispa') + '¡Pago aprobado!</h2><div class="cp-ok">' + TX(queEs(p)) + (p.hasta ? ' activo hasta el <b>' + fechaL(p.hasta) + '</b>' : ' activo') + '. ¡Gracias!</div>' + fin;
   };
   function cargarComprobante() {
     if (window.CFX_COMPROBANTE) return Promise.resolve(window.CFX_COMPROBANTE);
@@ -403,7 +407,7 @@
         const sv = r && (r.subs || []).find((s) => s.estado === 'activa' && !s.cobros);
         if (sv && !abierta) {
           const capa = document.createElement('dialog'); capa.className = 'cfx-pago'; capa.style.setProperty('--cp-color', color());
-          capa.innerHTML = '<div><h2>🔁 ¡Listo!</h2><div class="cp-ok">' + esc(sv.producto ? '🧩 ' + sv.producto : '⭐ Premium') + ' se renueva solo ' + (sv.periodo === 'anual' ? 'cada año' : 'cada mes') + ' (' + pesos(sv.monto) + '). 1.er cobro el <b>' + fechaL(sv.inicio) + '</b>; te avisamos en cada cobro.</div><button type="button" class="cp-si" data-x style="width:100%">Entendido</button></div>';
+          capa.innerHTML = '<div><h2>' + IC('🔁 ', 'repetir') + '¡Listo!</h2><div class="cp-ok">' + TX(sv.producto ? NOMPROD(sv.producto, '🧩 ') : '⭐ Premium') + ' se renueva solo ' + (sv.periodo === 'anual' ? 'cada año' : 'cada mes') + ' (' + pesos(sv.monto) + '). 1.er cobro el <b>' + fechaL(sv.inicio) + '</b>; te avisamos en cada cobro.</div><button type="button" class="cp-si" data-x style="width:100%">Entendido</button></div>';
           document.body.appendChild(capa); abierta = capa; capa.showModal(); capa.querySelector('[data-x]').onclick = cerrar;
         }
         return;
@@ -429,18 +433,18 @@
     const para = o.para || 'tus cobros';
     const avisar = (t) => (window.CFX_DIALOGO ? window.CFX_DIALOGO.avisar(t) : null);
     let m = {};
-    try { m = await o.rpc('cfx_mp_neg_estado') || {}; } catch (x) { el.innerHTML = '<p class="cp-mpn-nota">⚠️ ' + esc(x.message || x) + '</p>'; return; }
+    try { m = await o.rpc('cfx_mp_neg_estado') || {}; } catch (x) { el.innerHTML = '<p class="cp-mpn-nota">' + IC('⚠️ ', 'alerta', 'ambar') + esc(x.message || x) + '</p>'; return; }
     if (!m.dueno) { el.innerHTML = ''; el.hidden = true; return; }
     flowNegocio(el, o);
     el.hidden = false; el.classList.add('cfx-mpn');
-    el.innerHTML = '<b>⚡ Tu Mercado Pago' + (m.conectado ? (m.activo ? ' · ✅ Activo' : ' · ⏸️ En pausa') : '') + '</b>' +
+    el.innerHTML = '<b>' + IC('⚡ ', 'rayo') + 'Tu Mercado Pago' + (m.conectado ? (m.activo ? ' · ' + IC('✅', 'ok', 'verde en') + ' Activo' : ' · ' + IC('⏸️', 'pausa', 'en') + ' En pausa') : '') + '</b>' +
       '<p class="cp-mpn-nota">Tu cliente paga ' + esc(para) + ' con tarjeta o saldo y se aprueba <b>solo</b> (sin comprobante). La plata llega directo a tu cuenta.' +
       (m.conectado ? ' Conectado como <b>' + esc(m.nick || 'tu cuenta') + '</b> (…' + esc(m.fin || '') + ').' : '') + llaveDesde(m) + '</p>' + llaveRotar(m, 'Mercado Pago → Credenciales') +
       '<label for="cfxMpnTok">' + (m.conectado ? 'Cambiar Access Token' : 'Access Token') + '</label>' +
       '<input id="cfxMpnTok" type="password" autocomplete="off" placeholder="APP_USR-…">' +
       '<details class="cp-mpn-nota"><summary>¿Dónde lo saco?</summary>Mercado Pago → Tu negocio → Configuración → Credenciales → <b>Credenciales de producción</b> → Access Token. Nadie más lo ve.</details>' +
       (m.conectado ? '<label class="cp-mpn-si"><input type="checkbox" id="cfxMpnOn"' + (m.activo ? ' checked' : '') + '> <span>Cobrar con Mercado Pago</span></label>' : '') +
-      '<div class="cp-mpn-btns"><button type="button" class="' + esc(o.btn || '') + '" data-mpn="guardar">' + (m.conectado ? 'Guardar' : '⚡ Conectar') + '</button>' +
+      '<div class="cp-mpn-btns"><button type="button" class="' + esc(o.btn || '') + '" data-mpn="guardar">' + (m.conectado ? 'Guardar' : IC('⚡ ', 'rayo') + 'Conectar') + '</button>' +
       (m.conectado ? '<button type="button" class="' + esc(o.btnAlt || 'alt') + '" data-mpn="quitar">Desconectar</button>' : '') + '</div>';
     el.onclick = async (e) => {
       const a = e.target.dataset && e.target.dataset.mpn;
@@ -466,15 +470,15 @@
     try { m = await o.rpc('cfx_flow_neg_estado') || {}; } catch (x) { el.hidden = true; return; }  // base sin G107: no se muestra
     if (!m.dueno) { el.innerHTML = ''; el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = '<b>💳 Tu Webpay con Flow' + (m.conectado ? (m.activo ? ' · ✅ Activo' : ' · ⏸️ En pausa') : '') + (m.sandbox ? ' · 🧪 Pruebas' : '') + '</b>' +
+    el.innerHTML = '<b>' + IC('💳 ', 'tarjeta') + 'Tu Webpay con Flow' + (m.conectado ? (m.activo ? ' · ' + IC('✅', 'ok', 'verde en') + ' Activo' : ' · ' + IC('⏸️', 'pausa', 'en') + ' En pausa') : '') + (m.sandbox ? ' · ' + IC('🧪', 'matraz', 'en') + ' Pruebas' : '') + '</b>' +
       '<p class="cp-mpn-nota">Tu cliente paga ' + esc(para) + ' con débito, crédito o transferencia y se aprueba <b>solo</b>. La plata llega a tu cuenta Flow.' +
       (m.conectado ? ' Conectado (…' + esc(m.fin || '') + ').' : '') + llaveDesde(m) + '</p>' + llaveRotar(m, 'Flow → Integración → API Keys') +
       '<label for="cfxFlnKey">API Key</label><input id="cfxFlnKey" type="password" autocomplete="off" placeholder="' + (m.conectado ? 'Igual que antes' : 'XXXX-XXXX-…') + '">' +
       '<label for="cfxFlnSec">Secret Key</label><input id="cfxFlnSec" type="password" autocomplete="off">' +
       '<details class="cp-mpn-nota"><summary>¿Dónde las saco?</summary>flow.cl → entra a tu cuenta → Mis datos → <b>Integración</b> → API Key y Secret Key. Nadie más las ve.</details>' +
-      '<label class="cp-mpn-si"><input type="checkbox" id="cfxFlnSb"' + (m.sandbox ? ' checked' : '') + '> <span>🧪 Son llaves de pruebas (sandbox)</span></label>' +
+      '<label class="cp-mpn-si"><input type="checkbox" id="cfxFlnSb"' + (m.sandbox ? ' checked' : '') + '> <span>' + IC('🧪 ', 'matraz') + 'Son llaves de pruebas (sandbox)</span></label>' +
       (m.conectado ? '<label class="cp-mpn-si"><input type="checkbox" id="cfxFlnOn"' + (m.activo ? ' checked' : '') + '> <span>Cobrar con Webpay</span></label>' : '') +
-      '<div class="cp-mpn-btns"><button type="button" class="' + esc(o.btn || '') + '" data-fln="guardar">' + (m.conectado ? 'Guardar' : '💳 Conectar') + '</button>' +
+      '<div class="cp-mpn-btns"><button type="button" class="' + esc(o.btn || '') + '" data-fln="guardar">' + (m.conectado ? 'Guardar' : IC('💳 ', 'tarjeta') + 'Conectar') + '</button>' +
       (m.conectado ? '<button type="button" class="' + esc(o.btnAlt || 'alt') + '" data-fln="quitar">Desconectar</button>' : '') + '</div>';
     el.onclick = async (e) => {
       const a = e.target.dataset && e.target.dataset.fln;
@@ -495,8 +499,8 @@
   function botonesNegocio(md, clase) {
     md = md || { mp: true };
     const c = esc(clase || '');
-    return (md.mp ? '<button class="' + c + '" data-mp="mp">⚡ Pagar con Mercado Pago</button>' : '') +
-      (md.flow ? '<button class="' + c + '" data-mp="flow">💳 Pagar con Webpay</button>' : '');
+    return (md.mp ? '<button class="' + c + '" data-mp="mp">' + IC('⚡ ', 'rayo') + 'Pagar con Mercado Pago</button>' : '') +
+      (md.flow ? '<button class="' + c + '" data-mp="flow">' + IC('💳 ', 'tarjeta') + 'Pagar con Webpay</button>' : '');
   }
   if (!document.getElementById('cfx-mpn-css')) {
     const st = document.createElement('style'); st.id = 'cfx-mpn-css';
@@ -521,6 +525,8 @@
    CFX_COBRO.hilo(el, { rpc, ref }) → 💬 chat DEL PEDIDO (solo con cuenta; cfx_hilo_ver / cfx_hilo_enviar). Se borra a los 7 días de cerrado. */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
+  const TX = (s) => (window.CodeFixIconos && window.CodeFixIconos.txt ? window.CodeFixIconos.txt(s) : esc(s));  // QA 1.7: dato con emoji → ícono escrito + texto escapado
   if (window.CFX_COBRO) return;
   const esc = (s) => (window.CFX_ESC ? window.CFX_ESC(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'));
   const plata = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
@@ -593,11 +599,11 @@
     if (!el) return;
     if (!ops.some((x) => x.k === k)) k = ops[0] && ops[0].k;
     const det = (x) => x.det ? x.det : x.k === 'ahora' ? plata(x.monto) + ' en línea' : x.k === 'abono' ? plata(x.monto) + ' ahora · ' + plata(x.resto) + ' después' : x.nota || plata(x.resto) + ' al entregar';
-    el.innerHTML = ops.length === 1 ? '<div class="cfx-cobro"><p class="cc-uno"><b>' + esc(ops[0].txt) + '</b> · ' + esc(det(ops[0])) + '</p></div>'
+    el.innerHTML = ops.length === 1 ? '<div class="cfx-cobro"><p class="cc-uno"><b>' + TX(ops[0].txt) + '</b> · ' + esc(det(ops[0])) + '</p></div>'
       : '<div class="cfx-cobro" role="radiogroup" aria-label="Cómo pagas">' + ops.map((x) => '<button type="button" role="radio" aria-checked="' + (x.k === k) + '" class="' + (x.k === k ? 'on' : '') +
-        '" data-cobro="' + x.k + '"><span><b>' + esc(x.txt) + '</b><small>' + esc(det(x)) + '</small></span></button>').join('') + '</div>';
+        '" data-cobro="' + x.k + '"><span><b>' + TX(x.txt) + '</b><small>' + esc(det(x)) + '</small></span></button>').join('') + '</div>';
     // G161: la regla de entrega a la vista cuando se paga en línea.
-    if (ops.some((x) => x.k === 'ahora' || x.k === 'abono')) el.insertAdjacentHTML('beforeend', '<small class="cfx-regla">' + esc(REGLA) + '</small>');
+    if (ops.some((x) => x.k === 'ahora' || x.k === 'abono')) el.insertAdjacentHTML('beforeend', '<small class="cfx-regla">' + TX(REGLA) + '</small>');
     el.onclick = (e) => { const b = e.target.closest('[data-cobro]'); if (!b) return; elegir(el, ops, b.dataset.cobro, cb); };
     if (cb) cb(k);
     return k;
@@ -611,8 +617,8 @@
     const paga = x && x.k !== 'retiro' && x.monto > 0;
     // o.sinMonto: con cupón o despacho el total final lo calcula la base → sin monto en el botón.
     const txt = !paga ? (o.enviar || '📨 Enviar pedido') : (x.k === 'abono' ? '💵 Pagar abono' : x.det ? '🏦 Pagar' : '⚡ Pagar') + (o.sinMonto ? ' y enviar pedido' : ' ' + plata(x.monto));
-    if (btn) btn.textContent = txt;
-    if (o.nota) o.nota.textContent = paga ? (x.det ? '🧾 Te mostramos los datos para transferir y subes el comprobante: la tienda lo prepara cuando lo aprueba.' : '🔒 Pagas primero: la tienda recibe tu pedido cuando el pago se aprueba.') : '';
+    if (btn) btn.innerHTML = TX(txt);
+    if (o.nota) o.nota.innerHTML = TX(paga ? (x.det ? '🧾 Te mostramos los datos para transferir y subes el comprobante: la tienda lo prepara cuando lo aprueba.' : '🔒 Pagas primero: la tienda recibe tu pedido cuando el pago se aprueba.') : '');
     return { txt, paga };
   }
 
@@ -631,7 +637,8 @@
     if (!el) return;
     o = o || {};
     // G128 b: o.titulo / o.texto para reservas y arriendos (por defecto, el texto de los pedidos de Despega).
-    el.innerHTML = '<div class="cfx-sinmedio" role="status"><span>⚠️ <b>' + esc(o.titulo || 'Tus clientes no pueden pagar en línea.') + '</b> ' + esc(o.texto != null ? o.texto : 'Sus pedidos quedan "💰 Pagas al retirar".') + '</span>' +
+    // G183: texto por defecto sin emoji ni comillas (QA 0.9 de Despega).
+    el.innerHTML = '<div class="cfx-sinmedio" role="status"><span>' + IC('⚠️ ', 'alerta', 'ambar') + '<b>' + esc(o.titulo || 'Tus clientes no pueden pagar en línea.') + '</b> ' + esc(o.texto != null ? o.texto : 'Sus pedidos quedan para pagar al retirar.') + '</span>' +
       '<a class="btn small" href="' + esc(o.ir || '#') + '" data-cfx-cobro-ir="">Configurar</a></div>';
     const a = el.querySelector('[data-cfx-cobro-ir]');
     if (a && o.alTocar) a.onclick = (e) => { e.preventDefault(); o.alTocar(); };
@@ -641,9 +648,9 @@
   const wa = (tel, texto) => 'https://wa.me/' + String(tel || '').replace(/\D/g, '') + '?text=' + encodeURIComponent(texto || '');
   function enlace(el, o) {
     if (!el || !o || !o.url) return;
-    el.innerHTML = '<div class="cfx-enlace"><b>🔗 Guarda el enlace de tu pedido</b><span style="font-size:13px;color:var(--cfx-texto-2,#5b6472)">Con él ves el estado, pagas y subes el comprobante.</span>' +
-      '<code>' + esc(o.url) + '</code><div class="ce-b"><button type="button" class="alt" data-ce="copiar">📋 Copiar enlace</button>' +
-      '<a class="btn ok" target="_blank" rel="noopener" href="' + esc(wa(o.tel, '🧾 Mi pedido' + (o.tienda ? ' en ' + o.tienda : '') + ': ' + o.url)) + '">📲 Mandarme por WhatsApp</a></div></div>';
+    el.innerHTML = '<div class="cfx-enlace"><b>' + IC('🔗 ', 'enlace') + 'Guarda el enlace de tu pedido</b><span style="font-size:13px;color:var(--cfx-texto-2,#5b6472)">Con él ves el estado, pagas y subes el comprobante.</span>' +
+      '<code>' + esc(o.url) + '</code><div class="ce-b"><button type="button" class="alt" data-ce="copiar">' + IC('📋 ', 'portapapeles') + 'Copiar enlace</button>' +
+      '<a class="btn ok" target="_blank" rel="noopener" href="' + esc(wa(o.tel, '🧾 Mi pedido' + (o.tienda ? ' en ' + o.tienda : '') + ': ' + o.url)) + '">' + IC('📲 ', 'celular') + 'Mandarme por WhatsApp</a></div></div>';
     el.querySelector('[data-ce=copiar]').onclick = async () => {
       try { await navigator.clipboard.writeText(o.url); avisar('📋 Enlace copiado'); }
       catch (e) { if (window.CFX_DIALOGO) window.CFX_DIALOGO.pedir('Copia el enlace', o.url, { si: 'Cerrar' }); }
@@ -659,15 +666,15 @@
       let r;
       try { r = await o.rpc('cfx_hilo_ver', { p_ref: o.ref }); } catch (e) { r = { ok: false, error: e.message }; }
       if (!el.isConnected) { clearInterval(vivo); return; }
-      if (!r || !r.ok) { el.innerHTML = '<p class="ch-n">💬 ' + esc((r && r.error) || 'Chat no disponible') + '</p>'; return; }
+      if (!r || !r.ok) { el.innerHTML = '<p class="ch-n">' + IC('💬 ', 'chat') + esc((r && r.error) || 'Chat no disponible') + '</p>'; return; }
       const l = r.mensajes || [];
       const cuerpo = l.length ? l.map((m) => '<div class="ch-m' + (m.mio ? ' mio' : '') + '">' + esc(m.texto) + '<small>' + (m.mio ? 'Tú' : m.tienda ? '🏪 Tienda' : '👤 Cliente') + ' · ' + hora(m.creado) + '</small></div>').join('')
         : '<p class="ch-n">Aún no hay mensajes. Pregunta lo que necesites de este pedido.</p>';
       const ya = el.querySelector('.ch-l');
       if (ya) { const abajo = ya.scrollTop + ya.clientHeight >= ya.scrollHeight - 20; ya.innerHTML = cuerpo; if (abajo || bajar) ya.scrollTop = ya.scrollHeight; return; }
-      el.innerHTML = '<div class="cfx-hilo"><b>💬 Chat del pedido</b><div class="ch-l" aria-live="polite">' + cuerpo + '</div>' +
+      el.innerHTML = '<div class="cfx-hilo"><b>' + IC('💬 ', 'chat') + 'Chat del pedido</b><div class="ch-l" aria-live="polite">' + cuerpo + '</div>' +
         '<div class="ch-f"><textarea maxlength="1000" rows="1" aria-label="Escribe tu mensaje" placeholder="Escribe aquí…"></textarea><button type="button" class="ok">Enviar</button></div>' +
-        '<p class="ch-n">🔒 Solo tú y ' + (o.tienda ? 'el cliente' : 'la tienda') + '. Se borra 7 días después de cerrar el pedido.</p></div>';
+        '<p class="ch-n">' + IC('🔒 ', 'candado') + 'Solo tú y ' + (o.tienda ? 'el cliente' : 'la tienda') + '. Se borra 7 días después de cerrar el pedido.</p></div>';
       const lst = el.querySelector('.ch-l'); lst.scrollTop = lst.scrollHeight;
       const tx = el.querySelector('textarea'), bt = el.querySelector('.ch-f button');
       bt.onclick = async () => {
@@ -683,7 +690,7 @@
 
   // G161 💳 REGLA DE ENTREGA (a la vista en TODAS): ⚡ MP/Webpay = al tiro · 🔗 link / 🏦 transferencia = ⏳ verificación humana.
   const REGLA = '⚡ Mercado Pago o 💳 Webpay: se entrega al tiro · 🔗 Link o 🏦 transferencia: ⏳ la tienda revisa tu pago y recién ahí se entrega.';
-  function regla(el) { if (el) { el.className = 'cfx-regla'; el.textContent = REGLA; } return REGLA; }
+  function regla(el) { if (el) { el.className = 'cfx-regla'; el.innerHTML = TX(REGLA); } return REGLA; }
 
   window.CFX_COBRO = { estado, opciones, elegir, boton, waEstado, sinMedios, enlace, wa, hilo, plata, regla };
 
@@ -712,15 +719,15 @@
       nota: !fis && dig && !srv ? '🔑 Acceso digital al validar el pago: sin retiro ni despacho.' : !fis ? '🛠️ Servicio' + (dig ? ' y 🔑 acceso digital' : '') + ': sin retiro ni despacho (se coordina por mensaje).'
         : srv || dig ? 'El retiro/despacho es solo para lo 📦 físico.' : '' };
   }
-  function chip(t) { const x = TIPOS[t] || TIPOS.producto; return '<span class="cfx-tipo-chip" title="' + esc(x.det) + '">' + x.ico + ' ' + esc(x.txt) + '</span>'; }
+  function chip(t) { const x = TIPOS[t] || TIPOS.producto; return '<span class="cfx-tipo-chip" title="' + esc(x.det) + '">' + TX(x.ico + ' ' + x.txt) + '</span>'; }
   // montar(select, { auto }) → cambia un <select> de tipo por 3 botones grandes (el select queda oculto y sigue siendo el dato).
   //   select.dataset.manual = '1' cuando el dueño tocó un botón. auto() → { nombre, categoria, stock } para el tipo automático.
   function montar(sel, o) {
     if (!sel || sel.dataset.cfxTipo) return; o = o || {}; sel.dataset.cfxTipo = '1'; sel.hidden = true;
     const w = document.createElement('div'); w.className = 'cfx-tipo'; w.setAttribute('role', 'radiogroup'); w.setAttribute('aria-label', '¿Qué vendes?');
     sel.insertAdjacentElement('afterend', w);
-    const pintar = () => { w.innerHTML = Object.keys(TIPOS).map((k) => '<button type="button" role="radio" data-tipo="' + k + '" aria-checked="' + (sel.value === k) + '" class="' + (sel.value === k ? 'on' : '') + '"><b>' + TIPOS[k].ico + ' ' + esc(TIPOS[k].txt) + '</b><small>' + esc(TIPOS[k].det) + '</small></button>').join('') +
-      (sel.dataset.manual === '1' ? '' : '<small class="cfx-tipo-auto">✨ Elegido solo según el nombre y el stock · tócalo para cambiarlo</small>'); };
+    const pintar = () => { w.innerHTML = Object.keys(TIPOS).map((k) => '<button type="button" role="radio" data-tipo="' + k + '" aria-checked="' + (sel.value === k) + '" class="' + (sel.value === k ? 'on' : '') + '"><b>' + TX(TIPOS[k].ico + ' ' + TIPOS[k].txt) + '</b><small>' + esc(TIPOS[k].det) + '</small></button>').join('') +
+      (sel.dataset.manual === '1' ? '' : '<small class="cfx-tipo-auto">' + IC('✨ ', 'chispa') + 'Elegido solo según el nombre y el stock · tócalo para cambiarlo</small>'); };
     w.onclick = (e) => { const b = e.target.closest('[data-tipo]'); if (!b) return; sel.value = b.dataset.tipo; sel.dataset.manual = '1'; pintar(); sel.dispatchEvent(new Event('input', { bubbles: true })); };
     sel.cfxPintar = pintar;
     sel.cfxAuto = () => { if (sel.dataset.manual === '1' || !o.auto) return; const t = adivinar(o.auto()); if (t !== sel.value) { sel.value = t; sel.dispatchEvent(new Event('input', { bubbles: true })); } pintar(); };
@@ -732,9 +739,9 @@
   //   La app pone CFX_TIPO.rpc = (funcion, args) => promesa. ref = token del pedido (comprador sin cuenta).
   function acceso(a, ref) {
     if (!a) return '';
-    if (!a.clave) return '<div style="margin-top:4px"><b>' + esc(a.nombre) + ':</b> <span style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.acceso) + '</span> <button type="button" class="small alt" data-cfx-copiar="' + esc(a.acceso) + '">📋 Copiar</button></div>';
+    if (!a.clave) return '<div style="margin-top:4px"><b>' + esc(a.nombre) + ':</b> <span style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(a.acceso) + '</span> <button type="button" class="small alt" data-cfx-copiar="' + esc(a.acceso) + '">' + IC('📋 ', 'portapapeles') + 'Copiar</button></div>';
     return '<div style="margin-top:6px"><b>' + esc(a.nombre) + '</b> · clave <code>' + esc(a.clave) + '</code><br><small>Sirve para UNA sola cuenta: al verla queda amarrada a la tuya.' + (a.dias ? ' Dura ' + (a.dias >= 365 ? '1 año' : a.dias + ' días') + ' desde que la canjeas.' : '') + '</small><br>' +
-      '<button type="button" class="small" data-cfx-canjear="' + esc(a.clave) + '" data-ref="' + esc(ref || '') + '">🔓 Ver mi acceso</button><div data-cfx-acc></div></div>';
+      '<button type="button" class="small" data-cfx-canjear="' + esc(a.clave) + '" data-ref="' + esc(ref || '') + '">' + IC('🔓 ', 'abierto') + 'Ver mi acceso</button><div data-cfx-acc></div></div>';
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest && e.target.closest('[data-cfx-canjear]'); if (!b || !window.CFX_TIPO.rpc) return;
@@ -743,7 +750,7 @@
       const r = await window.CFX_TIPO.rpc('cfx_clave_canjear', { p_clave: b.dataset.cfxCanjear, p_ref: b.dataset.ref || null });
       const box = b.parentElement.querySelector('[data-cfx-acc]');
       if (!r || !r.ok) { avisar((r && r.error) || 'No se pudo canjear'); return; }
-      b.remove(); box.innerHTML = (r.vence ? '<small>📅 Vale hasta el ' + esc(new Date(r.vence).toLocaleDateString('es-CL')) + '</small><br>' : '') + '<span style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.acceso) + '</span> <button type="button" class="small alt" data-cfx-copiar="' + esc(r.acceso) + '">📋 Copiar</button>';
+      b.remove(); box.innerHTML = (r.vence ? '<small>' + IC('📅 ', 'calendario') + 'Vale hasta el ' + esc(new Date(r.vence).toLocaleDateString('es-CL')) + '</small><br>' : '') + '<span style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(r.acceso) + '</span> <button type="button" class="small alt" data-cfx-copiar="' + esc(r.acceso) + '">' + IC('📋 ', 'portapapeles') + 'Copiar</button>';
     } catch (err) { avisar(err.message || String(err)); } finally { b.disabled = false; }
   });
   window.CFX_TIPO = { TIPOS, PERIODOS, adivinar, de, entregas, chip, montar, poner, acceso, rpc: null };

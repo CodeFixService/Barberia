@@ -5,6 +5,7 @@
          CFX_BOLETA.emitir(rpc, 'mi_funcion', args)   → llama la función de la app; si es manual pide el N° (CFX_DIALOGO) y la vuelve a llamar con p_folio.
    rpc(nombre, args) = la de cada app (devuelve la respuesta o lanza error). */
 (function () {
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_BOLETA) return;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const D = () => window.CFX_DIALOGO || { avisar: async (t) => alert(t), pedir: async (t) => prompt(t), confirmar: async (t) => confirm(t) };
@@ -31,15 +32,15 @@
     const pintar = () => {
       const of = modo === 'openfactura', ro = e.dueno ? '' : ' disabled';
       zona.innerHTML = '<div class="cfx-bol">' +
-        '<p class="cfx-bol-nota">' + (e.conectado ? '✅ Lista para dar boleta' + (e.modo === 'openfactura' ? ' automática' : '') + '.' : 'Completa los datos de tu empresa (como en el SII) para dar boleta a tus clientes.') + '</p>' +
+        '<p class="cfx-bol-nota">' + (e.conectado ? IC('✅ ', 'ok', 'verde') + 'Lista para dar boleta' + (e.modo === 'openfactura' ? ' automática' : '') + '.' : 'Completa los datos de tu empresa (como en el SII) para dar boleta a tus clientes.') + '</p>' +
         '<div class="cfx-bol-modos" role="group" aria-label="Cómo emites la boleta">' +
-          '<button type="button" data-bm="manual" class="' + (of ? '' : 'on') + '" aria-pressed="' + !of + '"' + ro + '>✍️ Manual<small>Gratis en sii.cl y anotas el N°</small></button>' +
-          '<button type="button" data-bm="openfactura" class="' + (of ? 'on' : '') + '" aria-pressed="' + of + '"' + ro + '>⚡ Automática<small>Con OpenFactura (Haulmer)</small></button></div>' +
+          '<button type="button" data-bm="manual" class="' + (of ? '' : 'on') + '" aria-pressed="' + !of + '"' + ro + '>' + IC('✍️ ', 'lapiz') + 'Manual<small>Gratis en sii.cl y anotas el N°</small></button>' +
+          '<button type="button" data-bm="openfactura" class="' + (of ? 'on' : '') + '" aria-pressed="' + of + '"' + ro + '>' + IC('⚡ ', 'rayo') + 'Automática<small>Con OpenFactura (Haulmer)</small></button></div>' +
         CAMPOS.map(([k, t, ph, mx]) => '<label for="cfxBol_' + k + '">' + t + '</label><input id="cfxBol_' + k + '" data-bk="' + k + '" maxlength="' + mx + '" placeholder="' + esc(ph) + '" value="' + esc(e[k] || '') + '"' + ro + '>').join('') +
         (of ? '<label for="cfxBol_key">API key de OpenFactura</label><input id="cfxBol_key" data-bk="apikey" autocomplete="off" placeholder="' + (e.fin ? '•••• ' + esc(e.fin) + ' (vacía = la misma)' : 'Pégala aquí') + '"' + ro + '>' +
           '<label class="cfx-bol-si"><input type="checkbox" data-bk="auto"' + (e.auto !== false ? ' checked' : '') + ro + '> Emitir sola al cobrar</label>' +
           '<p class="cfx-bol-nota">La API key está en OpenFactura → Configuración → API. Se guarda solo en la base (nadie más la ve).</p>' : '') +
-        (e.dueno ? '<div class="cfx-bol-btns"><button type="button" data-bg>💾 Guardar</button>' + (e.conectado ? '<button type="button" class="ghost" data-bq>Quitar</button>' : '') + '</div>' : '<p class="cfx-bol-nota">Solo el dueño puede cambiar estos datos.</p>') + '</div>';
+        (e.dueno ? '<div class="cfx-bol-btns"><button type="button" data-bg>' + IC('💾 ', 'guardar') + 'Guardar</button>' + (e.conectado ? '<button type="button" class="ghost" data-bq>Quitar</button>' : '') + '</div>' : '<p class="cfx-bol-nota">Solo el dueño puede cambiar estos datos.</p>') + '</div>';
     };
     pintar();
     zona.onclick = async (ev) => {

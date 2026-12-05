@@ -5,7 +5,9 @@
    Sin el módulo: qué hace + ▶️ Probar; sus ideas y su base siguen a la vista (🛡️) y se pueden borrar. */
 (function () {
   'use strict';
+  const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   const esc = window.CFX_ESC || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const TX = (s) => (window.CodeFixIconos && window.CodeFixIconos.txt ? window.CodeFixIconos.txt(s) : esc(s));  // QA 1.7: dato con emoji → ícono escrito + texto escapado
   const toast = (t) => (window.CFX_AVISO ? window.CFX_AVISO(t) : null);
   const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const BASE = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*$/, '') : ''; })();
@@ -72,8 +74,8 @@
     o = o || {}; css();
     const rpc = o.rpc, ui = { v: 'idea', red: 'instagram', idea: null, semana: null, det: null };
     let D = { puede: false, lista: [] };
-    z.innerHTML = '<p class="e-sub">⏳ Cargando…</p>';
-    try { [D] = await Promise.all([rpc('cfx_estudio_mio'), cargarLibs()]); } catch (e) { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; return; }
+    z.innerHTML = '<p class="e-sub">' + IC('⏳ ', 'arena') + 'Cargando…</p>';
+    try { [D] = await Promise.all([rpc('cfx_estudio_mio'), cargarLibs()]); } catch (e) { z.innerHTML = '<p class="muted">' + IC('⚠️ ', 'alerta', 'ambar') + esc(e.message || e) + '</p>'; return; }
     if (!D || !Array.isArray(D.lista)) D = { puede: false, lista: [] };
     const L = D.lista;
     const conf = () => L.find((i) => i.tipo === 'conf');
@@ -157,23 +159,23 @@
     const redN = (r) => (REDES.find((x) => x[0] === r) || [0, r || ''])[1];
     function cajas(idea) {
       return [
-        ['gancho', '🎣 Gancho principal', idea.gancho, '⭐ ' + puntaje(idea.gancho, idea.estructura) + ' · ' + (idea.estructura_nombre || 'Gancho'), alternativas(idea)],
-        ['guion', '🎬 Guión por segundos', guion(idea), (idea.duracion_seg || 15) + ' s'],
-        ['texto_pantalla', '🔤 Texto en pantalla', idea.texto_pantalla],
-        ['copy', '✍️ Copy / descripción', copy(idea)],
+        ['gancho', IC('🎣 ', 'anzuelo') + 'Gancho principal', idea.gancho, '⭐ ' + puntaje(idea.gancho, idea.estructura) + ' · ' + (idea.estructura_nombre || 'Gancho'), alternativas(idea)],
+        ['guion', IC('🎬 ', 'video') + 'Guión por segundos', guion(idea), (idea.duracion_seg || 15) + ' s'],
+        ['texto_pantalla', IC('🔤 ', 'letras') + 'Texto en pantalla', idea.texto_pantalla],
+        ['copy', IC('✍️ ', 'lapiz') + 'Copy / descripción', copy(idea)],
         ['tags', '#️⃣ Hashtags', hashtags(idea)],
-        ['cta', '📣 CTA', idea.cta],
-        ['red', '📅 Red, formato y hora', redN(idea.red) + ' · ' + idea.formato + ' · ' + (idea.hora || '19:00') + (idea.fecha_plan ? ' · ' + dia(idea.fecha_plan) : '')],
-        ['toma', '🎥 Tomas a grabar', may(idea.toma)]
+        ['cta', IC('📣 ', 'megafono') + 'CTA', idea.cta],
+        ['red', IC('📅 ', 'calendario') + 'Red, formato y hora', redN(idea.red) + ' · ' + idea.formato + ' · ' + (idea.hora || '19:00') + (idea.fecha_plan ? ' · ' + dia(idea.fecha_plan) : '')],
+        ['toma', IC('🎥 ', 'video') + 'Tomas a grabar', may(idea.toma)]
       ];
     }
     const REFRESCA = { gancho: 'gancho', texto_pantalla: 'texto_pantalla', cta: 'cta', red: 'red', toma: 'toma', guion: 'formato', copy: 'vc', tags: 'vh' };
     function htmlCajas(idea, guardada) {
       return cajas(idea).map((c) => '<div class="e-card" data-caja="' + c[0] + '"><div class="e-fila"><b>' + c[1] + '</b>' + (c[3] ? '<span class="e-pill">' + esc(c[3]) + '</span>' : '') + '</div>' +
         '<p class="e-txt">' + esc(c[2] || '—') + '</p>' +
-        (c[4] ? '<details><summary>2 ganchos más</summary>' + c[4].map((a, k) => '<div class="e-alt"><p>' + esc(a.txt) + '</p><span class="e-sub">⭐ ' + a.pts + ' · ' + esc(a.tec) + '</span><div class="e-b"><button type="button" class="small alt" data-e="copiaAlt" data-k="' + k + '">📋 Copiar</button>' + (guardada ? '' : '<button type="button" class="small alt" data-e="usarAlt" data-k="' + k + '">Usar este</button>') + '</div></div>').join('') + '</details>' : '') +
-        '<div class="e-b"><button type="button" class="small" data-e="copiar" data-c="' + c[0] + '">📋 Copiar</button>' + (REFRESCA[c[0]] && !guardada ? '<button type="button" class="small alt" data-e="refrescar" data-c="' + c[0] + '" aria-label="Otra opción">🔄 Otra</button>' : '') + '</div></div>').join('') +
-        '<div class="e-b">' + (guardada || !D.puede ? '' : '<button type="button" class="alt" data-e="todo">🔄 Cambiar todo</button>') + '<button type="button" class="alt" data-e="prompt">📋 Copiar prompt para Claude</button>' + (guardada || !D.puede ? '' : '<button type="button" class="ok" data-e="guardar">💾 Guardar idea</button>') + '</div>';
+        (c[4] ? '<details><summary>2 ganchos más</summary>' + c[4].map((a, k) => '<div class="e-alt"><p>' + esc(a.txt) + '</p><span class="e-sub">' + IC('⭐ ', 'estrella', 'oro') + a.pts + ' · ' + esc(a.tec) + '</span><div class="e-b"><button type="button" class="small alt" data-e="copiaAlt" data-k="' + k + '">' + IC('📋 ', 'portapapeles') + 'Copiar</button>' + (guardada ? '' : '<button type="button" class="small alt" data-e="usarAlt" data-k="' + k + '">Usar este</button>') + '</div></div>').join('') + '</details>' : '') +
+        '<div class="e-b"><button type="button" class="small" data-e="copiar" data-c="' + c[0] + '">' + IC('📋 ', 'portapapeles') + 'Copiar</button>' + (REFRESCA[c[0]] && !guardada ? '<button type="button" class="small alt" data-e="refrescar" data-c="' + c[0] + '" aria-label="Otra opción">🔄 Otra</button>' : '') + '</div></div>').join('') +
+        '<div class="e-b">' + (guardada || !D.puede ? '' : '<button type="button" class="alt" data-e="todo">' + IC('🔄 ', 'refrescar') + 'Cambiar todo</button>') + '<button type="button" class="alt" data-e="prompt">' + IC('📋 ', 'portapapeles') + 'Copiar prompt para Claude</button>' + (guardada || !D.puede ? '' : '<button type="button" class="ok" data-e="guardar">' + IC('💾 ', 'guardar') + 'Guardar idea</button>') + '</div>';
     }
     function promptClaude(idea) {
       const c = cf(), ob = (OBJ.find((x) => x[0] === c.obj) || [0, c.obj])[1];
@@ -226,12 +228,12 @@
     });
 
     /* ---------- pantallas ---------- */
-    const sinMod = () => D.puede ? '' : '<div class="e-card"><p>🧩 <b>Estudio de contenido</b> es un módulo: ideas para tus redes con gancho, guión, copy y hashtags listos para copiar. Pruébalo gratis 7 días o actívalo.</p>' +
-      (o.probar ? '<button type="button" class="ok e-big" data-e="probar">▶️ Probar módulo</button>' : '') + (L.length ? '<p class="e-sub">Tus ideas y tu base siguen aquí, a la vista.</p>' : '') + '</div>';
+    const sinMod = () => D.puede ? '' : '<div class="e-card"><p>' + IC('🧩 ', 'apps') + '<b>Estudio de contenido</b> es un módulo: ideas para tus redes con gancho, guión, copy y hashtags listos para copiar. Pruébalo gratis 7 días o actívalo.</p>' +
+      (o.probar ? '<button type="button" class="ok e-big" data-e="probar">' + IC('▶️ ', 'play') + 'Probar módulo</button>' : '') + (L.length ? '<p class="e-sub">Tus ideas y tu base siguen aquí, a la vista.</p>' : '') + '</div>';
     function vIdea() {
       let x = '<div class="e-chips">' + REDES.map((r) => '<button type="button" class="e-chip' + (ui.red === r[0] ? ' on' : '') + '" data-red="' + r[0] + '">' + r[1] + '</button>').join('') + '</div>';
       if (!base().length) return x + vSinIdea();
-      if (D.puede) x += '<button type="button" class="ok e-big" data-e="generar">✨ Generar idea</button>';
+      if (D.puede) x += '<button type="button" class="ok e-big" data-e="generar">' + IC('✨ ', 'chispa') + 'Generar idea</button>';
       if (ui.idea) x += htmlCajas(ui.idea);
       return x;
     }
@@ -239,16 +241,16 @@
     const app = o.app || (window.CFX_AYUDA && CFX_AYUDA.app ? CFX_AYUDA.app() : '');
     const queVende = () => ((cf().que || '') || ((window.EstLinks && EstLinks.RUBRO[app]) || {}).x || '');
     function vSinIdea() {
-      return '<div class="e-card"><b>💡 ¿No sabes qué publicar?</b><p class="e-sub">Te damos ideas al tiro: gancho, guion, copy y hashtags. Solo dinos qué vendes.</p>' +
+      return '<div class="e-card"><b>' + IC('💡 ', 'ampolleta') + '¿No sabes qué publicar?</b><p class="e-sub">Te damos ideas al tiro: gancho, guion, copy y hashtags. Solo dinos qué vendes.</p>' +
         '<label>¿Qué vendes o haces? (1 o 2 palabras)<input id="cfxEstQue" maxlength="40" value="' + esc(queVende()) + '" placeholder="ej. polerones, cortes, pasteles"></label>' +
-        (D.puede ? '<button type="button" class="ok e-big" data-e="fabrica">✨ Dame ideas ahora</button>' : '') +
-        '<p class="e-sub">Después puedes sumar tus propios datos en 📚 Base para que salgan más tuyas.</p><button type="button" class="alt e-big" data-v="base">📚 Armar mi base</button></div>';
+        (D.puede ? '<button type="button" class="ok e-big" data-e="fabrica">' + IC('✨ ', 'chispa') + 'Dame ideas ahora</button>' : '') +
+        '<p class="e-sub">Después puedes sumar tus propios datos en ' + IC('📚', 'libro', 'en') + ' Base para que salgan más tuyas.</p><button type="button" class="alt e-big" data-v="base">' + IC('📚 ', 'libro') + 'Armar mi base</button></div>';
     }
-    const fila = (i) => '<div class="e-card"><button type="button" class="e-tit" data-e="abrir" data-id="' + esc(i.id) + '">' + esc(i.titulo || '(sin gancho)') + '</button><p class="e-sub">' + (i.fecha ? dia(i.fecha) + ' · ' : '') + esc(redN((i.datos || {}).red)) + ' · ' + esc((i.datos || {}).formato || '') + ' · <span class="e-pill">' + esc(i.estado) + '</span>' + (i.datos && i.datos.m ? ' · 👁️ ' + (+i.datos.m.vistas || 0) : '') + '</p></div>';
+    const fila = (i) => '<div class="e-card"><button type="button" class="e-tit" data-e="abrir" data-id="' + esc(i.id) + '">' + esc(i.titulo || '(sin gancho)') + '</button><p class="e-sub">' + (i.fecha ? dia(i.fecha) + ' · ' : '') + esc(redN((i.datos || {}).red)) + ' · ' + esc((i.datos || {}).formato || '') + ' · <span class="e-pill">' + esc(i.estado) + '</span>' + (i.datos && i.datos.m ? ' · ' + IC('👁️', 'ojo', 'en') + ' ' + (+i.datos.m.vistas || 0) : '') + '</p></div>';
     function vSemana() {
       const P0 = ideas().filter((i) => i.estado !== 'publicada').sort((a, b) => (a.fecha || '9').localeCompare(b.fecha || '9'));
-      let x = D.puede ? '<button type="button" class="ok e-big" data-e="semana">📅 Armar la semana (según tu ritmo)</button>' : '';
-      if (ui.semana) x += '<div class="e-card"><b>' + ui.semana.length + ' ideas nuevas</b><p class="e-sub">' + ui.semana.slice(0, 30).map((i) => dia(i.fecha_plan) + ' · ' + esc(redN(i.red)) + ' · ' + esc(i.gancho)).join('<br>') + '</p><div class="e-b"><button type="button" class="small ok" data-e="guardarSemana">💾 Guardar todas</button><button type="button" class="small alt" data-e="semana">🔄 Otra</button></div></div>';
+      let x = D.puede ? '<button type="button" class="ok e-big" data-e="semana">' + IC('📅 ', 'calendario') + 'Armar la semana (según tu ritmo)</button>' : '';
+      if (ui.semana) x += '<div class="e-card"><b>' + ui.semana.length + ' ideas nuevas</b><p class="e-sub">' + ui.semana.slice(0, 30).map((i) => dia(i.fecha_plan) + ' · ' + esc(redN(i.red)) + ' · ' + esc(i.gancho)).join('<br>') + '</p><div class="e-b"><button type="button" class="small ok" data-e="guardarSemana">' + IC('💾 ', 'guardar') + 'Guardar todas</button><button type="button" class="small alt" data-e="semana">' + IC('🔄 ', 'refrescar') + 'Otra</button></div></div>';
       x += '<h3>Por grabar y publicar</h3>' + (P0.length ? P0.map(fila).join('') : '<p class="e-sub">Sin ideas guardadas. Genera una o arma la semana.</p>');
       const P = ideas().filter((i) => i.estado === 'publicada').sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
       if (P.length) x += '<h3>Publicadas</h3>' + P.slice(0, 30).map(fila).join('');
@@ -259,7 +261,7 @@
       B.forEach((b) => { const d = b.datos || {}; const t = (por[d.tema || 'General'] = por[d.tema || 'General'] || {}); t[d.cat] = (t[d.cat] || 0) + 1; });
       let cap = { libres: 0, total: 0 }; try { cap = window.Motor.capacidad(ctx()); } catch (e) { /* sin base */ }
       let x = '<div class="e-card"><b>' + B.length + ' filas · ' + Object.keys(por).length + ' temas</b><p class="e-sub">Quedan ' + cap.libres + ' de ' + cap.total + ' ideas sin repetir. Cada combinación se usa 1 vez.</p>' +
-        '<div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="subirBase">⬆️ Subir CSV</button>' : '') + '<button type="button" class="small alt" data-e="plant" data-p="base">⬇️ Plantilla</button>' + (D.puede ? '<button type="button" class="small alt" data-e="agregar">＋ Agregar</button><button type="button" class="small alt" data-e="fabricaBase">✨ De fábrica</button>' : '') + '</div></div>';
+        '<div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="subirBase">' + IC('⬆️ ', 'subir') + 'Subir CSV</button>' : '') + '<button type="button" class="small alt" data-e="plant" data-p="base">' + IC('⬇️ ', 'bajar') + 'Plantilla</button>' + (D.puede ? '<button type="button" class="small alt" data-e="agregar">＋ Agregar</button><button type="button" class="small alt" data-e="fabricaBase">' + IC('✨ ', 'chispa') + 'De fábrica</button>' : '') + '</div></div>';
       x += '<details><summary>¿Qué va en la base?</summary><p class="e-sub">Una fila por dato: <b>tema</b> (ej. tu servicio estrella), <b>categoria</b> (error, sintoma, dato, mito, parte, costo, idea_video, cta) y <b>texto</b>. Tema "General": estructura_gancho (con {error} {sintoma} {dato}…), toma, cta. Ábrela en Excel, llénala y súbela.</p></details>';
       x += Object.keys(por).sort().map((t) => '<div class="e-card"><button type="button" class="e-tit" data-e="tema" data-t="' + esc(t) + '">' + esc(t) + '</button><p class="e-sub">' + Object.keys(por[t]).map((c) => esc(CATN[c] || c) + ' ' + por[t][c]).join(' · ') + '</p></div>').join('');
       if (ui.tema != null) x += vTema();
@@ -268,15 +270,15 @@
     function vTema() {
       const t = ui.tema, T = t ? base().filter((b) => ((b.datos || {}).tema || 'General') === t) : [];
       return '<div class="e-card" id="cfxEstTema"><b>' + (t ? esc(t) : '＋ Agregar a la base') + '</b>' +
-        T.map((b) => '<p class="e-sub">' + esc(CATN[(b.datos || {}).cat] || (b.datos || {}).cat) + ': ' + esc(b.titulo) + ' <button type="button" class="small alt" data-e="quitar" data-id="' + esc(b.id) + '" aria-label="Quitar fila">✕</button></p>').join('') +
+        T.map((b) => '<p class="e-sub">' + esc(CATN[(b.datos || {}).cat] || (b.datos || {}).cat) + ': ' + esc(b.titulo) + ' <button type="button" class="small alt" data-e="quitar" data-id="' + esc(b.id) + '" aria-label="Quitar fila">' + IC('✕', 'cerrar', 'solo') + '</button></p>').join('') +
         (D.puede ? '<label>Tema<input id="cfxEstT" maxlength="60" value="' + esc(t || '') + '" placeholder="ej. Corte degradado"></label><label>Categoría<select id="cfxEstC">' + CATS.concat(['estructura_gancho', 'toma']).map((c) => '<option value="' + c + '">' + esc(CATN[c]) + '</option>').join('') + '</select></label>' +
           '<label>Texto<input id="cfxEstX" maxlength="200" placeholder="ej. se ve disparejo al tercer día"></label><div class="e-b"><button type="button" class="ok" data-e="sumar">＋ Sumar</button><button type="button" class="alt" data-e="cerrarTema">Cerrar</button></div>' : '<div class="e-b"><button type="button" class="alt" data-e="cerrarTema">Cerrar</button></div>') + '</div>';
     }
     function vBI() {
       const P = publicadas();
-      let x = '<div class="e-card"><b>📊 Lo que te funciona</b><p class="e-sub">Sale de TUS números: pega el link de cada publicación con el pantallazo de sus estadísticas (o márcalas publicadas con sus números).</p>' +
-        (D.puede ? '<button type="button" class="ok e-big" data-e="link">🔗 Anotar publicación por link</button>' : '') +
-        '<details><summary class="e-sub">Avanzado: planilla CSV</summary><div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="subirHist">⬆️ Subir historial</button>' : '') + '<button type="button" class="small alt" data-e="plant" data-p="historial">⬇️ Plantilla historial</button></div></details></div>';
+      let x = '<div class="e-card"><b>' + IC('📊 ', 'grafico') + 'Lo que te funciona</b><p class="e-sub">Sale de TUS números: pega el link de cada publicación con el pantallazo de sus estadísticas (o márcalas publicadas con sus números).</p>' +
+        (D.puede ? '<button type="button" class="ok e-big" data-e="link">' + IC('🔗 ', 'enlace') + 'Anotar publicación por link</button>' : '') +
+        '<details><summary class="e-sub">Avanzado: planilla CSV</summary><div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="subirHist">' + IC('⬆️ ', 'subir') + 'Subir historial</button>' : '') + '<button type="button" class="small alt" data-e="plant" data-p="historial">' + IC('⬇️ ', 'bajar') + 'Plantilla historial</button></div></details></div>';
       if (ui.link) x = '<div id="cfxEstLink"></div>' + x;
       if (!P.length) return x + '<p class="e-sub">Aún sin publicaciones con métricas. Pega el link de tus últimas 5 publicaciones con su pantallazo y aquí verás qué te funciona. Mientras tanto el motor usa 70 % lo probado y 30 % lo nuevo, con horas de fábrica.</p>';
       x += window.EstLinks ? EstLinks.analisis(P, cf().obj) : '';  // G141 b: gráficos + qué hacer (vs SU promedio, según el objetivo)
@@ -284,42 +286,42 @@
       const top = (k, n, fmt) => {
         const g = {}; P.forEach((i) => { const v = fmt ? fmt(i) : i.datos[k]; if (v) (g[v] = g[v] || []).push(puntos(i.datos.m) / media); });
         const R = Object.keys(g).map((v) => [v, g[v].reduce((a, b) => a + b, 0) / g[v].length, g[v].length]).sort((a, b) => b[1] - a[1]);
-        return R.length ? '<div class="e-card"><b>' + n + '</b>' + R.slice(0, 5).map((l, q) => '<p class="e-sub">' + (q === 0 ? '🏆 ' : '') + esc(k === 'red' ? redN(l[0]) : l[0]) + ' · ' + (l[1] >= 1 ? '▲ ' : '▼ ') + Math.round(l[1] * 100) + ' % del promedio (' + l[2] + ')</p>').join('') + '</div>' : '';
+        return R.length ? '<div class="e-card"><b>' + n + '</b>' + R.slice(0, 5).map((l, q) => '<p class="e-sub">' + (q === 0 ? IC('🏆 ', 'trofeo', 'oro') : '') + esc(k === 'red' ? redN(l[0]) : l[0]) + ' · ' + (l[1] >= 1 ? '▲ ' : '▼ ') + Math.round(l[1] * 100) + ' % del promedio (' + l[2] + ')</p>').join('') + '</div>' : '';
       };
       const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
       const tot = P.reduce((a, i) => { const m = i.datos.m; a.v += +m.vistas || 0; a.c += +m.clientes || 0; a.s += +m.seguidores || 0; return a; }, { v: 0, c: 0, s: 0 });
-      x += '<div class="e-card"><b>' + P.length + ' publicaciones</b><p class="e-sub">👁️ ' + tot.v.toLocaleString('es-CL') + ' vistas · 👥 +' + tot.s + ' seguidores · 💰 ' + tot.c + ' clientes (' + (tot.c / P.length).toFixed(1).replace('.', ',') + ' por video)</p></div>';
-      x += '<details><summary class="e-sub">📋 Ver en listas (ganchos y horas exactas)</summary>' + top('estructura_nombre', '🎣 Ganchos') + top('hora', '⏰ Horas') + top('tema', '🏷️ Temas') + top('formato', '🎞️ Formatos') + top('red', '📱 Redes') + top(null, '📅 Días', (i) => i.fecha ? DIAS[new Date(i.fecha + 'T12:00:00').getDay()] : '') + '</details>';
+      x += '<div class="e-card"><b>' + P.length + ' publicaciones</b><p class="e-sub">' + IC('👁️ ', 'ojo') + tot.v.toLocaleString('es-CL') + ' vistas · ' + IC('👥', 'usuarios', 'en') + ' +' + tot.s + ' seguidores · ' + IC('💰', 'billete', 'en') + ' ' + tot.c + ' clientes (' + (tot.c / P.length).toFixed(1).replace('.', ',') + ' por video)</p></div>';
+      x += '<details><summary class="e-sub">' + IC('📋 ', 'portapapeles') + 'Ver en listas (ganchos y horas exactas)</summary>' + top('estructura_nombre', IC('🎣 ', 'anzuelo') + 'Ganchos') + top('hora', IC('⏰ ', 'reloj') + 'Horas') + top('tema', IC('🏷️ ', 'etiqueta') + 'Temas') + top('formato', IC('🎞️ ', 'pelicula') + 'Formatos') + top('red', IC('📱 ', 'celular') + 'Redes') + top(null, IC('📅 ', 'calendario') + 'Días', (i) => i.fecha ? DIAS[new Date(i.fecha + 'T12:00:00').getDay()] : '') + '</details>';
       const porT = {}; P.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).forEach((i) => { const t = i.datos.tema; if (t) (porT[t] = porT[t] || []).push(puntos(i.datos.m) / media); });
       const cans = Object.keys(porT).filter((t) => porT[t].length >= 3 && porT[t].slice(0, 3).every((v) => v < 0.8));
-      if (cans.length) x += '<div class="e-card"><b>😴 Temas cansados</b><p class="e-sub">' + cans.map(esc).join(', ') + ': sus últimas 3 rindieron bajo el promedio. Descánsalos 2 semanas.</p></div>';
+      if (cans.length) x += '<div class="e-card"><b>' + IC('😴 ', 'sueno') + 'Temas cansados</b><p class="e-sub">' + cans.map(esc).join(', ') + ': sus últimas 3 rindieron bajo el promedio. Descánsalos 2 semanas.</p></div>';
       const mes = hoy().slice(0, 7), delMes = P.filter((i) => (i.fecha || '').slice(0, 7) === mes);
-      if (delMes.length) { const b = delMes.sort((a, c) => puntos(c.datos.m) - puntos(a.datos.m))[0]; x += '<div class="e-card"><b>📈 Lo mejor del mes</b><p class="e-sub">' + esc(b.titulo) + ' · 👁️ ' + (+b.datos.m.vistas || 0) + '</p>' + (D.puede ? '<button type="button" class="small ok" data-e="masAsi" data-id="' + esc(b.id) + '">✨ Más como esta</button>' : '') + '</div>'; }
+      if (delMes.length) { const b = delMes.sort((a, c) => puntos(c.datos.m) - puntos(a.datos.m))[0]; x += '<div class="e-card"><b>' + IC('📈 ', 'tendencia') + 'Lo mejor del mes</b><p class="e-sub">' + esc(b.titulo) + ' · ' + IC('👁️', 'ojo', 'en') + ' ' + (+b.datos.m.vistas || 0) + '</p>' + (D.puede ? '<button type="button" class="small ok" data-e="masAsi" data-id="' + esc(b.id) + '">' + IC('✨ ', 'chispa') + 'Más como esta</button>' : '') + '</div>'; }
       return x;
     }
     function vEspacio() {
       const c = cf();
-      return '<div class="e-card"><b>🎯 Tu objetivo</b><p class="e-sub">Elige formatos, ganchos y CTA según lo que buscas.</p><div class="e-chips">' + OBJ.map((x) => '<button type="button" class="e-chip' + (c.obj === x[0] ? ' on' : '') + '" data-obj="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
+      return '<div class="e-card"><b>' + IC('🎯 ', 'diana') + 'Tu objetivo</b><p class="e-sub">Elige formatos, ganchos y CTA según lo que buscas.</p><div class="e-chips">' + OBJ.map((x) => '<button type="button" class="e-chip' + (c.obj === x[0] ? ' on' : '') + '" data-obj="' + x[0] + '">' + TX(x[1]) + '</button>').join('') + '</div>' +
         '<label>Público<input id="cfxEstPub" maxlength="80" value="' + esc(c.publico) + '" placeholder="ej. vecinos de Ñuñoa"></label>' +
         '<label>Tono<input id="cfxEstTono" maxlength="60" value="' + esc(c.tono) + '" placeholder="ej. cercano, con humor"></label>' +
         '<label>Hashtags fijos<input id="cfxEstTags" maxlength="160" value="' + esc(c.tags) + '" placeholder="#minegocio #santiago"></label>' +
         '<p class="e-sub">Ritmo por semana</p><div class="e-grid">' + REDES.map((r) => '<label>' + r[1] + '<input type="number" min="0" max="21" inputmode="numeric" data-ritmo="' + r[0] + '" value="' + (+c.ritmo[r[0]] || 0) + '"></label>').join('') + '</div>' +
-        (D.puede ? '<button type="button" class="ok e-big" data-e="guardarConf">💾 Guardar</button>' : '') + '</div>';
+        (D.puede ? '<button type="button" class="ok e-big" data-e="guardarConf">' + IC('💾 ', 'guardar') + 'Guardar</button>' : '') + '</div>';
     }
     function vDet() {
       const it = get(ui.det); if (!it) { ui.det = null; return vSemana(); }
       const idea = Object.assign({}, it.datos, { gancho: it.titulo, fecha_plan: it.fecha }), m = (it.datos || {}).m || {};
-      return '<button type="button" class="alt" data-e="volverLista">← Mis ideas</button><h3>🎬 ' + esc(dia(it.fecha) || 'Idea') + '</h3>' + htmlCajas(idea, true) +
-        '<div class="e-card"><b>Estado</b><div class="e-chips">' + [['pendiente', '⏳ Por grabar'], ['grabada', '🎥 Grabada'], ['publicada', '✅ Publicada']].map((s) => '<button type="button" class="e-chip' + (it.estado === s[0] ? ' on' : '') + '" data-est="' + s[0] + '"' + (D.puede ? '' : ' disabled') + '>' + s[1] + '</button>').join('') + '</div>' +
-        '<p class="e-sub">Métricas (a los 7 días)</p><div class="e-grid">' + [['vistas', '👁️ Vistas'], ['guardados', '🔖 Guardados'], ['compartidos', '🔁 Compartidos'], ['comentarios', '💬 Comentarios'], ['seguidores', '👥 Seguidores'], ['clientes', '💰 Clientes']].map((k) => '<label>' + k[1] + '<input type="number" min="0" inputmode="numeric" data-m="' + k[0] + '" value="' + (m[k[0]] != null ? +m[k[0]] : '') + '"></label>').join('') + '</div>' +
-        '<div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="guardarM">💾 Guardar métricas</button>' : '') + (D.puede ? '<button type="button" class="small alt" data-e="linkDet">🔗📸 Link o pantallazo</button>' : '') + '<button type="button" class="small alt" data-e="pedido">📲 Pedir grabación</button><button type="button" class="small alt" data-e="borrar">🗑️ Borrar</button></div></div>';
+      return '<button type="button" class="alt" data-e="volverLista">← Mis ideas</button><h3>' + IC('🎬 ', 'video') + esc(dia(it.fecha) || 'Idea') + '</h3>' + htmlCajas(idea, true) +
+        '<div class="e-card"><b>Estado</b><div class="e-chips">' + [['pendiente', IC('⏳ ', 'arena') + 'Por grabar'], ['grabada', IC('🎥 ', 'video') + 'Grabada'], ['publicada', IC('✅ ', 'ok', 'verde') + 'Publicada']].map((s) => '<button type="button" class="e-chip' + (it.estado === s[0] ? ' on' : '') + '" data-est="' + s[0] + '"' + (D.puede ? '' : ' disabled') + '>' + s[1] + '</button>').join('') + '</div>' +
+        '<p class="e-sub">Métricas (a los 7 días)</p><div class="e-grid">' + [['vistas', IC('👁️ ', 'ojo') + 'Vistas'], ['guardados', IC('🔖 ', 'marcador') + 'Guardados'], ['compartidos', IC('🔁 ', 'repetir') + 'Compartidos'], ['comentarios', IC('💬 ', 'chat') + 'Comentarios'], ['seguidores', IC('👥 ', 'usuarios') + 'Seguidores'], ['clientes', IC('💰 ', 'billete') + 'Clientes']].map((k) => '<label>' + k[1] + '<input type="number" min="0" inputmode="numeric" data-m="' + k[0] + '" value="' + (m[k[0]] != null ? +m[k[0]] : '') + '"></label>').join('') + '</div>' +
+        '<div class="e-b">' + (D.puede ? '<button type="button" class="small ok" data-e="guardarM">' + IC('💾 ', 'guardar') + 'Guardar métricas</button>' : '') + (D.puede ? '<button type="button" class="small alt" data-e="linkDet">' + IC('🔗', 'enlace') + IC('📸', 'camara', 'en') + ' Link o pantallazo</button>' : '') + '<button type="button" class="small alt" data-e="pedido">' + IC('📲 ', 'celular') + 'Pedir grabación</button><button type="button" class="small alt" data-e="borrar">' + IC('🗑️ ', 'basura') + 'Borrar</button></div></div>';
     }
     const ideaDet = () => { const it = get(ui.det); return it ? Object.assign({}, it.datos, { gancho: it.titulo, fecha_plan: it.fecha }) : {}; };
 
     function pintar() {
       const c = cf(), ob = OBJ.find((x) => x[0] === c.obj);
-      const tabs = '<div class="e-chips" role="tablist">' + [['idea', '💡 Idea'], ['semana', '📅 Semana'], ['base', '📚 Base'], ['bi', '📊 Qué funciona'], ['espacio', '🎯 Objetivo']].map((t) => '<button type="button" class="e-chip' + (ui.v === t[0] && !ui.det ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
-      z.innerHTML = '<div class="cfx-est">' + sinMod() + tabs + '<p class="e-sub">Objetivo: ' + esc(ob ? ob[1] : '') + (conf() ? '' : ' · <button type="button" class="small alt" data-v="espacio">elegir</button>') + '</p>' +
+      const tabs = '<div class="e-chips" role="tablist">' + [['idea', IC('💡 ', 'ampolleta') + 'Idea'], ['semana', IC('📅 ', 'calendario') + 'Semana'], ['base', IC('📚 ', 'libro') + 'Base'], ['bi', IC('📊 ', 'grafico') + 'Qué funciona'], ['espacio', IC('🎯 ', 'diana') + 'Objetivo']].map((t) => '<button type="button" class="e-chip' + (ui.v === t[0] && !ui.det ? ' on' : '') + '" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+      z.innerHTML = '<div class="cfx-est">' + sinMod() + tabs + '<p class="e-sub">Objetivo: ' + TX(ob ? ob[1] : '') + (conf() ? '' : ' · <button type="button" class="small alt" data-v="espacio">elegir</button>') + '</p>' +
         (ui.det ? vDet() : ({ idea: vIdea, semana: vSemana, base: vBase, bi: vBI, espacio: vEspacio }[ui.v] || vIdea)()) + '</div>';
       const zl = z.querySelector('#cfxEstLink');
       if (zl && ui.link && window.EstLinks) {

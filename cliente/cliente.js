@@ -576,6 +576,12 @@
   }
 
   /* ---------- Mis horas ---------- */
+  function fxHora(h, html) {
+    const est = h.estado === 'anulada' ? 'anulada' : new Date(h.fin) > new Date() ? 'proxima' : 'pasada';
+    const serv = (h.servicios || []).map((x) => x.nombre).join(' ');
+    const a = { est, barbero: h.barbero || '', fecha: h.inicio, nombre: serv, buscar: serv + ' ' + (h.barbero || '') };
+    return '<div data-hr' + Object.keys(a).map((k) => ' data-cfx-' + k + '="' + esc(String(a[k])) + '"').join('') + '>' + html + '</div>';
+  }
   async function pintarHoras() {
     const el = $('v-horas');
     await cargarHoras();
@@ -584,8 +590,13 @@
     const hist = horasMias.filter((h) => !(new Date(h.fin) > ahora && h.estado !== 'anulada'));
     el.innerHTML = '<div class="card"><h2><span class="grow">🗓️ Mis horas</span><button class="small" id="bNueva">+ Agendar</button></h2>' +
       '<p class="muted chico" style="margin:0">Horas activas: ' + prox.filter((h) => ACTIVA.includes(h.estado)).length + ' de ' + K.limite('activas', prem()) + '</p></div>' +
-      (prox.length ? prox.map((h) => tarjetaHora(h, true)).join('') : '<div class="card empty"><span class="ico">📅</span>No tienes horas próximas.</div>') +
-      (hist.length ? '<div class="sec-tit">Historial</div>' + hist.slice(0, 30).map((h) => tarjetaHora(h)).join('') : '');
+      '<div id="fxHoras"></div><div id="lProx">' + (prox.length ? prox.map((h) => fxHora(h, tarjetaHora(h, true))).join('') : '<div class="card empty"><span class="ico">📅</span>No tienes horas próximas.</div>') + '</div>' +
+      (hist.length ? '<div id="lHist"><div class="sec-tit">Historial</div>' + hist.slice(0, 30).map((h) => fxHora(h, tarjetaHora(h))).join('') + '</div>' : '');
+    // QA 1.8.19: barra universal (si hay 6 o más horas). Próximas e Historial siguen separadas; un bloque sin resultados se esconde.
+    const zona = $('lHist') ? el : $('lProx');
+    if (window.CFX_FILTRO && zona) CFX_FILTRO.montar($('fxHoras'), { en: zona, items: '[data-hr]', min: 6, buscar: 'Buscar hora…', clave: 'bb-mishoras', vacio: 'Ninguna hora coincide',
+      grupos: [{ k: 'est', t: 'Estado', op: [['proxima', 'Próximas'], ['pasada', 'Pasadas'], ['anulada', 'Anuladas']] }, { k: 'barbero', t: 'Barbero', op: B.barberos.map((b) => [b.nombre, b.nombre]), auto: true }],
+      fecha: 'futuro', alCambiar: () => ['lProx', 'lHist'].forEach((id) => { const b = $(id); if (b && b.querySelector('[data-hr]')) b.hidden = !b.querySelector('[data-hr]:not(.cfx-fx-no)'); }) });
     $('bNueva').onclick = () => { location.hash = 'agendar'; };
     activarTarjetas(el);
   }

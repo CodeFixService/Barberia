@@ -637,11 +637,21 @@
     } else if (dueno() && !reportes) {
       z += '<div class="card plata" id="upCaja"><h2>👥 Caja de todo el equipo y comisiones</h2><p class="muted">Mira lo que vende cada ' + K.t('barbero') + ' y cuánto le corresponde.</p></div>';
     }
-    z += '<div class="card"><h2>🧾 Movimientos</h2>' + (l.length ? '<ul class="list">' + l.map((k) =>
-      '<li class="tap" data-k="' + k.id + '"><div class="grow"><b>' + esc(k.servicio) + '</b><div class="sub">' + C.cuando(k.fecha) + (k.cliente ? ' · ' + esc(k.cliente) : '') +
+    // QA 1.8.17: barra universal sobre los movimientos del rango elegido arriba.
+    const tipoK = (k) => /^🛍/.test(k.servicio) ? 'producto' : /^🎁/.test(k.servicio) ? 'giftcard' : /^🔁/.test(k.servicio) ? 'membresia' : 'corte';
+    const fxK = (k) => { const a = { medio: k.medio + (plata && k.abono ? '|abono' : ''), tipo: tipoK(k), barbero: k.barbero_id, fecha: k.fecha, nombre: k.servicio,
+      monto: (k.monto || 0) + (k.propina || 0), buscar: [k.cliente, k.nota, k.barbero].filter(Boolean).join(' ') };
+      return Object.keys(a).map((x) => ' data-cfx-' + x + '="' + esc(String(a[x])) + '"').join(''); };
+    z += '<div class="card"><h2>🧾 Movimientos</h2>' + (l.length ? '<div id="fxCaja"></div><ul class="list" id="lCaja">' + l.map((k) =>
+      '<li class="tap" data-k="' + k.id + '"' + fxK(k) + '><div class="grow"><b>' + esc(k.servicio) + '</b><div class="sub">' + C.cuando(k.fecha) + (k.cliente ? ' · ' + esc(k.cliente) : '') +
       (cajaQuien === '*' ? ' · ' + esc(k.barbero) : '') + ' · ' + (k.medio === 'efectivo' ? '💵' : '🏦') + (plata && k.abono ? ' · abono ' + C.plata(k.abono) : '') + (plata && k.propina ? ' · propina ' + C.plata(k.propina) : '') + '</div></div>' +
       (plata ? '<b>' + C.plata(k.monto + k.propina) + '</b>' : '<span>›</span>') + '</li>').join('') + '</ul>' : '<div class="empty"><span class="ico">💵</span>Sin movimientos. Las horas marcadas como Atendida llegan solas.</div>') + '</div>';
     $('cajaZona').innerHTML = z;
+    if (window.CFX_FILTRO && $('fxCaja')) CFX_FILTRO.montar($('fxCaja'), { en: $('lCaja'), items: 'li[data-k]', buscar: 'Buscar servicio…', clave: 'bb-caja', min: 6,
+      grupos: [{ k: 'medio', t: 'Medio', op: [['efectivo', '💵 Efectivo'], ['transferencia', '🏦 Transferencia']].concat(plata ? [['abono', '💳 Con abono']] : []) },
+        { k: 'tipo', t: 'Tipo', op: [['corte', 'Corte / servicio'], ['producto', '🛍️ Producto'], ['giftcard', '🎁 Gift card'], ['membresia', '🔁 Membresía']] }]
+        .concat(cajaQuien === '*' && B.barberos.length > 1 ? [{ k: 'barbero', t: 'Barbero', op: B.barberos.map((b) => [b.id, b.id === yo.id ? 'Yo' : b.nombre]) }] : []),
+      orden: [['', 'Recientes'], ['antiguo', 'Antiguos']].concat(plata ? [['monto', 'Mayor monto']] : []), vacio: 'Ningún movimiento coincide' });
     if ($('upCaja')) $('upCaja').onclick = () => P.upsell('Caja de todo el equipo');
     $('cajaZona').querySelectorAll('[data-k]').forEach((li) => li.onclick = () => anotar(l.find((k) => k.id === li.dataset.k)));
   }
@@ -846,7 +856,16 @@
   }
 
   /* ---------- Clientes (pestaña): con cuenta, sin cuenta y lista negra ---------- */
-  let filtroCli = 'todos';
+  // QA 1.8.16: barra universal (núcleo filtro.js) en vez de los botones Todos/Con cuenta/Sin cuenta y el buscador suelto.
+  const OP_CLI_EST = [['proxima', 'Con hora próxima'], ['premium', 'Premium'], ['nuevo', 'Sin visitas aún'], ['novino', 'Faltó alguna vez'], ['negra', 'Lista negra'], ['bloqueado', 'Bloqueado']];
+  const fxA = (a) => Object.keys(a).map((k) => ' data-cfx-' + k + '="' + esc(String(a[k] == null ? '' : a[k])) + '"').join('');
+  const fxMontar = (nodo, en, items, cfg) => { if (window.CFX_FILTRO && nodo && en) CFX_FILTRO.montar(nodo, Object.assign({ en, items, min: 6 }, cfg)); };
+  function fxCliAttr(c) {
+    const est = [c.proxima && 'proxima', c.premium && 'premium', !c.visitas && 'nuevo', c.no_vino && 'novino', c.lista_negra && 'negra', c.bloqueado && 'bloqueado'].filter(Boolean).join('|');
+    const a = { cuenta: c.invitado ? 'invitado' : 'cuenta', est, barbero: c.ultimo_barbero || '', fecha: c.ultima || c.created_at || '',
+      nombre: c.nombre || '', visitas: c.visitas || 0, buscar: [c.telefono, c.email].filter(Boolean).join(' ') };
+    return Object.keys(a).map((k) => ' data-cfx-' + k + '="' + esc(String(a[k])) + '"').join('');
+  }
   async function pintarClientes() {
     const z = $('v-clientes');
     z.innerHTML = '<p class="muted centro">Cargando…</p>';
@@ -855,7 +874,8 @@
     const conCuenta = clientes.filter((c) => !c.invitado);
     const lim = K.limite('clientes', premium());
     const puedeCrear = dueno() || bar().barberos_crean_clientes !== false;
-    const lista = clientes.filter((c) => filtroCli === 'todos' || (filtroCli === 'cuenta' && !c.invitado) || (filtroCli === 'invitados' && c.invitado));
+    const tf = (c) => Date.parse(c.ultima || c.created_at || 0) || 0;
+    const lista = clientes.slice().sort((a, b) => tf(b) - tf(a)); // Recientes primero (orden por defecto de la barra)
     z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + conCuenta.length + ' / ' + lim + ' clientes con cuenta</b>' +
       '<div class="muted chico">' + clientes.filter((c) => c.invitado).length + ' sin cuenta (reservaron con su WhatsApp)' + (premium() ? '' : ' · Premium: hasta ' + K.limite('clientes', true) + ' con cuenta') + '</div></div>' +
       (puedeCrear ? '<button id="bNuevoCli">+ Nuevo</button>' : '') + '</div></div>' +
@@ -864,16 +884,17 @@
         '<li><div class="grow"><b>' + esc(n.nombre || n.tel || 'Cliente') + '</b> ' + estrellas(n.nota) + '<div class="sub">' + esc(n.motivo || '') + ' · desde ' + P.fechaCorta(n.desde) + (n.por ? ' · por ' + esc(n.por) : '') + '</div></div>' +
         (n.tel ? '<a class="btn small wsp" target="_blank" rel="noopener" href="' + C.wa(n.tel, 'Hola') + '">💬</a>' : '') +
         (dueno() ? '<button class="small gris" data-quitar="' + n.id + '">Sacar</button>' : '') + '</li>').join('') + '</ul></div>' : '') +
-      '<div class="seg" style="margin-bottom:10px"><button data-f="todos">Todos</button><button data-f="cuenta">Con cuenta</button><button data-f="invitados">Sin cuenta</button></div>' +
-      '<input id="fCli" placeholder="🔎 Buscar cliente…" style="margin-bottom:10px"><div class="card"><ul class="list" id="lCli">' + lista.map((c, i) =>
-        '<li class="tap' + (c.lista_negra ? ' negra' : '') + '" data-i="' + clientes.indexOf(c) + '" data-n="' + esc((c.nombre + ' ' + (c.telefono || '') + ' ' + (c.email || '')).toLowerCase()) + '">' + C.avatar(c, c.premium ? 'premium' : '') +
+      '<div id="fxCli"></div><div class="card"><ul class="list" id="lCli">' + lista.map((c) =>
+        '<li class="tap' + (c.lista_negra ? ' negra' : '') + '" data-i="' + clientes.indexOf(c) + '"' + fxCliAttr(c) + '>' + C.avatar(c, c.premium ? 'premium' : '') +
         '<div class="grow"><b>' + esc(c.nombre || 'Sin nombre') + '</b>' + (c.premium ? ' <span class="pill oro">⭐</span>' : '') + (c.invitado ? ' <span class="pill">sin cuenta</span>' : '') +
         (c.lista_negra ? ' <span class="pill bad">lista negra</span>' : '') + (c.bloqueado ? ' <span class="pill bad">bloqueado</span>' : '') + ' ' + estrellas(c.nota) +
         '<div class="sub">' + c.visitas + ' visita' + (c.visitas === 1 ? '' : 's') + (c.no_vino ? ' · ' + c.no_vino + ' no vino' : '') + (c.saldo ? ' · saldo ' + C.plata(c.saldo) : '') +
         (c.ultimo_barbero ? ' · último con ' + esc(c.ultimo_barbero.split(' ')[0]) : '') + (c.invitado ? (c.telefono ? ' · ' + esc(c.telefono) : '') : ' · ' + C.conexion(c.last_seen).txt) +
         (c.proxima ? ' · próxima ' + C.cuando(c.proxima) : '') + '</div></div></li>').join('') + '</ul>' + (lista.length ? '' : '<div class="empty"><span class="ico">👥</span>Aún no hay clientes aquí.</div>') + '</div>';
-    z.querySelectorAll('[data-f]').forEach((b) => { b.classList.toggle('on', b.dataset.f === filtroCli); b.onclick = () => { filtroCli = b.dataset.f; pintarClientes(); }; });
-    $('fCli').oninput = () => z.querySelectorAll('#lCli li').forEach((li) => li.classList.toggle('hidden', !li.dataset.n.includes($('fCli').value.toLowerCase())));
+    if (window.CFX_FILTRO && clientes.length) CFX_FILTRO.montar($('fxCli'), { en: $('lCli'), items: 'li[data-i]', buscar: 'Buscar cliente…', clave: 'bb-clientes',
+      grupos: [{ k: 'cuenta', t: 'Cuenta', op: [['cuenta', 'Con cuenta'], ['invitado', 'Sin cuenta']] }, { k: 'est', t: 'Marca', op: OP_CLI_EST },
+        { k: 'barbero', t: 'Último barbero', op: B.barberos.map((b) => [b.nombre, b.nombre]), auto: true }],
+      fecha: true, orden: [['', 'Recientes'], ['antiguo', 'Antiguos'], ['az', 'A–Z'], ['visitas', 'Más visitas']], vacio: 'Ningún cliente coincide' });
     z.querySelectorAll('[data-i]').forEach((li) => li.onclick = () => fichaCliente(clientes[+li.dataset.i]));
     z.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = async () => {
       if (!await C.confirmar('Sacar a este cliente de la lista negra. Si lo vuelves a calificar mal, vuelve a entrar.', { si: 'Sacar' })) return;
@@ -1093,12 +1114,15 @@
     z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + B.servicios.length + ' / ' + (lim >= 100 ? '∞' : lim) + ' servicios</b>' + (window.CFX_TIPO ? ' ' + CFX_TIPO.chip('servicio') : '') + '<div class="muted chico">Los clientes los ven con precio y duración</div></div>' +
       '<button id="bNuevoSer">+ Nuevo</button></div>' +
       '<p class="muted chico" style="margin:8px 0 0">Vienen ' + (K.rubro === 'spa' ? 'los servicios' : 'los cortes') + ' más pedidos: toca ✏️ para cambiar el precio u ocultarlo.</p>' +
-      '<div class="btns"><button class="gris" id="bFabSer">✨ Servicios de fábrica</button></div></div>' + (B.servicios.length ? B.servicios.map((s, i) =>
-        '<div class="serv" style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : K.t('tijera')) + '</span>' +
+      '<div class="btns"><button class="gris" id="bFabSer">✨ Servicios de fábrica</button></div></div>' + (B.servicios.length ? '<div id="fxSer"></div><div id="lSer">' + B.servicios.map((s, i) =>
+        '<div class="serv"' + fxA({ vis: s.visible ? 'si' : 'no', cat: s.categoria || '', nombre: s.nombre, precio: s.precio || 0, barato: s.precio || 0 }) + ' style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : K.t('tijera')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + (s.visible ? '' : ' <span class="pill">oculto</span>') + '</b><span class="sub muted">' + s.duracion + ' min' + (s.categoria ? ' · ' + esc(s.categoria) : '') +
         (s.barberos && s.barberos.length ? ' · solo ' + s.barberos.map((id) => (barbero(id) || {}).nombre || '').join(', ') : '') + '</span></div>' +
-        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><div class="orden"><button class="gris" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button> <button class="gris" data-ed="' + s.id + '">✏️</button></div></div></div>').join('')
+        '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><div class="orden"><button class="gris" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button> <button class="gris" data-ed="' + s.id + '">✏️</button></div></div></div>').join('') + '</div>'
       : '<div class="card empty"><span class="ico">' + K.t('tijera') + '</span>Agrega tu primer servicio: ' + (K.rubro === 'spa' ? 'masaje, facial, manicure…' : 'corte, barba, cejas…') + '</div>');
+    fxMontar($('fxSer'), $('lSer'), '.serv', { buscar: 'Buscar servicio…', clave: 'bb-servicios', vacio: 'Ningún servicio coincide',
+      grupos: [{ k: 'vis', t: 'Clientes', op: [['si', 'Visible'], ['no', 'Oculto']] }, { k: 'cat', t: 'Categoría', auto: true }],
+      orden: [['', 'Como los ordenaste'], ['az', 'A–Z'], ['precio', 'Mayor precio'], ['barato', 'Menor precio', 'asc']] });
     // G118 📊 Planilla única (núcleo CFX_RESPALDO.planilla): crea o ACTUALIZA servicios por nombre; el servidor valida cada uno (guardar_servicio).
     z.insertAdjacentHTML('beforeend', '<div class="card"><details><summary style="cursor:pointer;font-weight:700">📊 Cargar o actualizar muchos (planilla)</summary><div id="planSer" style="margin-top:8px"></div></details></div>');
     if (window.CFX_RESPALDO && CFX_RESPALDO.planilla) {
@@ -1376,10 +1400,14 @@
     let l = [];
     try { l = await K.rpc('productos_lista'); } catch (e) { if ($('prZona')) $('prZona').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (!$('prZona')) return;
-    $('prZona').innerHTML = l.length ? '<ul class="list">' + l.map((x) => '<li' + (x.activo ? '' : ' style="opacity:.55"') + '><div class="grow"><b>' + esc(x.nombre) + '</b><div class="sub muted">' +
+    const stockP = (x) => (x.stock <= 0 ? 'agotado' : x.stock <= 2 ? 'bajo' : 'ok');
+    $('prZona').innerHTML = l.length ? '<div id="fxProd"></div><ul class="list" id="lProd">' + l.map((x) => '<li data-p="' + x.id + '"' + fxA({ stock: stockP(x), vis: x.activo ? 'si' : 'no', nombre: x.nombre, precio: x.precio || 0, barato: x.precio || 0 }) + (x.activo ? '' : ' style="opacity:.55"') + '><div class="grow"><b>' + esc(x.nombre) + '</b><div class="sub muted">' +
       (x.precio != null ? C.plata(x.precio) + ' · ' : '') + (x.stock <= 2 ? '<span style="color:var(--bad)">⚠️ quedan ' + x.stock + '</span>' : 'Stock: ' + x.stock) + (x.activo ? '' : ' · oculto') + '</div></div>' +
       (x.activo ? '<button class="small" data-v="' + x.id + '"' + (x.stock > 0 ? '' : ' disabled') + '>Vender</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + x.id + '">Editar</button>' : '') + '</li>').join('') + '</ul>'
       : '<div class="card centro"><p>Aún no hay productos.</p></div>';
+    fxMontar($('fxProd'), $('lProd'), 'li[data-p]', { buscar: 'Buscar producto…', clave: 'bb-productos', vacio: 'Ningún producto coincide',
+      grupos: [{ k: 'stock', t: 'Stock', op: [['agotado', 'Agotado'], ['bajo', 'Quedan pocos'], ['ok', 'Con stock']] }, { k: 'vis', t: 'En la caja', op: [['si', 'Visible'], ['no', 'Oculto']] }],
+      orden: [['', 'Como los ordenaste'], ['az', 'A–Z'], ['precio', 'Mayor precio'], ['barato', 'Menor precio', 'asc']] });
     $('prZona').querySelectorAll('[data-v]').forEach((b) => b.onclick = () => venderProducto(l.find((x) => x.id === b.dataset.v), secProductos));
     $('prZona').querySelectorAll('[data-e]').forEach((b) => b.onclick = () => editarProducto(l.find((x) => x.id === b.dataset.e)));
   }
@@ -1464,9 +1492,14 @@
     let l = [];
     try { l = await K.rpc('giftcard_lista'); } catch (e) { if ($('gcLista')) $('gcLista').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (!$('gcLista')) return;
-    $('gcLista').innerHTML = l.length ? '<div class="card"><h2>🧾 Vendidas</h2><ul class="list">' + l.map((g) => '<li' + (g.vigente ? '' : ' style="opacity:.55"') + '><div class="grow"><b>' + esc(g.codigo) + '</b>' +
+    $('gcLista').innerHTML = l.length ? '<div class="card"><h2>🧾 Vendidas</h2><div id="fxGc"></div><ul class="list" id="lGc">' + l.map((g) => '<li data-gc="' + g.id + '"' +
+      fxA({ est: g.anulada ? 'anulada' : g.vigente ? 'vigente' : g.saldo > 0 ? 'vencida' : 'usada', fecha: g.created_at, nombre: g.para || g.codigo, monto: g.saldo, buscar: [g.codigo, g.para, g.de].filter(Boolean).join(' ') }) +
+      (g.vigente ? '' : ' style="opacity:.55"') + '><div class="grow"><b>' + esc(g.codigo) + '</b>' +
       '<div class="sub muted">' + (g.para ? esc(g.para) + ' · ' : '') + C.plata(g.saldo) + ' de ' + C.plata(g.monto) + '</div></div><button class="small gris" data-g="' + g.id + '">Ver</button></li>').join('') + '</ul></div>'
       : '<p class="muted centro">Aún no vendes gift cards. Son el regalo perfecto para cumpleaños y Navidad 🎄</p>';
+    fxMontar($('fxGc'), $('lGc'), 'li[data-gc]', { buscar: 'Buscar código o nombre…', clave: 'bb-giftcards', vacio: 'Ninguna gift card coincide', fecha: true,
+      grupos: [{ k: 'est', t: 'Estado', op: [['vigente', 'Vigente'], ['usada', 'Usada (sin saldo)'], ['vencida', 'Vencida'], ['anulada', 'Anulada']] }],
+      orden: [['', 'Recientes'], ['antiguo', 'Antiguas'], ['monto', 'Mayor saldo']] });
     $('gcLista').querySelectorAll('[data-g]').forEach((b) => b.onclick = () => verGc(l.find((g) => g.id === b.dataset.g)));
   }
 
@@ -1683,9 +1716,12 @@
     const n = d.nota || {};
     z.innerHTML = '<div class="card centro"><div style="font-size:44px;font-weight:800">' + (n.total ? n.promedio + ' <span style="color:var(--oro)">★</span>' : '—') + '</div>' +
       '<p class="muted" style="margin:0">' + (n.total ? 'Promedio de ' + n.total + ' calificación(es). Todos tus clientes ven este promedio.' : 'Aún no te califican. Los clientes califican después de ser atendidos.') + '</p></div>' +
-      (d.ultimas.length ? '<div class="card"><h2>💬 Últimas</h2><ul class="list">' + d.ultimas.map((q) => '<li><div class="grow"><span class="estrellas">' + '★'.repeat(q.estrellas) + '<span style="color:var(--line)">' + '★'.repeat(5 - q.estrellas) + '</span></span>' +
+      (d.ultimas.length ? '<div class="card"><h2>💬 Últimas</h2><div id="fxCal"></div><ul class="list" id="lCal">' + d.ultimas.map((q) => '<li' + fxA({ est: q.estrellas, com: q.comentario ? 'si' : 'no', fecha: q.created_at, nombre: q.nombre || 'Cliente', mas: q.estrellas, menos: q.estrellas }) + '><div class="grow"><span class="estrellas">' + '★'.repeat(q.estrellas) + '<span style="color:var(--line)">' + '★'.repeat(5 - q.estrellas) + '</span></span>' +
         ' <b>' + esc(q.nombre || 'Cliente') + '</b>' + (q.comentario ? '<div class="sub">' + esc(q.comentario) + '</div>' : '') + '</div><span class="muted chico">' + C.hace(q.created_at) + '</span></li>').join('') + '</ul></div>' : '') +
       '<p class="muted chico">Tú también calificas a tus clientes después de atenderlos (o si no vinieron). Con ' + K.regla('estrellas_lista_negra') + ' estrella(s) o menos quedan en la lista negra de Clientes.</p>';
+    fxMontar($('fxCal'), $('lCal'), 'li', { buscar: 'Buscar calificación…', clave: 'bb-calif', vacio: 'Ninguna calificación coincide', fecha: true,
+      grupos: [{ k: 'est', t: 'Estrellas', op: [5, 4, 3, 2, 1].map((n) => [String(n), '★'.repeat(n)]) }, { k: 'com', t: 'Comentario', op: [['si', 'Con comentario'], ['no', 'Sin comentario']] }],
+      orden: [['', 'Recientes'], ['antiguo', 'Antiguas'], ['mas', 'Más estrellas'], ['menos', 'Menos estrellas', 'asc']] });
   }
 
   /* ----- v2.1: Resumen del mes (dueño) ----- */
