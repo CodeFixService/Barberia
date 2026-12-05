@@ -91,7 +91,7 @@ async function enviarPush() {
   return { enviados, reenviados };
 }
 
-type Nuevo = { email?: string; password?: string; nombre?: string; tipo?: string; telefono?: string; barberia?: string };
+type Nuevo = { email?: string; password?: string; nombre?: string; tipo?: string; telefono?: string; barberia?: string; rubro?: string };
 
 async function crearUsuario(jwt: string, b: Nuevo) {
   const caller = await quienLlama(jwt);
