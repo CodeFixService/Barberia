@@ -44,9 +44,11 @@
     let color = null;
     if (b && b.color && tiene('barberia', 'colores', !!b.premium)) color = b.color;
     if (a && a.color && (colorPremium(a) || C.COLORES_LIBRES.includes(a.color))) color = a.color;
-    C.aplicarColor(color || C.COLORES[0][1]);
-    try { localStorage.setItem('barb:color', JSON.stringify(color || C.COLORES[0][1]).slice(1, -1)); } catch (e) { /* lleno */ }
-    if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null });
+    if (b && b.rubro && global.Rubro) global.Rubro.fijar(b.rubro);
+    const base = (global.Rubro && global.Rubro.t('color')) || C.COLORES[0][1];  // 🌿 color de partida según el rubro
+    C.aplicarColor(color || base);
+    try { localStorage.setItem('barb:color', JSON.stringify(color || base).slice(1, -1)); } catch (e) { /* lleno */ }
+    if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null, rubro: b.rubro });
   }
 
   // Todos los colores y el personalizado: cliente Premium, equipo de barbería Premium o el admin.
@@ -55,6 +57,25 @@
   // La barbería queda recordada en el celular: su logo y su WhatsApp aparecen en el inicio de sesión.
   function recordarBarberia(info) { if (info && info.codigo) C.guardar('local', info); }
   const barberiaLocal = () => C.leer('local', null);
+
+  // 🌐 Dominio propio (paso 6): en el dominio de una tienda, esa tienda queda como la del celular (logo, nombre, rubro)
+  // y la marca/título/manifest llevan su nombre. Host desconocido → null y la marca sigue siendo CodeFix.cl.
+  function usarTienda(t) {
+    if (!t || !t.codigo) return;
+    recordarBarberia({ codigo: t.codigo, nombre: t.nombre, logo: t.logo, whatsapp: t.whatsapp, color: t.color, rubro: t.rubro });
+    if (global.Rubro && t.rubro) global.Rubro.fijar(t.rubro);
+    C.aplicarTienda();
+  }
+  const tiendaDominio = (async () => {
+    const h = C.hostPropio();
+    if (!h || !sb) return null;
+    let t = C.tienda();
+    if (t) usarTienda(t);
+    try { t = await rpc('tienda_por_dominio', { p_host: h }); } catch (e) { return t; }  // sin red: lo guardado
+    C.guardar('dom:' + h, t || null);
+    if (t) usarTienda(t); else C.aplicarTienda();
+    return t || null;
+  })();
 
   async function refrescar() {
     if (!sb) return null;
@@ -85,14 +106,14 @@
     if (roles && !roles.includes(a.role)) { location.replace(C.raiz() + paginaDe(a.role)); return new Promise(() => {}); }
     if (a.suspended) {
       document.body.innerHTML = '<main><div class="card centro" style="margin-top:20vh"><div style="font-size:48px">⛔</div><h2 style="justify-content:center">Cuenta suspendida</h2>' +
-        '<p class="muted">Comunícate con ' + (a.role === 'client' ? 'tu barbería' : 'CodeFix') + '.</p><button id="salirS" class="gris">Cerrar sesión</button></div></main>';
+        '<p class="muted">Comunícate con ' + (a.role === 'client' ? global.Cuenta.t('tu_negocio') : 'CodeFix') + '.</p><button id="salirS" class="gris">Cerrar sesión</button></div></main>';
       document.getElementById('salirS').onclick = async () => { await salir(); location.replace(C.raiz()); };
       return new Promise(() => {});
     }
     sincronizarPush();
     // Núcleo (ayuda.js): cabecera común [campana][FREE/PRO][foto], menú de la cuenta, ayuda y sensación Premium.
     const adm = a.role === 'admin' || a.role === 'socio';
-    window.CFX_AYUDA_PEND = Object.assign(window.CFX_AYUDA_PEND || {}, { rpc, app: 'barberia', admin: adm, equipo_redes: ['owner', 'barber'].includes(a.role), socio: a.role === 'socio', premium: !!a.is_premium, id: a.id, hasta: a.premium_until,
+    window.CFX_AYUDA_PEND = Object.assign(window.CFX_AYUDA_PEND || {}, { rpc, app: 'barberia', nombre: C.marcaNombre(), admin: adm, equipo_redes: ['owner', 'barber'].includes(a.role), socio: a.role === 'socio', premium: !!a.is_premium, id: a.id, hasta: a.premium_until,
       nombre: a.nombre, email: a.email, foto: a.foto || null, cuenta: adm ? '#cuenta' : '#perfil', panel: adm && !/\/admin\//.test(location.pathname) ? C.raiz() + 'admin/' : null,
       salir: async () => { await salir(); location.replace(C.raiz()); },
       // 🔔 G20: la campana abre la ventana de avisos del núcleo (deslizar = borrar; tocar = texto completo con ‹ ›). "Enviados" sigue en Más → Avisos.
@@ -143,7 +164,7 @@
     if (!data || data.ok === false) throw new Error((data && data.error) || 'No se pudo completar');
     return data;
   }
-  const crearUsuario = (d) => funcion({ accion: 'crear_usuario', email: d.email, password: d.clave, nombre: d.nombre, tipo: d.tipo, telefono: d.telefono, barberia: d.barberia });
+  const crearUsuario = (d) => funcion({ accion: 'crear_usuario', email: d.email, password: d.clave, nombre: d.nombre, tipo: d.tipo, telefono: d.telefono, barberia: d.barberia, rubro: d.rubro });
   const restablecerClave = (id, clave) => funcion({ accion: 'restablecer_clave', id, password: clave });
   const probarServidor = () => funcion({ accion: 'ping' });
   const despertarEnvios = () => { if (sb) sb.functions.invoke('enviar', { body: {} }).catch(() => {}); };
@@ -155,7 +176,7 @@
   }
   function mensajeAcceso(d) {
     const link = C.raiz() + (d.codigo ? '?b=' + d.codigo + '&entrar=1' : '');
-    return 'Hola ' + d.nombre + ' 👋\n' + (d.nuevo === false ? 'Te restablecimos la clave de ' : 'Te creamos tu cuenta en ') + (d.barberia || 'la app') + ' 💈\n\n' +
+    return 'Hola ' + d.nombre + ' 👋\n' + (d.nuevo === false ? 'Te restablecimos la clave de ' : 'Te creamos tu cuenta en ') + (d.barberia || 'la app') + ' ' + global.Cuenta.t('emoji') + '\n\n' +
       '📲 Entra aquí e instálala: ' + link + '\n' + (d.email ? '👤 Correo: ' + d.email + '\n' : '') + '🔑 Clave: ' + d.clave + '\n\n' +
       'Al entrar, cámbiala en 👤 Mi perfil por una que recuerdes.';
   }
@@ -262,7 +283,7 @@
   // Texto editable con variables: texto('reserva_politica') → reemplaza {minutos}, {devolucion}, {horas}.
   function texto(k, def) {
     const t = ((C.leer('ajustes', {}) || {}).textos || {})[k] || def || '';
-    return t.replace(/\{minutos\}/g, regla('minutos_pago')).replace(/\{devolucion\}/g, regla('minutos_devolucion')).replace(/\{horas\}/g, regla('horas_cancelacion'));
+    return (global.Rubro ? Rubro.adaptar(t) : t).replace(/\{minutos\}/g, regla('minutos_pago')).replace(/\{devolucion\}/g, regla('minutos_devolucion')).replace(/\{horas\}/g, regla('horas_cancelacion'));
   }
   // Link de pago activo de Premium para un plan: { monto, url, texto }.
   function linkPremium(grupo) {
@@ -294,7 +315,7 @@
     if (error) {
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
-      if (/signups not allowed|Signups not allowed/i.test(m)) throw new Error('La barbería aún no habilita las cuentas nuevas. Puedes reservar sin cuenta.');
+      if (/signups not allowed|Signups not allowed/i.test(m)) throw new Error(global.Cuenta.t('El_negocio') + ' aún no habilita las cuentas nuevas. Puedes reservar sin cuenta.');
       if (/Database error/i.test(m)) throw new Error('No se pudo crear la cuenta. Revisa tu nombre y WhatsApp, o reserva sin cuenta.');
       throw new Error(m);
     }
@@ -307,19 +328,19 @@
     if (!sb) throw new Error('Falta configurar el servidor');
     if (String(d.clave || '').length < 6) throw new Error('La clave debe tener al menos 6 caracteres');
     const { data, error } = await sb.auth.signUp({ email: d.email.trim().toLowerCase(), password: d.clave,
-      options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '' } } });
+      options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '', rubro: d.rubro === 'spa' ? 'spa' : 'barberia' } } });
     if (error) {
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
       if (/signups not allowed/i.test(m)) throw new Error('El registro aún no está habilitado. Escríbele a CodeFix.');
-      if (/Database error/i.test(m)) throw new Error('No se pudo crear la barbería. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
+      if (/Database error/i.test(m)) throw new Error('No se pudo crear ' + global.Cuenta.t('el_negocio') + '. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
       throw new Error(m);
     }
     if (!data.session) return { confirmar: true };
     return { cuenta: await refrescar() };
   }
   // Links para compartir la app (cada perfil tiene el suyo).
-  const linkRegistro = (ref) => C.raiz() + 'registro/' + (ref ? '?ref=' + encodeURIComponent(ref) : '');
+  const linkRegistro = (ref, rubro) => { const q = []; if (ref) q.push('ref=' + encodeURIComponent(ref)); if (rubro === 'spa') q.push('rubro=spa'); return C.raiz() + 'registro/' + (q.length ? '?' + q.join('&') : ''); };
   const linkBarberia = (codigo, barbero) => C.raiz() + 'b/?b=' + encodeURIComponent(codigo) + (barbero ? '&con=' + encodeURIComponent(barbero) : '');
 
   /* ---------- Actualizaciones con botón ---------- */
@@ -381,10 +402,12 @@
   global.Cuenta = {
     listo, sb, rpc, refrescar, exigir, entrar, salir, cambiarClave, crearUsuario, restablecerClave, probarServidor, despertarEnvios,
     claveNueva, mensajeAcceso, activarPush, sincronizarPush, pushActivo, pushPosible, esIOS, instalada, ajustes, revisarActualizacion,
-    recordarBarberia, barberiaLocal, paginaDe, irA, aplicarMarca, amigable, colorPremium, plan, limite, grupoDe,
+    recordarBarberia, barberiaLocal, tiendaDominio, paginaDe, irA, aplicarMarca, amigable, colorPremium, plan, limite, grupoDe,
     tiene, barberiaTiene, clienteTiene, MODULO_DE, NUEVOS, regla, texto, linkPremium, linkTrimestral, prioridadBloquea, planInfo, registrarse,
     registrarBarberia, linkRegistro, linkBarberia,
     get cuenta() { return cuenta; },
+    t: (k) => (global.Rubro ? global.Rubro.t(k) : k),  // 🌿 textos por rubro (shared/rubro.js)
+    get rubro() { return global.Rubro ? global.Rubro.rubro : 'barberia'; },
     premium: () => !!(cuenta && cuenta.is_premium),
     barberiaPremium: () => !!(cuenta && cuenta.barberia && cuenta.barberia.premium)
   };

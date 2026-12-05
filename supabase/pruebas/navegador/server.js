@@ -14,7 +14,7 @@ const sub = (req) => {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   try { const p = JSON.parse(Buffer.from(t.split('.')[1], 'base64').toString()); return p.sub ? p : null; } catch (e) { return null; }
 };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.svg': 'image/svg+xml' };
 const sigs = {};
 
 async function firma(fn) {

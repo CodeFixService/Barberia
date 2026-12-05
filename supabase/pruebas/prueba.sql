@@ -238,6 +238,7 @@ select public.confirmar_hora((select id from prueba.tok((select r ->> 'token' fr
 reset role;
 set role anon;
 select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) ->> 'estado') = 'agendada', 'el invitado ve su hora agendada');
+select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) -> 'barberia' ->> 'rubro') = 'barberia', '🌿 reserva_ver trae el rubro (bd 3.33)');
 select pg_temp.ok((public.reserva_ver((select r ->> 'token' from g1)) ->> 'reagendable')::boolean, 'el invitado puede reagendar (falta +24 h)');
 select pg_temp.ok((public.reserva_reagendar((select r ->> 'token' from g1), (select h1 from t) + interval '2 hours') ->> 'reagendada')::int = 1, 'el invitado reagendó desde su link');
 select pg_temp.ok((public.reserva_cancelar((select r ->> 'token' from g1)) ->> 'abono_destino') = 'saldo', 'el invitado cancela con +24 h: saldo a favor en su link');
@@ -691,6 +692,86 @@ select pg_temp.ok(prueba.si($q$(select count(*) >= 2 from public.auditoria where
   'lo que elimina el socio queda en el registro y le avisa al admin');
 select pg_temp.como('juanjosuecastilloloyola@gmail.com');
 select pg_temp.ok((select bool_or(x ->> 'accion' = 'Eliminar cuenta' and x ->> 'quien' = 'Juan Dueño') from jsonb_array_elements(public.admin_auditoria()) x), 'también queda lo que elimina el dueño');
+reset role;
+
+-- 🌿 Rubro spa (bd 3.32): se elige al crear, no cambia; servicios y productos de fábrica según el rubro.
+reset role;
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.barberias where rubro <> 'barberia')$q$), 'las barberías que ya existen quedan como barberia');
+insert into auth.users (email, raw_user_meta_data) values ('spa@test.cl',
+  jsonb_build_object('rol', 'barberia', 'rubro', 'spa', 'barberia', 'Spa Calma', 'nombre', 'Sofía', 'telefono', '+56955556666'));
+select pg_temp.ok(prueba.si($q$(select rubro = 'spa' from public.barberias where nombre = 'Spa Calma')$q$), 'el registro con rubro spa crea un spa');
+select pg_temp.ok(prueba.si($q$(select count(*) between 30 and 40 and count(distinct categoria) = 10 and bool_and(precio > 0 and duracion > 0)
+  and bool_and(categoria in ('Masajes','Terapias','Faciales y estética','Corporal','Depilación','Uñas','Pestañas y cejas','Podología','Maquillaje','Paquetes'))
+  from public.servicios where barberia_id = (select id from public.barberias where nombre = 'Spa Calma'))$q$), 'el spa parte con ~35 servicios de spa en 10 categorías');
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.servicios where barberia_id = (select id from public.barberias where nombre = 'Spa Calma') and nombre ilike '%fade%')$q$), 'el spa no trae cortes de barbería');
+insert into auth.users (email, raw_user_meta_data) values ('barb3@test.cl',
+  jsonb_build_object('rol', 'barberia', 'rubro', 'cualquiera', 'barberia', 'Barbería Tres', 'nombre', 'Tito', 'telefono', '+56955556667'));
+select pg_temp.ok(prueba.si($q$(select b.rubro = 'barberia' and exists (select 1 from public.servicios s where s.barberia_id = b.id and s.nombre = 'Degradado (fade)')
+  from public.barberias b where nombre = 'Barbería Tres')$q$), 'sin rubro válido queda barberia, con sus cortes de fábrica');
+select pg_temp.debe_fallar($$update public.barberias set rubro = 'barberia' where nombre = 'Spa Calma'$$, 'no se puede cambiar');
+select pg_temp.debe_fallar($$update public.barberias set rubro = 'peluqueria' where nombre = 'Barbería Tres'$$, 'no se puede cambiar');
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'rubro') = 'spa', 'mi_cuenta trae el rubro');
+select pg_temp.ok(public.productos_fabrica() = 15, 'productos de fábrica del spa: 15');
+reset role;
+select pg_temp.ok(prueba.si($q$(select count(*) = 15 and bool_and(stock = 0) and bool_or(nombre = 'Aceite de masaje neutro') and not bool_or(nombre = 'Pomada mate')
+  from public.bar_productos where barberia_id = (select id from public.barberias where nombre = 'Spa Calma'))$q$), 'productos de spa con stock 0, sin los de barbería');
+select codigo as spa_cod from public.barberias where nombre = 'Spa Calma' \gset
+set role anon;
+select pg_temp.ok((public.vista_publica(:'spa_cod') ->> 'rubro') = 'spa', 'vista_publica trae el rubro');
+select pg_temp.ok((public.vista_publica(prueba.cod()) ->> 'rubro') = 'barberia', 'y la barbería sigue como barberia');
+reset role;
+select pg_temp.ok((public.barberia_publica((select codigo from public.barberias where nombre = 'Spa Calma')) ->> 'rubro') = 'spa', 'barberia_publica trae el rubro (el cliente lo hereda)');
+select public.preparar_invitacion(prueba.id('juanjosuecastilloloyola@gmail.com'), 'spa2@test.cl', 'Valeria', 'owner', '+56955556668', 'Spa Dos', 'spa');
+insert into auth.users (email) values ('spa2@test.cl');
+select pg_temp.ok(prueba.si($q$(select rubro = 'spa' from public.barberias where nombre = 'Spa Dos')$q$), 'el admin crea un spa con p_rubro');
+
+-- 🌿 Paso 4 (bd 3.34): observaciones del cliente en la agenda, gift cards en /b/, membresía en sesiones.
+reset role;
+update public.profiles set notas = 'Alérgica al látex' where id = prueba.id('ana@test.cl');
+select pg_temp.como('dueno@test.cl');
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(public.ocupacion(current_date - 200, current_date + 199) -> 'reservas') x
+  where x ->> 'cliente_id' = prueba.id('ana@test.cl')::text and x ->> 'cliente_notas' = 'Alérgica al látex'), 'el equipo ve las observaciones del cliente en su hora');
+reset role;
+select pg_temp.como('ana@test.cl');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.ocupacion(current_date - 200, current_date + 199) -> 'reservas') x
+  where x ->> 'cliente_notas' is not null), 'el cliente no ve las notas del equipo');
+reset role;
+set role anon;
+select pg_temp.ok(jsonb_typeof(public.vista_publica(:'spa_cod') -> 'giftcards') = 'boolean', 'vista_publica dice si hay gift cards');
+reset role;
+select pg_temp.como('spa@test.cl');
+select public.membresia_guardar(jsonb_build_object('nombre', 'Clara', 'cortes', 4, 'precio', 40000, 'meses', 1, 'medio', 'efectivo'));
+reset role;
+select pg_temp.ok(prueba.si($q$exists (select 1 from public.caja where servicio = '🔁 Membresía 4 sesiones' and cliente_nombre = 'Clara')$q$), 'membresía del spa = sesiones al mes (en la caja)');
+select pg_temp.ok(prueba.si($q$not exists (select 1 from public.caja where servicio like '%sesiones%' and barberia_id = (select id from public.barberias where nombre = 'Barbería Test'))$q$), 'la barbería sigue con cortes');
+
+-- 🌐 Paso 6 (bd 3.35): dominio propio por tienda.
+reset role;
+select pg_temp.ok(public.dominio_valido(' HTTPS://Reservas.SpaCalma.cl/b/?x=1 ') = 'reservas.spacalma.cl', 'el dominio se normaliza (https, ruta, mayúsculas)');
+select pg_temp.ok(public.dominio_valido('') is null, 'vacío = sin dominio');
+select pg_temp.debe_fallar($$select public.dominio_valido('no es dominio')$$, 'dominio válido');
+select pg_temp.debe_fallar($$select public.dominio_valido('mitienda.workers.dev')$$, 'no es tuyo');
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.guardar_dominio('https://reservas.spacalma.cl/') ->> 'dominio') = 'reservas.spacalma.cl', 'el dueño guarda su dominio');
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'dominio') = 'reservas.spacalma.cl', 'mi_cuenta trae el dominio');
+reset role;
+select pg_temp.como('dueno@test.cl');
+select pg_temp.debe_fallar($$select public.guardar_dominio('reservas.spacalma.cl')$$, 'ya lo usa otra tienda');
+select pg_temp.debe_fallar($$select public.guardar_dominio('www.reservas.spacalma.cl')$$, 'ya lo usa otra tienda');
+reset role;
+select pg_temp.como('ana@test.cl');
+select pg_temp.debe_fallar($$select public.guardar_dominio('ana.cl')$$, 'Solo el dueño');
+reset role;
+select pg_temp.debe_fallar($$update public.barberias set dominio = 'MAL DOMINIO' where nombre = 'Barbería Tres'$$, 'barberias_dominio_ck');
+set role anon;
+select pg_temp.ok((public.tienda_por_dominio('Reservas.SpaCalma.cl:443') ->> 'codigo') = :'spa_cod', 'la tienda se encuentra por el host (sin cuenta)');
+select pg_temp.ok((public.tienda_por_dominio('www.reservas.spacalma.cl') ->> 'rubro') = 'spa', 'también con www, y trae el rubro');
+select pg_temp.ok(public.tienda_por_dominio('desconocido.cl') is null, 'host desconocido → null (marca CodeFix.cl)');
+select pg_temp.debe_fallar($$select public.guardar_dominio('x.cl')$$, 'permission denied');
+reset role;
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.guardar_dominio('') ->> 'dominio') is null, 'el dueño lo puede quitar');
 reset role;
 
 \o

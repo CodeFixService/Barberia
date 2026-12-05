@@ -16,8 +16,8 @@
     h.className = 'top';
     const logo = b.logo;
     h.innerHTML = (opts.sinLogo ? '' :
-      '<span class="logo' + (logo ? ' img' : '') + '" style="' + C.fondo(logo) + '">' + (logo ? '' : '💈') + '</span>') +
-      '<div class="tit"><b>' + esc(opts.titulo || b.nombre || 'Barbería') + '</b>' + (opts.sub ? '<small>' + opts.sub + '</small>' : '') + '</div>' +
+      '<span class="logo' + (logo ? ' img' : '') + '" style="' + C.fondo(logo) + '">' + (logo ? '' : K.t('emoji')) + '</span>') +
+      '<div class="tit"><b>' + esc(opts.titulo || b.nombre || (C.tienda() || {}).nombre || K.t('Negocio')) + '</b>' + (opts.sub ? '<small>' + opts.sub + '</small>' : '') + '</div>' +
       (opts.extra || '') +
       '<button class="icono" id="bCampana" aria-label="Avisos">🔔</button>';  // G20: el número lo pone la campana común (núcleo)
     document.body.prepend(h);

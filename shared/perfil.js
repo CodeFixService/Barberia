@@ -12,11 +12,11 @@
     const L = (q, prem) => K.limite(q, prem);
     const ilim = (n, tope) => (n >= tope ? 'ilimitados' : 'hasta ' + n);
     if (rol === 'owner') {
-      return ['Hasta ' + L('barberos', true) + ' barberos (Free: ' + L('barberos', false) + ') y ' + L('clientes', true) + ' clientes (Free: ' + L('clientes', false) + ')',
+      return ['Hasta ' + L('barberos', true) + ' ' + K.t('barberos') + ' (Free: ' + L('barberos', false) + ') y ' + L('clientes', true) + ' clientes (Free: ' + L('clientes', false) + ')',
         'Servicios ' + ilim(L('servicios', true), 100) + ', con foto (Free: ' + L('servicios', false) + ')', 'Calendario "Todos" en columnas y vista Año',
         'Colores, portada y fotos de tu equipo', 'Ofertas ' + (L('ofertas', true) >= 50 ? 'ilimitadas' : 'hasta ' + L('ofertas', true)) + ' y ofertas VIP',
-        'Recordatorios automáticos a tus clientes', 'Tarjeta de sellos (ej. 10 cortes = 1 gratis)', 'Caja con reportes, comisiones y la de todos tus barberos',
-        'Estadísticas por barbero, servicios y horas más pedidas', 'Horario y servicios propios por barbero', 'Lista de espera para tus clientes',
+        'Recordatorios automáticos a tus clientes', 'Tarjeta de sellos (ej. 10 ' + K.t('cortes') + ' = 1 gratis)', 'Caja con reportes, comisiones y la de todos tus ' + K.t('barberos'),
+        'Estadísticas por ' + K.t('barbero') + ', servicios y horas más pedidas', 'Horario y servicios propios por ' + K.t('barbero'), 'Lista de espera para tus clientes',
         'Resumen del mes: cuánto ganaste, tu mejor día y lo que perdiste por los que no vinieron', 'Clientes que no vuelven, con WhatsApp y oferta en 1 toque',
         'Recordatorio por WhatsApp en 1 toque (menos "no vino")', 'Regalo de cumpleaños automático a tus clientes', 'Marca CodeFix discreta'];
     }
@@ -24,8 +24,8 @@
     return ['Reserva hasta ' + L('dias', true) + ' días adelante (Free: ' + L('dias', false) + ')', 'Hasta ' + L('activas', true) + ' horas activas a la vez (Free: ' + L('activas', false) + ')',
       m === 0 ? 'Mensajes sin límite y prioritarios ⭐' : 'Hasta ' + m + ' mensajes seguidos (Free: ' + (mf || 'sin límite') + ')',
       'Ofertas VIP exclusivas', 'Recordatorios 24 h y 2 h antes de tu hora', 'Lista de espera: te avisamos si se libera una hora',
-      'Barbero favorito, se elige solo al agendar', 'Todos los colores, uno a tu gusto, tu foto y marco dorado',
-      'Prioridad: reserva viernes y sábados antes que nadie', 'Abono rebajado o sin abono en las barberías que lo ofrecen'];
+      K.t('Barbero') + ' favorito, se elige solo al agendar', 'Todos los colores, uno a tu gusto, tu foto y marco dorado',
+      'Prioridad: reserva viernes y sábados antes que nadie', 'Abono rebajado o sin abono en ' + (K.rubro === 'spa' ? 'los ' : 'las ') + K.t('negocios') + ' que lo ofrecen'];
   }
 
   const fechaCorta = (t) => { const f = C.fechaDe(t).split('-'); return f[2] + '/' + f[1] + '/' + f[0]; };
@@ -40,12 +40,12 @@
       if (a.role === 'owner' && global.CFX_MODULOS_TIENDA) {
         global.CFX_MODULOS_TIENDA.probar(mod, { rpc: K.rpc, alCambiar: () => setTimeout(() => location.reload(), 1500) })
           .then((d) => { if (!d) C.toast('Esta función no está disponible por ahora'); });
-      } else C.hoja('<h2>🧩 ' + esc(que || 'Módulo') + '</h2><p>Esta función se activa cuando tu barbería suma el módulo. Pídele al dueño que lo active en Más → 🧩 Módulos.</p>');
+      } else C.hoja('<h2>🧩 ' + esc(que || 'Módulo') + '</h2><p>Esta función se activa cuando ' + K.t('tu_negocio') + ' suma el módulo. Pídele al dueño que lo active en Más → 🧩 Módulos.</p>');
       return;
     }
     // G53 👤: el cliente no paga nada; lo que falta depende de su barbería.
     if (a.role === 'client' && !a.is_premium) {
-      C.hoja('<h2>💈 ' + esc(que || 'Función') + '</h2><p>Esta función todavía no está activa en tu barbería. Puedes contarle que te gustaría usarla 😉</p>');
+      C.hoja('<h2>' + K.t('emoji') + ' ' + esc(que || 'Función') + '</h2><p>Esta función todavía no está activa en ' + K.t('tu_negocio') + '. Puedes contarle que te gustaría usarla 😉</p>');
       return;
     }
     const vende = mod && a.role === 'owner' && a.barberia && a.barberia.modulos && mod in a.barberia.modulos && global.CFX_MODULOS_TIENDA;
@@ -56,7 +56,7 @@
           beneficios(esDueno ? 'owner' : 'client').map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>' +
           '<div class="btns"><button class="oro full" data-ir>⭐ Ver Premium</button></div>' +
           (vende ? '<div class="btns" data-cfx-prueba></div><div class="btns"><button class="gris full" data-mod>🧩 O activa solo esta función</button></div>' : '')
-        : '<p>Esta función está disponible cuando tu barbería es <b>Premium</b>. Pídele al dueño que la active.</p>'));
+        : '<p>Esta función está disponible cuando ' + K.t('tu_negocio') + ' es <b>Premium</b>. Pídele al dueño que la active.</p>'));
     const b = h.q('[data-ir]');
     if (b) b.onclick = () => { h.cerrar(); K.irA('plan'); };
     // G142 a: 🎁 Probar ese módulo 7 días al tiro (igual que en las 5; si ese correo ya lo probó, lo dice).
@@ -80,7 +80,7 @@
   function pedirGoogle(link, nombre) {
     const u = link && global.CFX_URL ? global.CFX_URL(link) : '';
     if (!u || !/^https:/.test(u)) return;
-    C.hoja('<h2>⭐ ¡Gracias!</h2><p>¿Nos ayudas con una reseña en Google? Así más gente conoce ' + esc(nombre || 'la barbería') + '. Es 1 minuto.</p>' +
+    C.hoja('<h2>⭐ ¡Gracias!</h2><p>¿Nos ayudas con una reseña en Google? Así más gente conoce ' + esc(nombre || K.t('el_negocio')) + '. Es 1 minuto.</p>' +
       '<div class="btns"><a class="btn oro full" target="_blank" rel="noopener" href="' + esc(u) + '">⭐ Dejar reseña en Google</a></div>');
   }
 
@@ -143,7 +143,7 @@
     }
     html += '<div class="btns" style="flex-direction:column">' +
       (!a.trial_used && !prem && prueba > 0 ? '<button class="ok full" data-prueba>🎁 Probar ' + prueba + ' días gratis</button>' : '') +
-      (s.whatsapp_admin ? '<a class="btn wsp full" target="_blank" rel="noopener" href="' + C.wa(s.whatsapp_admin, 'Hola, quiero ' + nombre + ' para ' + (esDueno ? 'mi barbería ' + ((a.barberia || {}).nombre || '') : 'mi cuenta (' + a.email + ')')) + '">💬 Escribir a CodeFix</a>' : '') +
+      (s.whatsapp_admin ? '<a class="btn wsp full" target="_blank" rel="noopener" href="' + C.wa(s.whatsapp_admin, 'Hola, quiero ' + nombre + ' para ' + (esDueno ? K.t('mi_negocio') + ' ' + ((a.barberia || {}).nombre || '') : 'mi cuenta (' + a.email + ')')) + '">💬 Escribir a CodeFix</a>' : '') +
       '</div></div>';
     el.innerHTML = html;
     const q = (x) => el.querySelector(x);
@@ -162,7 +162,7 @@
   const guardarP = async (p) => { await K.rpc('guardar_perfil', { p }); await K.refrescar(); };
   global.CFX_PERFIL_APP = {
     nombre: () => K.cuenta.nombre, correo: () => K.cuenta.email,
-    sub: () => { const a = K.cuenta; return ROL[a.role] + (a.barberia ? ' · ' + a.barberia.nombre : '') + (a.is_premium ? ' · ⭐ Premium' : ''); },
+    sub: () => { const a = K.cuenta; return (a.role === 'barber' ? K.t('Barbero') : ROL[a.role]) + (a.barberia ? ' · ' + a.barberia.nombre : '') + (a.is_premium ? ' · ⭐ Premium' : ''); },
     foto: () => K.cuenta.foto || '',
     guardarFoto: async (f) => { fotoNueva = f ? await C.imagen(f, 360, 0.82, 38000) : ''; },
     iconos: C.EMOJIS, icono: () => K.cuenta.avatar,
@@ -206,13 +206,13 @@
     if (q('[data-plan]')) plan(q('[data-plan]'));
     const wsp = esCliente && a.barberia && a.barberia.whatsapp;
     const items = [
-      q('[data-fav]') && { k: 'favorito', ico: '❤️', t: 'Barbero favorito', d: 'Se elige solo al agendar', grupo: 'Configuración', nodo: q('[data-fav]') },
+      q('[data-fav]') && { k: 'favorito', ico: '❤️', t: K.t('Barbero') + ' favorito', d: 'Se elige solo al agendar', grupo: 'Configuración', nodo: q('[data-fav]') },
       q('[data-plan]') && { k: 'premium', ico: '⭐', t: a.is_premium ? 'Mi plan Premium' : 'Hazte Premium', dato: a.is_premium ? 'Premium' : 'Free', grupo: 'Tu plan', nodo: q('[data-plan]') },
       // G53 📣: el cliente recomienda SU barbería gratis (link de reservas por WhatsApp o QR).
       esCliente && a.barberia && a.barberia.codigo && { k: 'recomendar', ico: '📣', t: 'Recomienda tu barbería', d: 'Comparte el link para reservar', grupo: 'Cuenta y ayuda',
-        accion: () => compartir({ titulo: '📣 Recomienda ' + (a.barberia.nombre || 'tu barbería'), texto: 'Mándale este link a un amigo: reserva su hora en 1 minuto.',
-          link: K.linkBarberia(a.barberia.codigo), mensaje: '💈 Te recomiendo ' + (a.barberia.nombre || 'mi barbería') + ', reserva tu hora aquí', archivo: 'qr-barberia' }) },
-      wsp && { k: 'wsp', ico: '💬', t: 'WhatsApp de la barbería', grupo: 'Cuenta y ayuda', accion: () => window.open(C.wa(a.barberia.whatsapp, 'Hola, tengo una consulta sobre la app'), '_blank', 'noopener') },
+        accion: () => compartir({ titulo: '📣 Recomienda ' + (a.barberia.nombre || K.t('tu_negocio')), texto: 'Mándale este link a un amigo: reserva su hora en 1 minuto.',
+          link: K.linkBarberia(a.barberia.codigo), mensaje: K.t('emoji') + ' Te recomiendo ' + (a.barberia.nombre || K.t('mi_negocio')) + ', reserva tu hora aquí', archivo: 'qr-barberia' }) },
+      wsp && { k: 'wsp', ico: '💬', t: 'WhatsApp ' + K.t('del_negocio'), grupo: 'Cuenta y ayuda', accion: () => window.open(C.wa(a.barberia.whatsapp, 'Hola, tengo una consulta sobre la app'), '_blank', 'noopener') },
       { k: 'tour', ico: '🧭', t: 'Ver el recorrido', grupo: 'Cuenta y ayuda', accion: () => opts.tour && opts.tour(true) },
       { k: 'terminos', ico: '📄', t: 'Términos y privacidad', grupo: 'Cuenta y ayuda', ir: C.raiz() + 'legal.html' }
     ];
@@ -230,7 +230,7 @@
       h.q('[data-c]').innerHTML = '<div class="paso-ico">' + p[0] + '</div><h2 style="justify-content:center">' + esc(p[1]) + '</h2><p class="muted">' + esc(p[2]) + '</p>' +
         '<div class="puntos">' + pasos.map((_, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join('') + '</div>' +
         '<div class="btns" style="justify-content:center">' + (i > 0 ? '<button class="gris" data-a>Atrás</button>' : '') +
-        '<button data-s>' + (i === pasos.length - 1 ? '¡Listo! 💈' : 'Siguiente') + '</button></div>';
+        '<button data-s>' + (i === pasos.length - 1 ? '¡Listo! ' + K.t('emoji') : 'Siguiente') + '</button></div>';
       if (h.q('[data-a]')) h.q('[data-a]').onclick = () => { i--; pintar(); };
       h.q('[data-s]').onclick = () => { if (i === pasos.length - 1) h.cerrar(); else { i++; pintar(); } };
     };

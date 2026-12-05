@@ -1,7 +1,7 @@
 {
-  "name": "Barbería · Reserva tu hora",
-  "short_name": "Barbería",
-  "description": "Reserva tu hora en tu barbería: servicios, precios, calendario, abono y mensajes.",
+  "name": "CodeFix.cl · Reserva tu hora",
+  "short_name": "CodeFix.cl",
+  "description": "Reserva tu hora con abono: servicios, precios, calendario y mensajes. Cada tienda puede usar su propio dominio.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
@@ -26,6 +26,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "icons/reserva.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
   "launch_handler": {

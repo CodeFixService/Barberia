@@ -12,19 +12,19 @@ Reservas con abono para barberías: agenda, caja, clientes, link/QR para reserva
 ## Pantallas
 | URL | Qué es |
 |---|---|
-| `/` | Entrar (correo/clave, QR en PC) → manda a equipo/ o cliente/ según rol |
-| `/registro/` | Crear barbería (registro.js) |
+| `/` | Entrar (correo/clave, QR en PC; 🌿 pestañas Barbería \| Spa, `?rubro=spa`) → manda a equipo/ o cliente/ según rol |
+| `/registro/` | Crear barbería o spa (registro.js: 1.º "¿Qué tienes?", `?rubro=` lo salta) |
 | `/equipo/` `#hoy` `#agenda` `#clientes` `#chat` `#mas` | Panel (equipo.js). `#agenda?r=<id>` abre una hora |
 | `/equipo/#negocio` `#horario` `#tiempos` `#servicios` `#links` `#ofertas` `#equipo` `#enlace` | Más → Tu barbería |
 | `/equipo/#caja` `#estadisticas` `#resumen` `#volver` `#calificaciones` | Más → Ventas y clientes (caja: tocar un corte → 🧾 Comprobante) |
 | `/equipo/#portafolio` `#redes` `#productos` `#giftcards` `#membresias` | G53b 🧩 módulos (sin el módulo abren la demo ▶️). Barbero: los ve si la barbería los tiene (vender, canjear, marcar corte, subir fotos) |
 | `/equipo/#plan` `#modulos` `#invitar` `#respaldo` `#perfil` | Más → Tu plan / Configuración. 🧩 Módulos sale con la venta prendida (Free y Premium: incluidos ✅ + nuevos -20 %) |
 | `/cliente/` | Inicio del cliente: horas, sellos, cumpleaños. Perfil → 📣 Recomienda tu barbería (link /b/ + QR). Sin Premium de cliente (G53) |
-| `/b/?b=` · `/r/?t=` · `/legal.html` | Vista pública · reserva por link · términos |
+| `/b/?b=` · `/r/?t=` · `/legal.html` | Vista pública · reserva por link · términos (en un dominio propio, `/b/` sin `?b=` abre esa tienda) |
 
 ## Archivos clave
-- `shared/core.js` (VERSION l.11), `shared/cuenta.js` (sesión, planes `tiene/limite`, `barberiaTiene` + `MODULO_DE`), `shared/perfil.js` (Mi plan, `upsell(que, mod)`, `bloquear(el, que, mod)`, compartir), `shared/config.js` (⚠️ correo: solo Edit).
-- Propios: agenda.js, avisos.js, chat.js (tabla messages), dictado.js (🎤), perfil.js, cuenta.js, core.js/core.css.
+- `shared/core.js` (VERSION l.11), `shared/rubro.js` (🌿 textos por rubro: `K.t('clave')`, `K.rubro`), `shared/cuenta.js` (sesión, planes `tiene/limite`, `barberiaTiene` + `MODULO_DE`), `shared/perfil.js` (Mi plan, `upsell(que, mod)`, `bloquear(el, que, mod)`, compartir), `shared/config.js` (⚠️ correo: solo Edit).
+- Propios: rubro.js, agenda.js, avisos.js, chat.js (tabla messages), dictado.js (🎤), perfil.js, cuenta.js, core.js/core.css.
 - Del núcleo (NO editar aquí: SaaS/nucleo): auto, ayuda, barra, carga, comprobante, datos, fotos, humano, iconos, impresora, instalar, modulos, pagos, premium, qr, respaldo, seguro, tema.css, ui, verificar, vitrina, voz.
 - `supabase/instalar.sql` (~7.300 l; db_version() l.21; notas_version l.25 = solo categorías) · `supabase/functions/enviar` (push y QR, 1.1).
 - Pruebas: `supabase/pruebas/correr.sh` (SQL completa), SaaS/pruebas `g53b_barberia.js`, `g53_barberia.js`, `g39_barberia.js`, `bar_ui.js`, `bar_pagos.js`, `node celular.js barberia`, central.js.
@@ -48,7 +48,7 @@ Reservas con abono para barberías: agenda, caja, clientes, link/QR para reserva
 planes, planes_info, profiles, barberias, bar_portafolio, bar_giftcards, bar_giftcard_usos, bar_membresias, bar_membresia_usos, bar_productos, user_invites, app_settings, textos, auditoria, app_secrets, push_subscriptions, avisos, licenses, requests, pagos, servicios, bloqueos, ofertas, reservas, calificaciones, lista_negra, lista_espera, caja, messages, blocks, reports, actualizaciones.
 
 ## Versiones
-`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 3.36 · bd 3.14 · enviar 1.4.
+`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 3.97 · bd 3.35 · enviar 1.4 (rama spa-rubro; main va en 3.92 · bd 3.32, ver «Merge»).
 Auto-actualizar compara con `bd` de version.json (antes con `version` → se reinstalaba cada 10 min; arreglado en 2.79).
 
 - G95 (3.22 · bd 3.01): la barbería parte FREE (sin dias_regalo) · probar_premium → núcleo cfx_pro_probar (barbería y cliente, 1 vez por correo) · mi_cuenta.prueba_pro → botón 🎁 en Mi plan (shared/perfil.js) · trial_used de antes → cfx_pruebas_usadas. Prueba: SaaS/pruebas/g95.js.
@@ -86,3 +86,44 @@ Auto-actualizar compara con `bd` de version.json (antes con `version` → se rei
 
 ## 📱 G164 (3.82 · bd 3.31, núcleo 3.62)
 - Máx. equipos por cuenta (tope del CM → Control → 📱 Equipos, por defecto 3): núcleo equipos.js en el <head> + sql/equipos.sql (bloque núcleo de instalar.sql). Sin código propio de la app. Mi perfil → Avanzado → 📱 Mis equipos. Prueba SaaS/pruebas/g164.js.
+
+## 🌿 Rubro spa (rama spa-rubro · 6 pasos ✅ · 3.91 → 3.97 · bd 3.32 → 3.35)
+Una sola app y una sola base para barberías y spas: el negocio elige su rubro al crearse y la app habla, se ve y parte con el catálogo de ese rubro.
+1. **Rubro en la base** (bd 3.32): `barberias.rubro` 'barberia'|'spa' (default 'barberia', no se puede cambiar: trigger `barberias_rubro_fijo`). Se fija en el registro (`raw_user_meta_data.rubro`) o con `preparar_invitacion(…, p_rubro)`. Sale en `mi_cuenta`, `vista_publica`, `barberia_publica`, `reserva_ver`. De fábrica: spa = 35 servicios en 10 categorías + 15 productos.
+2. **Textos por rubro** (bd 3.33): `shared/rubro.js` → `K.t('clave')`, `K.rubro`, `data-t="clave"` en HTML (barbería/barbero/corte/💈 ↔ spa/terapeuta/sesión/🌿; mayúscula inicial en la clave = resultado con mayúscula). Con barbería el texto queda idéntico al de antes.
+3. **Login y registro**: pestañas 💈 Barbería | 🌿 Spa (`?rubro=spa`), registro con «¿Qué tienes?» (`?rubro=` lo salta). El cliente de /b/ hereda el rubro del negocio; con tienda conocida no hay pestañas.
+4. **Lo propio del spa** (bd 3.34, sin tablas nuevas): 🩺 observaciones del cliente (`profiles.notas`, solo el equipo), 🔁 membresía en sesiones/mes, 🎁 gift cards destacadas en /b/, «Nuestros trabajos», servicios por categoría plegables en /b/ y cliente/ (`Rubro.servicios`), textos globales adaptados (`Rubro.adaptar`).
+5. **Ícono universal** 📅 «reserva con abono» (`icons/reserva.svg` + PNG 192/512/maskable + badge) en manifest, favicon, sw, login, registro y cabecera sin logo.
+6. **Dominio propio por tienda** (bd 3.35): `barberias.dominio`, `dominio_valido`, `guardar_dominio`, `tienda_por_dominio` (anon). Más → 💳 Links → 🌐 Tu dominio (CNAME a `tiendas.codefix.cl`). En un dominio propio: /b/ sin `?b=`, título, marca, manifest y notificaciones con el nombre de la tienda; en el resto la marca es **CodeFix.cl**.
+
+3.98: ícono «Reserva», Términos con nombre, enviar 1.5, ✂️ → `K.t('tijera')` (🌿 en spa) en equipo/cliente/b. Pruebas OK: rubro.js, flujo_spa, g_spa, g_dominio, flujo6.
+
+Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅ · `node supabase/pruebas/rubro.js` ✅ · navegador `flujo_spa.js` → `g_spa.js` → `g_dominio.js` ✅ · `flujo6.js` ✅ y `flujo7.js` ✅ con base limpia, adaptados: el admin va al CM (se comprueba la redirección y lo suyo se hace con las mismas RPC por HTTP), Más por rutas y hojas del núcleo, transferencia por campos (G117), Clientes en Más, G53 sin Premium de cliente, G95 sin días de regalo (ver navegador/LEEME.md). SaaS/pruebas: `g53b_barberia.js`, `g65_barberia.js`, `g53_barberia.js`, `g39_barberia.js` ✅. Migración probada: base de main (bd 3.32 de main, con datos) + `instalar.sql` de spa-rubro dos veces → 3.35, mismos conteos, todas quedan `rubro = 'barberia'` y sin dominio.
+
+**⏳ Pendiente del núcleo / fuera de esta app**
+- ✅ **Términos** (3.98 · núcleo 3.85): `ayuda.js` acepta `CFX_AYUDA_PEND.nombre` (cuenta.js manda `C.marcaNombre()` = tienda del dominio o «CodeFix.cl»). Además `CFX_HOST_AJENO` (host que no es de CodeFix → links entre apps a los Workers) y `CFX_MARCA_BLANCA` (tienda del dominio → sin franja «otras apps de CodeFix»), los pone core.js. El cambio está en SaaS/nucleo (rama spa-rubro) y copiado igual en shared/ayuda.js; al hacer merge, sincronizar.py lo trae.
+- ✅ **enviar 1.5**: `crear_usuario` pasa `p_rubro` (body.rubro: 'spa' | 'barberia') a `preparar_invitacion`; `K.crearUsuario` manda `d.rubro`. ⚠️ Hay que **desplegar la función** (`supabase functions deploy enviar`) y que el CM mande `rubro` al crear un spa.
+- ✅ **Ícono nuevo «Reserva»** (3.98): check de cinta menta → oro con destellos + palabra «Reserva», fondo turquesa → índigo (reemplaza al calendario con moneda). `icons/reserva.svg` + icon-192/512/maskable-512 + badge.png (check blanco). También en SaaS/nucleo/icons (rama spa-rubro de SaaS; falta llevarlo a main de SaaS).
+- **Cloudflare Custom Hostnames** (lo hace Josué; no se tocaron DNS ni credenciales): 1) zona codefix.cl → SSL/TLS → Custom Hostnames (Cloudflare for SaaS) → *Fallback origin* `tiendas.codefix.cl` (registro proxied) · 2) ruta del Worker `barberia` en esa zona (`wrangler.jsonc`: `"routes": [{ "pattern": "*/*", "zone_name": "codefix.cl" }]` o panel → Domains & Routes) · 3) por tienda: *Add* `reservas.tienda.cl` (validación HTTP/TXT) → el cliente pone el CNAME que muestra 🌐 Tu dominio → *Active*. Otro destino: `BARB_CONFIG.DOMINIO_DESTINO` (config.js, solo Edit). Supabase → Auth → Redirect URLs: `https://reservas.tienda.cl/**` si se usan enlaces de correo desde ese dominio.
+- SaaS/pruebas que fallan **igual en main** (no por spa-rubro): `bar_ui.js` (`#bCampana` oculto por el núcleo), `bar_pagos.js` («plan con precio central o premium») y `g28_bd_barberia.js` (prueba el aviso de base en admin/, que ahora redirige al CM). Hay que actualizarlas en SaaS.
+
+## 🔀 Merge spa-rubro → main
+**Qué cambia para las barberías que ya existen** (todas quedan `rubro = 'barberia'`; textos, catálogo y pantallas iguales que antes salvo esto):
+- 📲 **Nombre de la app instalada / manifest**: «CodeFix.cl · Reserva tu hora» (short_name **CodeFix.cl**) en vez de «Barbería · Reserva tu hora». Android puede tardar en renombrar el acceso directo; iOS conserva el nombre con que se instaló.
+- 📅 **Ícono nuevo** (calendario con ✓ y $) en favicon, ícono de la app, notificaciones (badge) y cabecera/portada de /b/ cuando no tienen logo propio (con logo se sigue viendo el logo).
+- Pie de página: «💈 App de reservas por **CodeFix.cl**» (antes «CodeFix»). Notificaciones sin título: «🔔 CodeFix.cl · Nuevo aviso».
+- **Login**: pestañas 💈 Barbería | 🌿 Spa (solo si no se conoce la tienda; con su link `?b=…&entrar=1` o ya usada en ese celular, no salen). **Registro**: primero «¿Qué tienes?».
+- /b/ y cliente/: servicios agrupados por categoría (en barbería con los mismos títulos de siempre).
+- Más → 💳 Links: nueva tarjeta 🌐 **Tu dominio** (opcional; sin Cloudflare listo, el dominio se guarda pero no llega a la app).
+- El dueño puede ver «Observaciones» en la ficha del cliente solo en spa; en barbería sigue «Notas».
+
+**Base de datos (bd 3.35)** — se aplica sola con `instalar.sql` (idempotente; probado dos veces sobre la base de main):
+`barberias.rubro` (default 'barberia' + check + trigger fijo) · `barberias.dominio` (+ único y check) · `rubro_valido`, `dominio_valido`, `guardar_dominio`, `tienda_por_dominio` · `mi_cuenta`, `vista_publica`, `barberia_publica`, `reserva_ver`, `ocupacion` (trae `cliente_notas` al equipo), `preparar_invitacion(…, p_rubro)`, `bar_fabrica_agregar` y `productos_fabrica` por rubro, membresía en sesiones (motivo/caja). Sin tablas nuevas ni datos borrados.
+
+**Checklist**
+1. `git fetch && git checkout spa-rubro && git merge origin/main`. Main avanzó (QA 1.8 🔎, G164 b 📱, núcleo 3.83 → 3.92 · bd 3.32) con números que chocan con los de spa-rubro. Conflictos (4 trozos): `version.json` y `shared/core.js` l.11 → versión **3.98** (mayor que 3.96/3.97 y 3.92), bd **3.36**, notas = categorías de ambos · `supabase/instalar.sql` `db_version()` → '3.36' (el resto se une solo; revisar que queden las funciones de G164 b y las del rubro) · `equipo/equipo.js` lista de servicios: dejar el filtro de main (`fxSer`/`lSer`/`fxA`) con los textos por rubro de spa-rubro (`K.rubro === 'spa' ? 'los servicios' : 'los cortes'` y el ejemplo «masaje, facial, manicure…»).
+2. `python3 SaaS/nucleo/sincronizar.py /home/user` si el núcleo cambió (no editar a mano los archivos del núcleo).
+3. Pruebas: `supabase/pruebas/correr.sh` · `node supabase/pruebas/rubro.js` · navegador (`./preparar.sh`, `node server.js &`): `flujo_spa.js && g_spa.js && g_dominio.js`, luego `flujo6.js` y `flujo7.js` con base limpia · SaaS/pruebas `g53b/g65/g53/g39_barberia.js` · migración: base de main + `instalar.sql` dos veces (mismos conteos, rubro 'barberia').
+4. Push a main → la base se actualiza sola a 3.36; probar en producción: login, /b/ de una barbería real, Más → Links (🌐 Tu dominio), registro de un spa de prueba (y borrarlo).
+5. Avisar a las barberías del nuevo nombre/ícono («CodeFix.cl») si alguna pregunta por el acceso directo.
+6. Después: pendientes del núcleo (Términos con nombre, `enviar` con rubro, ícono en SaaS main) y Cloudflare Custom Hostnames antes de ofrecer dominios propios.

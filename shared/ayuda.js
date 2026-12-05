@@ -27,6 +27,7 @@
   function web(worker, sub) {
     const h = location.hostname, p = h.split('.'), d = dom();
     if (d && SUBS[worker]) return 'https://' + SUBS[worker] + '.' + d + '/';
+    if (window.CFX_HOST_AJENO) return 'https://' + worker + '.' + CUENTA_WORKERS + '/';  // dominio propio de una tienda (la app lo marca): no es un subdominio de CodeFix
     if (/\.workers\.dev$/.test(h) && p.length >= 4) return 'https://' + worker + '.' + p.slice(1).join('.') + '/';
     if (/^(localhost|127\.|\d+\.\d+\.\d+\.\d+$)|github\.io$|pages\.dev$/.test(h) || p.length < 2) return 'https://' + worker + '.' + CUENTA_WORKERS + '/';
     return 'https://' + sub + '.' + (p.length >= 3 ? p.slice(1).join('.') : h) + '/';
@@ -1275,6 +1276,9 @@
     return '';
   }
   const NOMBRE = { billetera: 'Libreta de Cobros', orbita: 'Despega Pyme', barberia: 'Barbería', taller: 'BiciTaller', estaciona: 'Estaciona', mando: 'Centro de Mando' };
+  // Spa-rubro: la app puede pasar su nombre visible (tienda del dominio propio, «Spa», CodeFix.cl…) en CFX_AYUDA_PEND.nombre.
+  let NOMBRE_APP = '';
+  const nombreDe = (a) => (NOMBRE_APP && (!APP || a === APP) ? NOMBRE_APP : NOMBRE[a]);
   // Lo propio de cada tipo de negocio (va como sección 5).
   const PROPIO = {
     barberia: ['Reservas y abono previo',
@@ -1315,7 +1319,7 @@
     contenido: 'Las ideas, guiones y datos de tus empresas son tuyos: solo los ves tú y quienes invites.'
   };
   function textoTerminos(a) {
-    const n = NOMBRE[a] || 'esta app', p = PROPIO[a];
+    const n = nombreDe(a) || 'esta app', p = PROPIO[a];
     return [
       ['1. Quiénes somos', n + ' es una aplicación de CodeFix (Chile). Puedes escribirnos desde el chat de soporte de la app. Estos términos siguen la Ley 19.496 sobre Protección de los Derechos de los Consumidores y la ' + LEGAL.ley + '.'],
       ['2. Tu cuenta', 'Para crear una cuenta de negocio debes ser mayor de 18 años y dar datos verdaderos. Cuida tu contraseña: lo que se haga con tu cuenta es tu responsabilidad. Puedes borrar tu cuenta cuando quieras desde la app o pidiéndolo por el chat.'],
@@ -1335,7 +1339,7 @@
     ].filter(Boolean);
   }
   function textoPrivacidad(a) {
-    const n = NOMBRE[a] || 'esta app', propio = PRIV[a];
+    const n = nombreDe(a) || 'esta app', propio = PRIV[a];
     return [
       ['1. Quién es el responsable', 'CodeFix (Chile) es responsable de los datos de tu cuenta en ' + n + '. Contacto para todo lo de datos personales: el chat de soporte de la app. Esta política sigue la ' + LEGAL.ley + '.'],
       ['2. Qué datos usamos', 'Los de tu cuenta (nombre, correo, teléfono, foto si la subes), lo que haces en la app (reservas, pedidos, pagos, mensajes, avisos), los comprobantes de pago que subes y datos técnicos mínimos (tipo de dispositivo y suscripción a notificaciones). Si un negocio lo pide para cobrar o facturar, también tu RUT.'],
@@ -1358,13 +1362,13 @@
   const vigencia = (n) => esc(n) + ' · versión ' + LEGAL.version + ' · vigente desde el ' + LEGAL.desde;
   function terminos(app) {
     const a = app || detectar();
-    const caja = dialogo('<h2>📄 Términos y condiciones</h2><p style="margin:0">' + vigencia(NOMBRE[a] || 'esta app') + '</p><div class="ca-cuerpo">' + secciones(textoTerminos(a)) +
+    const caja = dialogo('<h2>📄 Términos y condiciones</h2><p style="margin:0">' + vigencia(nombreDe(a) || 'esta app') + '</p><div class="ca-cuerpo">' + secciones(textoTerminos(a)) +
       '</div><div class="ca-pie"><button type="button" data-priv>🔒 Privacidad</button><button type="button" data-cerrar>Entendido</button></div>');
     caja.querySelector('[data-priv]').onclick = () => privacidad(a);
   }
   function privacidad(app) {
     const a = app || detectar();
-    const caja = dialogo('<h2>🔒 Política de privacidad</h2><p style="margin:0">' + vigencia(NOMBRE[a] || 'esta app') + '</p><div class="ca-cuerpo">' + secciones(textoPrivacidad(a)) +
+    const caja = dialogo('<h2>🔒 Política de privacidad</h2><p style="margin:0">' + vigencia(nombreDe(a) || 'esta app') + '</p><div class="ca-cuerpo">' + secciones(textoPrivacidad(a)) +
       '</div><div class="ca-pie"><button type="button" data-term>📄 Términos</button><button type="button" data-cerrar>Entendido</button></div>');
     caja.querySelector('[data-term]').onclick = () => terminos(a);
   }
@@ -1418,7 +1422,7 @@
       try {
         if (b.hasAttribute('data-bajar')) {
           const d = await R('cfx_mis_datos');
-          const u = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({ app: NOMBRE[a] || a }, d), null, 2)], { type: 'application/json' }));
+          const u = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({ app: nombreDe(a) || a }, d), null, 2)], { type: 'application/json' }));
           const l = document.createElement('a'); l.href = u; l.download = 'mis-datos-' + (a || 'app') + '-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(l); l.click(); l.remove();
           setTimeout(() => URL.revokeObjectURL(u), 5000); aviso('📥 Listo: se descargó tu copia');
         } else {
@@ -1438,7 +1442,7 @@
     let v; try { v = await R('cfx_legal_estado'); } catch (e) { return; }  // base sin actualizar: no se pide nada
     v = +v || 0;
     if (v >= LEGAL.version) { try { localStorage.setItem(legalKey(), String(v)); } catch (e) { /* nada */ } return; }
-    const a = detectar(), n = NOMBRE[a] || 'la app';
+    const a = detectar(), n = nombreDe(a) || 'la app';
     await new Promise((listo) => {
       const caja = dialogo('<h2>' + (v ? '📄 Actualizamos los términos' : '📄 Términos y privacidad') + '</h2>' +
         '<p style="margin:0 0 6px">' + (v ? 'Pusimos al día los Términos y la Política de privacidad de ' + esc(n) + ' con la nueva ley de datos personales (Ley 21.719). Léelos y acéptalos para seguir.'
@@ -1587,7 +1591,7 @@
   function iniciar(o) {
     if (!o || !o.rpc) return;
     const primera = !R;
-    R = o.rpc; APP = o.app || APP;
+    R = o.rpc; APP = o.app || APP; NOMBRE_APP = o.nombre || NOMBRE_APP;
     if ('equipo_redes' in o) EQUIPO_REDES = !!o.equipo_redes;  // G142 c: la app dice si esta cuenta atiende en un negocio (barbero, mecánico…)
     if (primera) R('cfx_sitio').then((s) => { try { if (s && typeof s === 'object') localStorage.setItem('cfx:sitio', JSON.stringify({ dominio: s.dominio || '', url: s.url || '', activo: !!s.activo })); } catch (e) { /* nada */ } }).catch(() => { /* base sin la función todavía */ });
     if (primera) { pinRevisar(); pushAbri(); setTimeout(peTraer, 0); if (window.CFX_PAGOS && window.CFX_PAGOS.mpVolver) window.CFX_PAGOS.mpVolver(R);  // G85 vuelta de Mercado Pago
@@ -1796,7 +1800,7 @@
   const h0 = location.hostname.split('.')[0];
   const PROPIA = /^(saas|mando|contenido|cerebro)$/.test(h0) || /\/admin\//.test(location.pathname);
   function otrasApps() {
-    if (PROPIA) return;
+    if (PROPIA || window.CFX_MARCA_BLANCA) return;  // en el dominio propio de una tienda no se ofrecen otras apps
     document.querySelectorAll('input[type="password"][autocomplete="current-password"]').forEach((c) => {
       const f = c.closest('form'); if (!f || f.dataset.cfxApps || f.hasAttribute('data-sin-apps') || f.closest('dialog.cfx-ayuda')) return;
       f.dataset.cfxApps = '1';

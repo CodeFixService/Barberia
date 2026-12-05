@@ -85,15 +85,15 @@
     const b = bar();
     let html = '';
     if (yo.clave_temporal) html += '<div class="banner alerta"><div class="grow"><b>🔑 Cambia tu clave temporal</b> en Más → Mi cuenta.</div></div>';
-    html += '<div class="card"><div class="flex">' + C.avatar(yo, 'lg') + '<div class="grow"><h2 style="margin:0">Hola, ' + esc(yo.nombre.split(' ')[0]) + ' 💈</h2>' +
+    html += '<div class="card"><div class="flex">' + C.avatar(yo, 'lg') + '<div class="grow"><h2 style="margin:0">Hola, ' + esc(yo.nombre.split(' ')[0]) + ' ' + K.t('emoji') + '</h2>' +
       '<div class="muted">' + C.fechaLarga(f) + (dueno() && b.calificacion && b.calificacion.total ? ' · ' + estrellas(b.calificacion) + ' <span class="chico">(' + b.calificacion.total + ')</span>' : '') + '</div></div></div>' +
       '<label class="check" style="margin-top:14px"><input type="checkbox" id="chkAgenda"' + (yo.agenda_abierta ? ' checked' : '') + '> <span><b>Mi agenda abierta a clientes</b><br><span class="muted chico">' +
-        'Desmárcala cuando estés lleno: los clientes te verán con "agenda llena" y podrán reservar con otro barbero.</span></span></label></div>';
+        'Desmárcala cuando estés lleno: los clientes te verán con "agenda llena" y podrán reservar con ' + K.t('otro_barbero') + '.</span></span></label></div>';
     html += '<div class="stats"><div class="card"><small>Horas hoy</small><b>' + deHoy.length + '</b></div>' +
       '<div class="card"><small>Abonos por revisar</small><b style="color:var(--consultar)">' + P2.revision.length + '</b></div>' +
       '<div class="card"><small>Atendidas hoy</small><b>' + deHoy.filter((r) => r.estado === 'atendida').length + '</b></div>' +
       (dueno() ? '<div class="card"><small>Caja de hoy</small><b>' + C.plata(caja.reduce((t, k) => t + (k.monto || 0) + (k.propina || 0), 0)) + '</b></div>'
-        : '<div class="card"><small>Mis cortes hoy</small><b>' + caja.length + '</b></div>') + '</div>';
+        : '<div class="card"><small>Mis ' + K.t('cortes') + ' hoy</small><b>' + caja.length + '</b></div>') + '</div>';
     if (esp && (esp.hoy || esp.manana)) html += '<div class="card" id="cEspera"><b>⏳ Lista de espera:</b> ' + esp.hoy + ' hoy' + (esp.manana ? ' · ' + esp.manana + ' mañana' : '') +
       (esp.nombres.length ? '<div class="sub muted">' + esc(esp.nombres.slice(0, 5).join(', ')) + (esp.nombres.length > 5 ? '…' : '') + '</div>' : '') +
       '<div class="sub muted chico">Si se libera una hora, les avisamos solos.</div></div>';
@@ -139,9 +139,9 @@
     if (dueno()) {
       const falta = [
         [!!b.logo, '📷 Sube tu logo', 'negocio'],
-        [B.servicios.length > 0, '✂️ Agrega tus servicios con precio', 'servicios'],
+        [B.servicios.length > 0, K.t('tijera') + ' Agrega tus servicios con precio', 'servicios'],
         [!!((b.pagos && (b.pagos.p1.link || (b.pagos.p2 && b.pagos.p2.link))) || b.datos_transferencia || b.mp || (b.medios && (b.medios.mp || b.medios.flow))), '💳 Pon cómo cobrar el abono: ⚡ Mercado Pago, link o transferencia', 'links'],
-        [!!b.whatsapp, '💬 Pon el WhatsApp de la barbería', 'negocio'],
+        [!!b.whatsapp, '💬 Pon el WhatsApp ' + K.t('del_negocio'), 'negocio'],
         [!!b.direccion, '📍 Pon tu dirección', 'negocio']
       ];
       const pend = falta.filter((x) => !x[0]).length;
@@ -162,9 +162,9 @@
     if (dueno()) {
       html += '<div class="card"><h2>🔗 Tu link para clientes</h2><p class="muted chico" style="margin-top:-6px">Con este link o el QR tus clientes reservan sin cuenta o se crean la cuenta.</p>' +
         '<input readonly value="' + esc(linkClientes()) + '"><div class="btns"><button class="small" id="bCopiarLink">📋 Copiar</button><button class="small gris" id="bQR">🔳 Ver QR</button>' +
-        '<a class="btn small wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('💈 Reserva tu hora en ' + b.nombre + ': ' + linkClientes()) + '">💬 Compartir</a></div></div>';
+        '<a class="btn small wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(K.t('emoji') + ' Reserva tu hora en ' + b.nombre + ': ' + linkClientes()) + '">💬 Compartir</a></div></div>';
       html += '<div id="cResumen"></div><div id="cVolver"></div>' +
-        '<div class="card tap" id="cInvitar"><div class="flex"><span style="font-size:28px">🤝</span><div class="grow"><b>Invita a otra barbería' + (K.regla('dias_referido') ? ' y gana ' + K.regla('dias_referido') + ' días de Premium' : '') + '</b>' +
+        '<div class="card tap" id="cInvitar"><div class="flex"><span style="font-size:28px">🤝</span><div class="grow"><b>Invita a ' + K.t('otro_negocio') + (K.regla('dias_referido') ? ' y gana ' + K.regla('dias_referido') + ' días de Premium' : '') + '</b>' +
         '<div class="sub muted">Comparte tu QR de registro: cuando pague su primer mes, ganas.</div></div><span>›</span></div></div>';
       html += '<div class="card ' + (premium() ? 'oro-marco' : '') + ' tap" id="cPlan"><div class="flex"><span style="font-size:28px">' + (premium() ? '⭐' : '💎') + '</span><div class="grow"><b>' +
         (premium() ? 'Premium hasta el ' + P.fechaCorta(b.premium_until) : 'Plan Free') + '</b><div class="sub muted">' + (premium() ? 'Toca para renovar' : 'Toca para ver Premium') + '</div></div><span>›</span></div></div>';
@@ -254,7 +254,7 @@
     const b = bar(), f = C.fechaDe(r.inicio), x = barbero(r.barbero_id) || {};
     return 'Hola ' + primerNombre(r.cliente) + ' 👋 Te recordamos tu hora ' + (C.relativoDia(f) === 'Mañana' ? 'de mañana, ' : 'del ') + C.fechaLarga(f) + ' a las ' + C.horaDe(r.inicio) +
       (x.nombre ? ' con ' + x.nombre : '') + ' en ' + b.nombre + (b.direccion ? ' (' + b.direccion + ')' : '') + '. ' +
-      (r.invitado && r.token ? 'Si no puedes venir, anúlala o reagéndala aquí: ' + linkHora(r.token) : 'Si no puedes venir, anúlala en la app con tiempo.') + ' ¡Te esperamos! 💈';
+      (r.invitado && r.token ? 'Si no puedes venir, anúlala o reagéndala aquí: ' + linkHora(r.token) : 'Si no puedes venir, anúlala en la app con tiempo.') + ' ¡Te esperamos! ' + K.t('emoji');
   }
 
   // v2.1: tarjetas del Inicio: resumen del mes (Free: con la plata borrosa) y clientes que no vuelven.
@@ -265,7 +265,7 @@
         if (!z) return;
         const borroso = (v) => x.bloqueado ? '<span class="borroso">$123.456</span>' : C.plata(v);
         z.innerHTML = '<div class="card tap' + (x.bloqueado ? ' oro-marco' : '') + '" data-ir-res><h2>📈 Tu mes hasta hoy <span class="grow"></span>' + (x.bloqueado ? '<span class="pill oro">🔒 Premium</span>' : '<span>›</span>') + '</h2>' +
-          '<div class="stats" style="margin:0"><div class="card"><small>Ganaste</small><b>' + borroso(x.ventas) + '</b></div><div class="card"><small>Cortes</small><b>' + x.cortes + '</b></div>' +
+          '<div class="stats" style="margin:0"><div class="card"><small>Ganaste</small><b>' + borroso(x.ventas) + '</b></div><div class="card"><small>' + K.t('Cortes') + '</small><b>' + x.cortes + '</b></div>' +
           '<div class="card"><small>Clientes nuevos</small><b>' + x.nuevos + '</b></div><div class="card"><small>No vinieron</small><b style="color:var(--bad)">' + x.no_vino + '</b></div></div>' +
           (x.bloqueado ? '<p class="muted chico" style="margin-bottom:0">Con Premium ves cuánto ganaste, tu mejor día, lo que perdiste por los que no vinieron y te llega el resumen cada mes.</p>' : '') + '</div>';
         z.querySelector('[data-ir-res]').onclick = () => { if (x.bloqueado) P.upsell('Resumen del mes con tus ganancias'); else { mostrar('mas'); abrirSeccion('resumen'); } };
@@ -346,7 +346,7 @@
       const id = quien === '*' ? yo.id : quien;
       const cols = [];
       for (let i = 0; i < 7; i++) { const f = C.sumarDias(desde, i); cols.push({ f, barbero: id, titulo: C.diaCorto(f), hoy: f === C.hoy() }); }
-      zona.innerHTML = (quien === '*' ? '<p class="muted chico">Semana de ' + esc(barbero(id).nombre) + '. Elige un barbero arriba para ver la suya.</p>' : '') + '<div id="tl"></div>';
+      zona.innerHTML = (quien === '*' ? '<p class="muted chico">Semana de ' + esc(barbero(id).nombre) + '. Elige ' + K.t('un_barbero') + ' arriba para ver la suya.</p>' : '') + '<div id="tl"></div>';
       A.timeline($('tl'), { cols, datos, horarios: horarios(), staff: true, verAnuladas, ancho: 96, px: 0.9,
         alBloque: abrirReserva, alBloqueo: borrarBloqueo,
         alLibre: (c, m) => { if (!dueno() && c.barbero !== yo.id) return; nuevaHora(c.barbero, c.f, C.aHHMM(m)); },
@@ -383,12 +383,13 @@
       (r.invitado ? ' <span class="pill">sin cuenta</span>' : '') + '</h2>' +
       '<div style="margin-bottom:10px">' + A.estadoPill(r.estado) + (r.nota_cliente ? ' ' + estrellas(r.nota_cliente) + ' <span class="muted chico">(' + r.nota_cliente.total + ')</span>' : '') + '</div>' +
       alertaNegra(r.lista_negra) +
+      (K.rubro === 'spa' && r.cliente_notas ? obsCliente(r.cliente_notas) : '') +
       '<div class="det-fila"><span>📅 Cuándo</span><b>' + C.cuando(r.inicio) + '–' + C.horaDe(r.fin) + '</b></div>' +
-      '<div class="det-fila"><span>💈 Barbero</span><b>' + esc(b.nombre || '') + '</b></div>' +
-      '<div class="det-fila"><span>✂️ Servicios</span><b style="text-align:right">' + esc(r.servicios.map((s) => s.nombre).join(' + ') || '—') + '</b></div>' +
+      '<div class="det-fila"><span>' + K.t('emoji') + ' ' + K.t('Barbero') + '</span><b>' + esc(b.nombre || '') + '</b></div>' +
+      '<div class="det-fila"><span>' + K.t('tijera') + ' Servicios</span><b style="text-align:right">' + esc(r.servicios.map((s) => s.nombre).join(' + ') || '—') + '</b></div>' +
       (r.cliente_tel ? '<div class="det-fila"><span>📱 WhatsApp</span><b>' + esc(r.cliente_tel) + '</b></div>' : '') +
       (plata ? '<div class="det-fila"><span>💵 Total</span><b>' + C.plata(r.total) + '</b></div>' : '') +
-      '<div class="det-fila"><span>💳 Abono</span><b>' + (r.pagado_con === 'interno' ? 'Agendada por la barbería' : r.estado === 'esperando_abono' ? 'Esperando que pague' :
+      '<div class="det-fila"><span>💳 Abono</span><b>' + (r.pagado_con === 'interno' ? 'Agendada por ' + K.t('el_negocio') : r.estado === 'esperando_abono' ? 'Esperando que pague' :
         (plata ? C.plata(r.abono) + ' · ' : '') + ({ link: 'link de pago', transferencia: 'transferencia', saldo: 'saldo a favor' }[r.pagado_con] || '—') + (revision ? ' · en revisión' : '')) + '</b></div>' +
       (plata && r.pagado_con !== 'interno' && r.abono ? '<div class="det-fila"><span>Cobrar en el local</span><b>' + C.plata(Math.max(0, r.total - (r.estado === 'esperando_abono' ? 0 : r.abono))) + '</b></div>' : '') +
       (r.reagendada ? '<div class="det-fila"><span>🔁 Reagendada</span><b>' + r.reagendada + ' vez/veces</b></div>' : '') +
@@ -459,7 +460,7 @@
   function calificarCliente(r, motivo) {
     let n = motivo === 'No vino' ? 1 : 0, mot = motivo || '';
     const lim = K.regla('estrellas_lista_negra');
-    const h = C.hoja('<h2>⭐ Califica a ' + esc(r.cliente.split(' ')[0]) + '</h2><p class="muted" style="margin-top:-6px">Solo lo ve tu barbería. Con ' + lim + ' estrella' + (lim === 1 ? '' : 's') + ' o menos queda en la lista negra.</p>' +
+    const h = C.hoja('<h2>⭐ Califica a ' + esc(r.cliente.split(' ')[0]) + '</h2><p class="muted" style="margin-top:-6px">Solo lo ve ' + K.t('tu_negocio') + '. Con ' + lim + ' estrella' + (lim === 1 ? '' : 's') + ' o menos queda en la lista negra.</p>' +
       '<div class="centro"><div class="estrellas grande">' + [1, 2, 3, 4, 5].map((i) => '<button type="button" data-n="' + i + '" class="' + (i <= n ? 'on' : '') + '">★</button>').join('') + '</div></div>' +
       '<div class="chips" style="flex-wrap:wrap;margin-top:8px">' + MOTIVOS.map((m) => '<button type="button" class="chip' + (m === mot ? ' on' : '') + '" data-mot="' + esc(m) + '">' + esc(m) + '</button>').join('') + '</div>' +
       '<input data-c maxlength="300" placeholder="Comentario (opcional)" style="margin-top:10px">' +
@@ -476,7 +477,7 @@
   function moverHora(r, fin) {
     const dur = (new Date(r.fin) - new Date(r.inicio)) / 60000;
     const h = C.hoja('<h2>🔁 Mover hora</h2><p class="muted">' + esc(r.cliente) + ' · ' + dur + ' min</p>' +
-      (dueno() ? '<label>Barbero</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === r.barbero_id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
+      (dueno() ? '<label>' + K.t('Barbero') + '</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === r.barbero_id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
       '<div class="row"><div><label>Día</label><input type="date" data-f value="' + C.fechaDe(r.inicio) + '"></div><div><label>Hora</label><input type="time" step="900" data-h value="' + C.horaDe(r.inicio) + '"></div></div>' +
       '<p class="muted chico">El cliente recibe un aviso con la hora nueva.</p><div class="btns"><button class="full" data-ok>Mover</button></div>');
     h.q('[data-ok]').onclick = (ev) => C.accion(ev.target, async () => {
@@ -506,7 +507,7 @@
       clientes.filter((c) => c.id).map((c) => '<option value="' + esc(c.nombre) + '">').join('') + '</datalist>' +
       '<p class="muted chico" data-cli-info>Si no tiene cuenta, escribe su nombre igual.</p>' +
       '<label>WhatsApp <span class="opc">(si no tiene cuenta)</span></label><input data-tel inputmode="tel" placeholder="+56 9…">' +
-      (dueno() ? '<label>Barbero</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === barberoId ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
+      (dueno() ? '<label>' + K.t('Barbero') + '</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === barberoId ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
       '<div class="row"><div><label>Día</label><input type="date" data-f value="' + f + '"></div><div><label>Hora</label><input type="time" step="900" data-h value="' + (hhmm || '') + '"></div></div>' +
       // G168 · #7: el equipo puede agendar a cualquier hora (00:00 incluida), aunque la barbería esté cerrada; los clientes no.
       '<p class="muted chico">' + (fuera ? '🌙 Fuera del horario: igual queda agendada (solo el equipo puede).' : 'Puedes elegir cualquier hora, también fuera del horario.') + '</p>' +
@@ -534,7 +535,7 @@
       recalcular();
     });
     // 🎤 G20: "corte y barba para Juan mañana a las 5 con Pedro" llena cliente, servicios, día, hora y barbero.
-    if (window.Dictado) Dictado.montar(h, { ejemplo: 'Ej: corte para Juan mañana a las 5', datos: () => ({ servicios: B.servicios, clientes, barberos: dueno() ? B.barberos : [], hoy: C.hoy() }),
+    if (window.Dictado) Dictado.montar(h, { ejemplo: 'Ej: ' + K.t('corte') + ' para Juan mañana a las 5', datos: () => ({ servicios: B.servicios, clientes, barberos: dueno() ? B.barberos : [], hoy: C.hoy() }),
       aplicar: (r) => {
         let n = 0;
         if (r.cliente) { buscar.value = r.cliente.nombre; buscar.oninput(); n++; }
@@ -564,7 +565,7 @@
   function nuevoBloqueo(barberoId) {
     const f = fechaSel;
     const h = C.hoja('<h2>⛔ Bloquear horario</h2><p class="muted">Feriados, vacaciones, trámites, "hoy salgo antes"… Nadie podrá reservar en ese rango.</p>' +
-      (dueno() ? '<label>Para</label><select data-b><option value="">Toda la barbería</option>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === barberoId ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
+      (dueno() ? '<label>Para</label><select data-b><option value="">' + K.t('Todo_negocio') + '</option>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === barberoId ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
       '<div class="row"><div><label>Desde</label><input type="date" data-f1 value="' + f + '"></div><div><label>Hora</label><input type="time" step="900" data-h1 value="00:00"></div></div>' +
       '<div class="row"><div><label>Hasta</label><input type="date" data-f2 value="' + f + '"></div><div><label>Hora</label><input type="time" step="900" data-h2 value="23:59"></div></div>' +
       '<label>Motivo <span class="opc">(opcional, solo lo ve el equipo)</span></label><input data-m maxlength="80" placeholder="Ej: Vacaciones">' +
@@ -599,7 +600,7 @@
     el.innerHTML = '<div class="card" style="padding:12px"><div class="seg"><button data-r="hoy">Hoy</button><button data-r="semana">Semana</button><button data-r="mes">Mes</button><button data-r="mesant">Mes pasado</button></div>' +
       (verTodos && B.barberos.length > 1 ? '<div class="chips" style="margin-top:8px"><button class="chip" data-c="*">👥 Todos</button>' + B.barberos.map((b) => '<button class="chip" data-c="' + b.id + '">' + esc(b.id === yo.id ? 'Yo' : b.nombre.split(' ')[0]) + '</button>').join('') + '</div>' : '') +
       '</div><div id="cajaZona"><p class="muted centro">Cargando…</p></div>' +
-      '<div class="btns"><button class="grande full" id="bAnotar">+ Anotar corte</button></div>' +
+      '<div class="btns"><button class="grande full" id="bAnotar">+ Anotar ' + K.t('corte') + '</button></div>' +
       (tiene('productos') ? '<div class="btns"><button class="gris full" id="bVenderProd">🛍️ Vender producto</button></div>' : '');
     el.querySelectorAll('[data-r]').forEach((b) => {
       b.classList.toggle('on', b.dataset.r === cajaRango);
@@ -617,24 +618,24 @@
     const sum = (fn) => l.reduce((t, k) => t + fn(k), 0);
     let z;
     if (plata) {
-      z = '<div class="stats"><div class="card"><small>Total</small><b>' + C.plata(sum((k) => k.monto + k.propina)) + '</b></div><div class="card"><small>Cortes</small><b>' + l.length + '</b></div>' +
+      z = '<div class="stats"><div class="card"><small>Total</small><b>' + C.plata(sum((k) => k.monto + k.propina)) + '</b></div><div class="card"><small>' + K.t('Cortes') + '</small><b>' + l.length + '</b></div>' +
         '<div class="card"><small>💵 Efectivo</small><b>' + C.plata(sum((k) => (k.medio === 'efectivo' ? k.monto - k.abono : 0))) + '</b></div><div class="card"><small>🏦 Transferencias</small><b>' + C.plata(sum((k) => (k.medio === 'transferencia' ? k.monto - k.abono : 0))) + '</b></div>' +
         '<div class="card"><small>💳 Abonos</small><b>' + C.plata(sum((k) => k.abono)) + '</b></div><div class="card"><small>🙌 Propinas</small><b>' + C.plata(sum((k) => k.propina)) + '</b></div></div>';
     } else {
-      z = '<div class="stats"><div class="card"><small>Mis cortes</small><b>' + l.length + '</b></div><div class="card"><small>💵 En efectivo</small><b>' + l.filter((k) => k.medio === 'efectivo').length + '</b></div>' +
+      z = '<div class="stats"><div class="card"><small>Mis ' + K.t('cortes') + '</small><b>' + l.length + '</b></div><div class="card"><small>💵 En efectivo</small><b>' + l.filter((k) => k.medio === 'efectivo').length + '</b></div>' +
         '<div class="card"><small>🏦 Por transferencia</small><b>' + l.filter((k) => k.medio === 'transferencia').length + '</b></div></div>';
     }
     if (verTodos && cajaQuien === '*' && B.barberos.length > 1) {
       const com = bar().comision;
-      z += '<div class="card"><h2>👥 Por barbero <span class="pill">comisión ' + com + '%</span></h2><div class="scroll-x"><table class="tabla"><tr><th>Barbero</th><th class="n">Cortes</th><th class="n">Ventas</th><th class="n">Su parte</th></tr>' +
+      z += '<div class="card"><h2>👥 Por ' + K.t('barbero') + ' <span class="pill">comisión ' + com + '%</span></h2><div class="scroll-x"><table class="tabla"><tr><th>' + K.t('Barbero') + '</th><th class="n">' + K.t('Cortes') + '</th><th class="n">Ventas</th><th class="n">Su parte</th></tr>' +
         B.barberos.map((b) => {
           const mios = l.filter((k) => k.barbero_id === b.id);
           const v = mios.reduce((t, k) => t + k.monto, 0), p = mios.reduce((t, k) => t + k.propina, 0);
           const parte = b.id === bar().owner_id ? v + p : Math.round(v * com / 100) + p;
           return '<tr><td>' + esc(b.nombre) + '</td><td class="n">' + mios.length + '</td><td class="n">' + C.plata(v + p) + '</td><td class="n">' + C.plata(parte) + '</td></tr>';
-        }).join('') + '</table></div><p class="muted chico">La parte del barbero = comisión de sus cortes + sus propinas. Cambia el % en Perfil de la barbería.</p></div>';
+        }).join('') + '</table></div><p class="muted chico">La parte ' + K.t('del_barbero') + ' = comisión de sus ' + K.t('cortes') + ' + sus propinas. Cambia el % en Perfil ' + K.t('del_negocio') + '.</p></div>';
     } else if (dueno() && !reportes) {
-      z += '<div class="card plata" id="upCaja"><h2>👥 Caja de todo el equipo y comisiones</h2><p class="muted">Mira lo que vende cada barbero y cuánto le corresponde.</p></div>';
+      z += '<div class="card plata" id="upCaja"><h2>👥 Caja de todo el equipo y comisiones</h2><p class="muted">Mira lo que vende cada ' + K.t('barbero') + ' y cuánto le corresponde.</p></div>';
     }
     // QA 1.8.17: barra universal sobre los movimientos del rango elegido arriba.
     const tipoK = (k) => /^🛍/.test(k.servicio) ? 'producto' : /^🎁/.test(k.servicio) ? 'giftcard' : /^🔁/.test(k.servicio) ? 'membresia' : 'corte';
@@ -659,7 +660,7 @@
     try { await cargarClientes(); } catch (e) { clientes = []; }
     const plata = dueno();
     let servId = '';
-    const h = C.hoja('<h2>' + (k ? '✏️ Editar corte' : '+ Anotar corte') + '</h2>' +
+    const h = C.hoja('<h2>' + (k ? '✏️ Editar ' + K.t('corte') : '+ Anotar ' + K.t('corte')) + '</h2>' +
       '<label>Servicio</label><div class="chips" style="flex-wrap:wrap">' + B.servicios.map((s) => '<button type="button" class="chip" data-s="' + s.id + '">' + esc(s.nombre) + '</button>').join('') + '</div>' +
       '<input data-serv maxlength="80" placeholder="O escribe el servicio" value="' + esc(k ? k.servicio : '') + '" style="margin-top:8px">' +
       (plata ? '<label>Monto</label><input data-monto type="number" inputmode="numeric" min="0" value="' + (k ? k.monto : '') + '" placeholder="$">'
@@ -669,7 +670,7 @@
       '<label>Cliente</label><input data-cli list="dlCli2" value="' + esc(k ? k.cliente || '' : '') + '"><datalist id="dlCli2">' + clientes.filter((c) => c.id).map((c) => '<option value="' + esc(c.nombre) + '">').join('') + '</datalist>' +
       (plata ? '<label>Propina</label><input data-prop type="number" inputmode="numeric" min="0" value="' + (k ? k.propina || '' : '') + '">' : '') +
       '<label>Nota</label><input data-nota maxlength="200" value="' + esc(k ? k.nota || '' : '') + '"></details>' +
-      (dueno() && !k && B.barberos.length > 1 ? '<label>Barbero</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === yo.id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
+      (dueno() && !k && B.barberos.length > 1 ? '<label>' + K.t('Barbero') + '</label><select data-b>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === yo.id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select>' : '') +
       '<div class="btns"><button class="full" data-ok>Guardar</button>' + (k ? '<button class="danger" data-del>Borrar</button>' : '') + '</div>' +
       (k && plata && window.CFX_COMPROBANTE ? '<div class="btns"><button class="gris full" data-comp>🧾 Comprobante para el cliente</button></div>' : '') +
       (k && dueno() && window.CFX_BOLETA ? '<div class="btns"><button class="gris full" data-bolsii>🧾 Boleta SII</button></div><p class="muted chico" data-bolv></p>' : ''));
@@ -699,7 +700,7 @@
     });
     h.q('[data-serv]').oninput = () => { servId = ''; h.qa('[data-s]').forEach((x) => x.classList.remove('on')); };
     // 🎤 G20: "corte con barba 12 mil en efectivo para Juan, propina 2 mil" llena servicio, monto, medio, cliente y propina.
-    if (window.Dictado && !k) Dictado.montar(h, { ejemplo: plata ? 'Ej: corte 8 mil en efectivo' : 'Ej: corte en efectivo para Juan',
+    if (window.Dictado && !k) Dictado.montar(h, { ejemplo: plata ? 'Ej: ' + K.t('corte') + ' 8 mil en efectivo' : 'Ej: ' + K.t('corte') + ' en efectivo para Juan',
       datos: () => ({ servicios: B.servicios, clientes, barberos: dueno() ? B.barberos : [], hoy: C.hoy() }),
       aplicar: (r) => {
         let n = 0;
@@ -716,7 +717,7 @@
     h.q('[data-ok]').onclick = (ev) => {
       // G167 (Barbería #1-#5): sin servicio no se manda (antes saltaba "Falta el servicio" del servidor como error).
       const sv = h.q('[data-serv]');
-      if (!sv.value.trim()) { C.toast('✂️ Elige o escribe el servicio'); sv.setAttribute('aria-invalid', 'true'); sv.focus(); return; }
+      if (!sv.value.trim()) { C.toast(K.t('tijera') + ' Elige o escribe el servicio'); sv.setAttribute('aria-invalid', 'true'); sv.focus(); return; }
       sv.removeAttribute('aria-invalid');
       return C.accion(ev.target, async () => {
       const cli = clientes.find((c) => c.id && c.nombre.toLowerCase() === h.q('[data-cli]').value.trim().toLowerCase());
@@ -737,15 +738,15 @@
   function mas() {
     const el = $('v-mas');
     const items = dueno() ? [
-      ['negocio', '🏪', 'Perfil de la barbería', 'Logo, datos, colores'],
+      ['negocio', '🏪', 'Perfil ' + K.t('del_negocio'), 'Logo, datos, colores'],
       ...(window.CodeFixVitrina && CodeFixVitrina.redes ? [['misredes', '📱', 'Mis redes', 'Instagram, TikTok… con ícono en tu link']] : []),  // G141 a (núcleo)
       ['horario', '🕐', 'Horario', 'Lunes a domingo y bloqueos'],
-      ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada corte y tu descanso'],
-      ['servicios', '✂️', 'Servicios y precios', 'Tu catálogo'],
-      ['links', '💳', 'Links de pago', 'Abono: ⚡ Mercado Pago, links y transferencia'],
+      ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada ' + K.t('corte') + ' y tu descanso'],
+      ['servicios', K.t('tijera'), 'Servicios y precios', 'Tu catálogo'],
+      ['links', '💳', 'Links de pago', 'Abono: ⚡ Mercado Pago, links y transferencia · 🌐 Tu dominio'],
       ['ofertas', '🏷️', 'Ofertas', 'Promos para tus clientes'],
-      ['equipo', '💈', 'Mi equipo', 'Barberos y permisos'],
-      ['caja', '💵', 'Caja', 'Cortes, ventas y comisiones'],
+      ['equipo', K.t('emoji'), 'Mi equipo', K.t('Barberos') + ' y permisos'],
+      ['caja', '💵', 'Caja', K.t('Cortes') + ', ventas y comisiones'],
       ['boleta', '🧾', 'Boleta SII', 'Datos de tu empresa · manual o automática'],
       ['estadisticas', '📊', 'Estadísticas', 'Ventas, servicios, horas'],
       ['resumen', '📈', 'Resumen del mes', 'Cuánto ganaste y tu mejor día'],
@@ -753,15 +754,15 @@
       ['calificaciones', '⭐', 'Calificaciones', bar().calificacion && bar().calificacion.total ? bar().calificacion.promedio + ' ★ (' + bar().calificacion.total + ')' : 'Lo que dicen tus clientes'],
       ['enlace', '🔗', 'Enlace y QR', 'Para que tus clientes reserven'],
       // G53b 🧩 módulos nuevos (sin el módulo abren la demo ▶️)
-      ['portafolio', '🖼️', 'Portafolio', 'Fotos de tus cortes en tu link'],
+      ['portafolio', '🖼️', 'Portafolio', 'Fotos de tus ' + K.t('cortes') + ' en tu link'],
       ['redes', '🤖', 'WhatsApp e Instagram', 'Respuestas listas para reservar'],
       ['productos', '🛍️', 'Productos y stock', 'Vende pomadas en la caja'],
       ['giftcards', '🎁', 'Gift cards', 'Tarjetas de regalo con código'],
-      ['membresias', '🔁', 'Membresías', 'Plan mensual de cortes'],
+      ['membresias', '🔁', 'Membresías', 'Plan mensual de ' + K.t('cortes')],
       ...(window.CFX_ANUNCIOS && CFX_ANUNCIOS.promos ? [['promos', '📣', 'Promo destacada', 'Tarjeta al abrir la app de tus clientes']] : []),
       ...(window.CFX_ESTUDIO ? [['estudio', '🎬', 'Estudio de contenido', 'Ideas para tus redes listas para copiar']] : []),  // G112 d (núcleo)
       ...(window.CFX_RECURRENTE && dueno() ? [['recurrentes', '🔁', 'Compras recurrentes', 'Lo que tu cliente compra fijo: se avisa y se cobra solo']] : []),  // G162 (núcleo)
-      ['invitar', '🤝', 'Invita una barbería', K.regla('dias_referido') ? 'Gana ' + K.regla('dias_referido') + ' días de Premium' : 'Comparte la app'],
+      ['invitar', '🤝', 'Invita ' + K.t('un_negocio'), K.regla('dias_referido') ? 'Gana ' + K.regla('dias_referido') + ' días de Premium' : 'Comparte la app'],
       ['plan', '💎', 'Mi plan', premium() ? '⭐ Premium' : 'Free · Hazte Premium'],
       ...(bar().modulos ? [['modulos', '🧩', 'Módulos', premium() ? 'Incluidos + nuevos con -20%' : 'Activa solo lo que necesitas']] : []),
       ['respaldo', '💾', 'Respaldo', 'Descarga todo en Excel'],
@@ -769,12 +770,12 @@
       ['perfil', '👤', 'Mi cuenta', 'Foto, clave, notificaciones'],
       ['soporte', '🛟', 'Soporte CodeFix', 'Escríbenos']
     ] : [
-      ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada corte y tu descanso'],
-      ['caja', '💵', 'Mi caja', 'Tus cortes'],
-      ['estadisticas', '📊', 'Mis estadísticas', 'Tus cortes y clientes'],
+      ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada ' + K.t('corte') + ' y tu descanso'],
+      ['caja', '💵', 'Mi caja', 'Tus ' + K.t('cortes')],
+      ['estadisticas', '📊', 'Mis estadísticas', 'Tus ' + K.t('cortes') + ' y clientes'],
       ['milink', '🔳', 'Mi link y QR', 'Tus clientes te reservan directo'],
-      ...[['portafolio', '🖼️', 'Portafolio', 'Sube fotos de tus cortes'], ['productos', '🛍️', 'Productos', 'Vende en tu caja'],
-        ['giftcards', '🎁', 'Gift cards', 'Canjear un código'], ['membresias', '🔁', 'Membresías', 'Marcar un corte']].filter((i) => tiene(MOD53[i[0]][0])),
+      ...[['portafolio', '🖼️', 'Portafolio', 'Sube fotos de tus ' + K.t('cortes')], ['productos', '🛍️', 'Productos', 'Vende en tu caja'],
+        ['giftcards', '🎁', 'Gift cards', 'Canjear un código'], ['membresias', '🔁', 'Membresías', 'Marcar ' + K.t('un_corte')]].filter((i) => tiene(MOD53[i[0]][0])),
       ['volver', '👋', 'Clientes que no vuelven', 'Escríbeles en 1 toque'],
       ['perfil', '👤', 'Mi cuenta', 'Foto, clave, notificaciones'],
       ['soporte', '🛟', 'Soporte CodeFix', 'Escríbenos']
@@ -782,13 +783,13 @@
     // Menú Más común del núcleo (CFX_MENU): lista por grupos; cada sección se abre en una hoja desde abajo (seccion()).
     // Mi cuenta (perfil) y Soporte ya vienen en el menú común (Configuración y Cuenta y ayuda).
     // G168 · #4: grupos claros (nada cae en "Tu trabajo", que es del barbero) y en orden: barbería → ventas → vender más → plan → configuración.
-    const G = dueno() ? { negocio: 'Tu barbería', misredes: 'Tu barbería', horario: 'Tu barbería', tiempos: 'Tu barbería', servicios: 'Tu barbería', equipo: 'Tu barbería',
-      enlace: 'Tu barbería', portafolio: 'Tu barbería',
+    const G = dueno() ? { negocio: K.t('Tu_negocio'), misredes: K.t('Tu_negocio'), horario: K.t('Tu_negocio'), tiempos: K.t('Tu_negocio'), servicios: K.t('Tu_negocio'), equipo: K.t('Tu_negocio'),
+      enlace: K.t('Tu_negocio'), portafolio: K.t('Tu_negocio'),
       caja: 'Ventas y clientes', boleta: 'Ventas y clientes', links: 'Ventas y clientes', productos: 'Ventas y clientes', giftcards: 'Ventas y clientes', membresias: 'Ventas y clientes',
       recurrentes: 'Ventas y clientes', estadisticas: 'Ventas y clientes', resumen: 'Ventas y clientes', volver: 'Ventas y clientes', calificaciones: 'Ventas y clientes',
       ofertas: 'Vender más', promos: 'Vender más', redes: 'Vender más', estudio: 'Vender más',
       plan: 'Tu plan', modulos: 'Tu plan', invitar: 'Tu plan', verificar: 'Tu plan', respaldo: 'Configuración' } : {};
-    const ORDEN_G = ['Tu barbería', 'Ventas y clientes', 'Vender más', 'Tu trabajo', 'Tu plan', 'Configuración'];
+    const ORDEN_G = [K.t('Tu_negocio'), 'Ventas y clientes', 'Vender más', 'Tu trabajo', 'Tu plan', 'Configuración'];
     const pos = (i) => { const k = ORDEN_G.indexOf(G[i[0]] || 'Tu trabajo'); return k < 0 ? ORDEN_G.length : k; };
     const K2 = { plan: 'premium', invitar: 'invitar' };
     const L = items.filter((i) => i[0] !== 'perfil' && i[0] !== 'soporte').map((i, n) => [i, n]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map((x) => x[0]).map((i) => ({ k: K2[i[0]] || i[0], ico: i[1], t: i[2], d: i[3], grupo: G[i[0]] || 'Tu trabajo', accion: () => abrirSeccion(i[0]) }))
@@ -849,7 +850,7 @@
           .concat(((await K.rpc('productos_lista').catch(() => [])) || []).filter((x) => x.activo && x.precio != null).map((x) => ({ clave: 'p:' + x.id, nombre: x.nombre, precio: x.precio, tipo: 'producto' }))) }),
       milink: () => P.compartir({ el: seccion('🔳 Mi link y QR'), link: K.linkBarberia(bar().codigo, yo.id), archivo: 'qr-' + primerNombre(yo.nombre),
         texto: 'Con este link o QR tus clientes reservan <b>directo contigo</b> en ' + esc(bar().nombre) + ' (sin cuenta o con su cuenta).',
-        mensaje: '💈 Reserva tu hora conmigo en ' + bar().nombre, redes: { rpc: K.rpc, persona: true } }), plan: () => P.plan(seccion('💎 Mi plan')),
+        mensaje: K.t('emoji') + ' Reserva tu hora conmigo en ' + bar().nombre, redes: { rpc: K.rpc, persona: true } }), plan: () => P.plan(seccion('💎 Mi plan')),
       perfil: () => window.CFX_PERFIL.abrir() };
     if (F[s]) F[s]();
   }
@@ -907,7 +908,7 @@
 
   function nuevaCuenta(tipo, despues) {
     const esBarbero = tipo === 'barber';
-    const h = C.hoja('<h2>' + (esBarbero ? '💈 Nuevo barbero' : '👤 Nuevo cliente') + '</h2>' +
+    const h = C.hoja('<h2>' + (esBarbero ? K.t('emoji') + ' ' + K.t('Nuevo_barbero') : '👤 Nuevo cliente') + '</h2>' +
       '<label>Nombre</label><input data-n maxlength="80" placeholder="Ej: Juan Pérez">' +
       '<label>WhatsApp</label><input data-t inputmode="tel" placeholder="+56 9 1234 5678">' +
       '<label>Correo <span class="opc">(con este entra a la app)</span></label><input data-e type="email" inputmode="email" placeholder="correo@ejemplo.cl">' +
@@ -934,28 +935,31 @@
     h.q('[data-c]').onclick = () => C.copiar(msg);
   }
 
+  // 🌿 Spa: observaciones del cliente (alergias, contraindicaciones) = el campo notas de siempre, destacado para la terapeuta.
+  function obsCliente(t) { return '<div class="card" style="margin:0 0 10px;padding:10px 12px;border-color:var(--warn, #c98a1b);background:color-mix(in srgb, var(--warn, #c98a1b) 10%, var(--card))">' +
+    '<b>🩺 Observaciones</b><div style="white-space:pre-line;margin-top:4px">' + esc(t) + '</div></div>'; }
   function fichaCliente(c) {
     const inv = c.invitado;
     const h = C.hoja('<h2>' + C.avatar(c, 'sm' + (c.premium ? ' premium' : '')) + ' ' + esc(c.nombre || 'Cliente') + (c.premium ? ' <span class="pill oro">⭐ Premium</span>' : '') +
       (inv ? ' <span class="pill">sin cuenta</span>' : '') + '</h2>' +
-      (c.nota ? '<div style="margin-bottom:8px">' + estrellas(c.nota) + ' <span class="muted chico">promedio de ' + c.nota.total + ' calificación(es) de tu barbería</span></div>' : '') +
+      (c.nota ? '<div style="margin-bottom:8px">' + estrellas(c.nota) + ' <span class="muted chico">promedio de ' + c.nota.total + ' calificación(es) de ' + K.t('tu_negocio') + '</span></div>' : '') +
       alertaNegra(c.lista_negra) +
       (inv ? '<p class="muted chico" style="margin-top:0">Reservó sin cuenta desde tu link o QR. Si se crea la cuenta con este WhatsApp, su historial pasa a su cuenta.</p>' :
         '<div class="det-fila"><span>📶 Conexión</span><b>' + C.conexion(c.last_seen).txt + '</b></div>' +
         (!c.last_seen ? '<p class="muted chico" style="margin:4px 0">Aún no entra a la app: reenvíale su acceso con "Restablecer clave".</p>' : '')) +
       (c.telefono ? '<div class="det-fila"><span>📱 WhatsApp</span><b>' + esc(c.telefono) + '</b></div>' : '') +
       '<div class="det-fila"><span>Visitas</span><b>' + c.visitas + '</b></div><div class="det-fila"><span>No vino</span><b>' + c.no_vino + '</b></div>' +
-      (c.ultimo_barbero ? '<div class="det-fila"><span>✂️ Último corte</span><b>con ' + esc(c.ultimo_barbero) + ' · ' + C.cuando(c.ultimo_corte) + '</b></div>' : '') +
-      (c.habitual ? '<div class="det-fila"><span>💈 Barbero habitual</span><b>' + esc(c.habitual) + ' (' + c.habitual_veces + ' corte' + (c.habitual_veces === 1 ? '' : 's') + ')</b></div>' : '') +
+      (c.ultimo_barbero ? '<div class="det-fila"><span>' + K.t('tijera') + ' ' + K.t('Ultimo_corte') + '</span><b>con ' + esc(c.ultimo_barbero) + ' · ' + C.cuando(c.ultimo_corte) + '</b></div>' : '') +
+      (c.habitual ? '<div class="det-fila"><span>' + K.t('emoji') + ' ' + K.t('Barbero') + ' habitual</span><b>' + esc(c.habitual) + ' (' + c.habitual_veces + ' ' + (c.habitual_veces === 1 ? K.t('corte') : K.t('cortes')) + ')</b></div>' : '') +
       (c.creado_por ? '<div class="det-fila"><span>👤 Creado por</span><b>' + esc(c.creado_por) + ' · ' + P.fechaCorta(c.created_at) + '</b></div>' : '') +
       (c.proxima ? '<div class="det-fila"><span>Próxima hora</span><b>' + C.cuando(c.proxima) + '</b></div>' : '') +
       (c.email ? '<div class="det-fila"><span>Correo</span><b>' + esc(c.email) + '</b></div>' : '') +
       (c.cumple ? '<div class="det-fila"><span>🎂 Cumpleaños</span><b>' + esc(c.cumple.slice(8) + '/' + c.cumple.slice(5, 7)) + '</b></div>' : '') +
       (dueno() && !inv ? '<label>WhatsApp</label><input data-t inputmode="tel" value="' + esc(c.telefono || '') + '">' +
-        '<label>Notas <span class="opc">(solo las ve el equipo)</span></label><textarea data-notas maxlength="400" placeholder="Ej: Corte 2 al costado, le gusta la barba corta">' + esc(c.notas || '') + '</textarea>' +
+        (K.rubro === 'spa' ? '<label>🩺 Observaciones <span class="opc">(alergias, contraindicaciones, preferencias · solo las ve el equipo)</span></label>' : '<label>Notas <span class="opc">(solo las ve el equipo)</span></label>') + '<textarea data-notas maxlength="400" placeholder="' + (K.rubro === 'spa' ? 'Ej: alergia al látex y a frutos secos · embarazo · hipertensión · prefiere presión suave' : 'Ej: Corte 2 al costado, le gusta la barba corta') + '">' + esc(c.notas || '') + '</textarea>' +
         '<label>Saldo a favor</label><input data-saldo type="number" min="0" value="' + (c.saldo || 0) + '">' +
         '<label class="check"><input type="checkbox" data-bloq' + (c.bloqueado ? ' checked' : '') + '> Bloquear para reservar desde su cuenta</label>' +
-        '<div class="btns"><button data-g>Guardar</button></div>' : (c.notas ? '<p class="muted">📝 ' + esc(c.notas) + '</p>' : '')) +
+        '<div class="btns"><button data-g>Guardar</button></div>' : (c.notas ? (K.rubro === 'spa' ? obsCliente(c.notas) : '<p class="muted">📝 ' + esc(c.notas) + '</p>') : '')) +
       '<div class="btns">' + (!inv ? '<button class="gris" data-chat>💬 Escribir</button>' : '') + '<button class="gris" data-hora>📅 Agendar hora</button>' +
       (c.telefono ? '<a class="btn wsp" target="_blank" rel="noopener" href="' + C.wa(c.telefono, 'Hola ' + (c.nombre || '').split(' ')[0] + ' 👋') + '">WhatsApp</a>' : '') +
       (dueno() && !inv ? '<button class="gris" data-clave>🔑 Restablecer clave</button><button class="danger" data-eliminar>🗑️ Eliminar</button>' : '') + '</div>');
@@ -981,25 +985,25 @@
 
   /* ----- Equipo ----- */
   async function secEquipo() {
-    const z = seccion('💈 Mi equipo');
+    const z = seccion(K.t('emoji') + ' Mi equipo');
     await cargarBarberia();
     const lim = K.limite('barberos', premium());
-    z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + B.barberos.length + ' / ' + lim + ' barberos</b><div class="muted chico">Contándote a ti' + (premium() ? '' : ' · Premium: hasta ' + K.limite('barberos', true)) + '</div></div>' +
-      '<button id="bNuevoBar">+ Nuevo barbero</button></div></div><div class="card"><ul class="list">' + B.barberos.map((b) =>
+    z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + B.barberos.length + ' / ' + lim + ' ' + K.t('barberos') + '</b><div class="muted chico">Contándote a ti' + (premium() ? '' : ' · Premium: hasta ' + K.limite('barberos', true)) + '</div></div>' +
+      '<button id="bNuevoBar">+ ' + K.t('Nuevo_barbero') + '</button></div></div><div class="card"><ul class="list">' + B.barberos.map((b) =>
         '<li class="tap" data-b="' + b.id + '">' + C.avatar(b) + '<div class="grow"><b>' + esc(b.nombre) + (b.es_dueno ? ' <span class="pill">Dueño</span>' : '') + (b.activo ? '' : ' <span class="pill bad">inactivo</span>') + '</b>' +
         '<div class="sub">' + (!b.activo ? '⚪ Inactivo' : b.agenda_abierta ? '🟢 Agenda abierta' : '🔴 Agenda llena') + (b.id === yo.id ? '' : ' · ' + C.conexion(b.last_seen).txt) +
         (b.descripcion ? ' · ' + esc(b.descripcion) : '') + '</div></div><span>›</span></li>').join('') + '</ul></div>' +
-      '<div class="card"><h2>🔐 Permisos del equipo</h2><p class="muted chico" style="margin-top:-6px">Tus barberos ven su agenda, aprueban los abonos de sus clientes y ven la cantidad de cortes. ' +
+      '<div class="card"><h2>🔐 Permisos del equipo</h2><p class="muted chico" style="margin-top:-6px">Tus ' + K.t('barberos') + ' ven su agenda, aprueban los abonos de sus clientes y ven la cantidad de ' + K.t('cortes') + '. ' +
       'No ven precios ni montos, ni pueden cambiar links de pago, perfil o plan.</p>' +
       '<label class="check" style="margin-top:0"><input type="checkbox" id="chkCrean"' + (bar().barberos_crean_clientes !== false ? ' checked' : '') + '> ' +
-      '<span><b>Mis barberos pueden crear clientes</b><br><span class="muted chico">Los clientes son de toda la barbería y en su ficha queda quién lo creó.</span></span></label></div>' +
-      '<p class="muted chico">Cada barbero entra con su cuenta y ve solo el detalle de sus horas; las de los demás le aparecen como "Ocupado". Tú ves todo.</p>';
+      '<span><b>Mis ' + K.t('barberos') + ' pueden crear clientes</b><br><span class="muted chico">Los clientes son de ' + K.t('todo_negocio') + ' y en su ficha queda quién lo creó.</span></span></label></div>' +
+      '<p class="muted chico">Cada ' + K.t('barbero') + ' entra con su cuenta y ve solo el detalle de sus horas; las de los demás le aparecen como "Ocupado". Tú ves todo.</p>';
     $('chkCrean').onchange = async (e) => {
       try { yo = await K.rpc('guardar_barberia', { p: { barberos_crean_clientes: e.target.checked } }); C.toast('✅ Guardado'); }
       catch (err) { C.toast('⚠️ ' + err.message); e.target.checked = !e.target.checked; }
     };
     $('bNuevoBar').onclick = () => {
-      if (B.barberos.length >= lim) return premium() ? C.toast('Llegaste al máximo de barberos') : P.upsell('Hasta ' + K.limite('barberos', true) + ' barberos');
+      if (B.barberos.length >= lim) return premium() ? C.toast('Llegaste al máximo de ' + K.t('barberos')) : P.upsell('Hasta ' + K.limite('barberos', true) + ' ' + K.t('barberos'));
       nuevaCuenta('barber', secEquipo);
     };
     z.querySelectorAll('[data-b]').forEach((li) => li.onclick = () => fichaBarbero(barbero(li.dataset.b)));
@@ -1015,7 +1019,7 @@
       '<div class="btns"><button class="gris small" data-foto>📷 Foto</button></div></div>' +
       '<label class="check"><input type="checkbox" data-agenda' + (b.agenda_abierta ? ' checked' : '') + '> Agenda abierta a clientes <span class="muted chico">(desmarca = agenda llena)</span></label>' +
       (!esYo ? '<label class="check"><input type="checkbox" data-act' + (b.activo ? ' checked' : '') + '> Activo (si lo desactivas, no aparece para reservar)</label>' : '') +
-      '<div id="eHorario"><label class="check"><input type="checkbox" data-hp' + (propio ? ' checked' : '') + '> Horario propio (si no, usa el de la barbería)</label><div data-hz class="' + (propio ? '' : 'hidden') + '"></div></div>' +
+      '<div id="eHorario"><label class="check"><input type="checkbox" data-hp' + (propio ? ' checked' : '') + '> Horario propio (si no, usa el ' + K.t('del_negocio') + ')</label><div data-hz class="' + (propio ? '' : 'hidden') + '"></div></div>' +
       '<div class="btns"><button data-g>Guardar</button>' + (!esYo ? '<button class="gris" data-chat>💬 Escribir</button><button class="gris" data-clave>🔑 Restablecer clave</button>' +
         '<button class="danger" data-eliminar>🗑️ Eliminar</button>' : '') + '</div>');
     let foto;
@@ -1023,8 +1027,8 @@
     const leerH = editorHorario(hz, b.horario || bar().horario);
     h.q('[data-hp]').onchange = (e) => hz.classList.toggle('hidden', !e.target.checked);
     h.q('[data-foto]').onclick = async () => { foto = await C.elegirImagen(220, 0.75); if (foto) C.toast('📷 Foto lista, toca Guardar'); };
-    if (!tiene('editar_barberos') && !esYo) { P.bloquear(h.q('#ePerfil'), 'Editar el perfil de tus barberos'); }
-    if (!tiene('horario_barbero')) P.bloquear(h.q('#eHorario'), 'Horario propio por barbero');
+    if (!tiene('editar_barberos') && !esYo) { P.bloquear(h.q('#ePerfil'), 'Editar el perfil de tus ' + K.t('barberos')); }
+    if (!tiene('horario_barbero')) P.bloquear(h.q('#eHorario'), 'Horario propio por ' + K.t('barbero'));
     h.q('[data-g]').onclick = (ev) => C.accion(ev.target, async () => {
       const p = {};
       if (h.q('[data-act]')) p.activo = h.q('[data-act]').checked;
@@ -1104,18 +1108,18 @@
 
   /* ----- Servicios ----- */
   async function secServicios() {
-    const z = seccion('✂️ Servicios y precios');
+    const z = seccion(K.t('tijera') + ' Servicios y precios');
     await cargarBarberia();
     const lim = K.limite('servicios', premium());
     z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + B.servicios.length + ' / ' + (lim >= 100 ? '∞' : lim) + ' servicios</b>' + (window.CFX_TIPO ? ' ' + CFX_TIPO.chip('servicio') : '') + '<div class="muted chico">Los clientes los ven con precio y duración</div></div>' +
       '<button id="bNuevoSer">+ Nuevo</button></div>' +
-      '<p class="muted chico" style="margin:8px 0 0">Vienen los cortes más pedidos: toca ✏️ para cambiar el precio u ocultarlo.</p>' +
+      '<p class="muted chico" style="margin:8px 0 0">Vienen ' + (K.rubro === 'spa' ? 'los servicios' : 'los cortes') + ' más pedidos: toca ✏️ para cambiar el precio u ocultarlo.</p>' +
       '<div class="btns"><button class="gris" id="bFabSer">✨ Servicios de fábrica</button></div></div>' + (B.servicios.length ? '<div id="fxSer"></div><div id="lSer">' + B.servicios.map((s, i) =>
-        '<div class="serv"' + fxA({ vis: s.visible ? 'si' : 'no', cat: s.categoria || '', nombre: s.nombre, precio: s.precio || 0, barato: s.precio || 0 }) + ' style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : '✂️') + '</span>' +
+        '<div class="serv"' + fxA({ vis: s.visible ? 'si' : 'no', cat: s.categoria || '', nombre: s.nombre, precio: s.precio || 0, barato: s.precio || 0 }) + ' style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : K.t('tijera')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + (s.visible ? '' : ' <span class="pill">oculto</span>') + '</b><span class="sub muted">' + s.duracion + ' min' + (s.categoria ? ' · ' + esc(s.categoria) : '') +
         (s.barberos && s.barberos.length ? ' · solo ' + s.barberos.map((id) => (barbero(id) || {}).nombre || '').join(', ') : '') + '</span></div>' +
         '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><div class="orden"><button class="gris" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button> <button class="gris" data-ed="' + s.id + '">✏️</button></div></div></div>').join('') + '</div>'
-      : '<div class="card empty"><span class="ico">✂️</span>Agrega tu primer servicio: corte, barba, cejas…</div>');
+      : '<div class="card empty"><span class="ico">' + K.t('tijera') + '</span>Agrega tu primer servicio: ' + (K.rubro === 'spa' ? 'masaje, facial, manicure…' : 'corte, barba, cejas…') + '</div>');
     fxMontar($('fxSer'), $('lSer'), '.serv', { buscar: 'Buscar servicio…', clave: 'bb-servicios', vacio: 'Ningún servicio coincide',
       grupos: [{ k: 'vis', t: 'Clientes', op: [['si', 'Visible'], ['no', 'Oculto']] }, { k: 'cat', t: 'Categoría', auto: true }],
       orden: [['', 'Como los ordenaste'], ['az', 'A–Z'], ['precio', 'Mayor precio'], ['barato', 'Menor precio', 'asc']] });
@@ -1127,7 +1131,9 @@
         cols: [{ k: 'nombre', t: 'Nombre', req: true, max: 60, al: /^(servicio|corte)/ }, { k: 'precio', t: 'Precio', tipo: 'plata', req: true, tope: 1000000, al: /^valor/ },
           { k: 'duracion', t: 'Duración (min)', tipo: 'entero', req: true, tope: 480, al: /^(duracion|minutos|tiempo)/, ayuda: 'minutos, entre 5 y 480' },
           { k: 'categoria', t: 'Categoría', max: 30, al: /^tipo/ }, { k: 'descripcion', t: 'Descripción', max: 200, al: /^detalle/ }, { k: 'visible', t: 'Visible', tipo: 'si_no', ayuda: 'sí = lo ven tus clientes' }],
-        ejemplos: [{ nombre: 'Corte clásico', precio: 10000, duracion: 30, categoria: 'Cortes', descripcion: 'Tijera y máquina', visible: 'sí' },
+        ejemplos: K.rubro === 'spa' ? [{ nombre: 'Masaje relajante 60 min', precio: 35000, duracion: 60, categoria: 'Masajes', descripcion: 'Aceites tibios y aromaterapia', visible: 'sí' },
+          { nombre: 'Limpieza facial profunda', precio: 32000, duracion: 60, categoria: 'Faciales y estética', visible: 'sí' }, { nombre: 'Manicure tradicional', precio: 12000, duracion: 40, categoria: 'Uñas', visible: 'sí' }]
+          : [{ nombre: 'Corte clásico', precio: 10000, duracion: 30, categoria: 'Cortes', descripcion: 'Tijera y máquina', visible: 'sí' },
           { nombre: 'Degradado (fade)', precio: 12000, duracion: 40, categoria: 'Cortes', visible: 'sí' }, { nombre: 'Perfilado de barba', precio: 6000, duracion: 20, categoria: 'Barba', visible: 'sí' },
           { nombre: 'Corte + barba', precio: 15000, duracion: 50, categoria: 'Combos', visible: 'sí' }],
         existe: (f) => B.servicios.some((s) => mismo(s.nombre, f.nombre)),
@@ -1168,8 +1174,8 @@
 
   function editarServicio(s) {
     const durs = [15, 30, 45, 60, 90, 120];
-    const h = C.hoja('<h2>' + (s ? '✏️ Editar servicio' : '✂️ Nuevo servicio') + '</h2>' +
-      '<label>Nombre</label><input data-n maxlength="60" placeholder="Ej: Corte + barba" value="' + esc(s ? s.nombre : '') + '">' +
+    const h = C.hoja('<h2>' + (s ? '✏️ Editar servicio' : K.t('tijera') + ' Nuevo servicio') + '</h2>' +
+      '<label>Nombre</label><input data-n maxlength="60" placeholder="' + (K.rubro === 'spa' ? 'Ej: Masaje relajante 60 min' : 'Ej: Corte + barba') + '" value="' + esc(s ? s.nombre : '') + '">' +
       '<label>Precio</label><input data-p type="number" inputmode="numeric" min="0" placeholder="$" value="' + (s ? s.precio : '') + '">' +
       '<label>Duración</label><div class="durs">' + durs.map((d) => '<button type="button" class="chip" data-dur="' + d + '">' + d + ' min</button>').join('') + '</div>' +
       '<input data-d type="number" min="5" max="480" step="5" value="' + (s ? s.duracion : 30) + '" style="margin-top:8px">' +
@@ -1184,7 +1190,7 @@
     let foto;
     h.qa('[data-dur]').forEach((b) => b.onclick = () => { h.q('[data-d]').value = b.dataset.dur; });
     if (!tiene('fotos_servicios')) P.bloquear(h.q('[data-foto]'), 'Fotos de servicios');
-    if (!tiene('servicios_barbero') && h.q('#sBarb')) P.bloquear(h.q('#sBarb'), 'Qué barbero hace cada servicio');
+    if (!tiene('servicios_barbero') && h.q('#sBarb')) P.bloquear(h.q('#sBarb'), 'Qué ' + K.t('barbero') + ' hace cada servicio');
     h.q('[data-foto]').onclick = async () => { foto = await C.elegirImagen('vitrina'); if (foto) C.toast('📷 Foto lista'); };
     h.q('[data-g]').onclick = (ev) => C.accion(ev.target, async () => {
       const p = { id: s ? s.id : '', nombre: h.q('[data-n]').value, precio: +h.q('[data-p]').value || 0, duracion: +h.q('[data-d]').value,
@@ -1210,7 +1216,7 @@
         '<div class="card ' + (o.vip ? 'oro-marco' : '') + '"><h2><span class="grow">' + (o.vip ? '⭐ ' : '') + esc(o.titulo) + '</span>' + (o.activa ? '<span class="pill ok">activa</span>' : '<span class="pill">pausada</span>') + '</h2>' +
         (o.detalle ? '<p style="margin:0;white-space:pre-line">' + esc(o.detalle) + '</p>' : '') + (o.precio ? '<p><b>' + esc(o.precio) + '</b></p>' : '') +
         (o.hasta ? '<p class="muted chico">Hasta el ' + esc(o.hasta) + '</p>' : '') + '<div class="btns"><button class="small gris" data-ed="' + o.id + '">✏️ Editar</button></div></div>').join('')
-      : '<div class="card empty"><span class="ico">🏷️</span>Crea una oferta: "Corte + barba a $12.000 los martes".</div>');
+      : '<div class="card empty"><span class="ico">🏷️</span>Crea una oferta: "' + (K.rubro === 'spa' ? 'Masaje + facial a $45.000 los martes' : 'Corte + barba a $12.000 los martes') + '".</div>');
     $('bNuevaOf').onclick = () => { if (activas >= K.limite('ofertas', premium())) return premium() ? C.toast('Llegaste al máximo de ofertas activas') : P.upsell('Más ofertas activas'); editarOferta(null); };
     z.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => editarOferta(B.ofertas.find((o) => o.id === b.dataset.ed)));
   }
@@ -1244,7 +1250,7 @@
   async function secEstadisticas() {
     const z = seccion(dueno() ? '📊 Estadísticas' : '📊 Mis estadísticas');
     if (!tiene('estadisticas')) {
-      z.innerHTML = '<div class="card plata" id="upEst"><h2>📊 Estadísticas</h2><p class="muted">Ventas y cortes por barbero, servicios más pedidos, mejores clientes, horas y días con más movimiento.</p>' +
+      z.innerHTML = '<div class="card plata" id="upEst"><h2>📊 Estadísticas</h2><p class="muted">Ventas y ' + K.t('cortes') + ' por ' + K.t('barbero') + ', servicios más pedidos, mejores clientes, horas y días con más movimiento.</p>' +
         '<div class="barras">' + ['10:00', '12:00', '18:00', '19:00'].map((h, i) => '<div class="b"><span>' + h + '</span><span class="t"><i style="width:' + [40, 65, 90, 75][i] + '%"></i></span><span>—</span></div>').join('') + '</div></div>';
       $('upEst').onclick = () => P.upsell('Estadísticas');
       return;
@@ -1269,10 +1275,10 @@
     const pl = dueno();
     $('estZona').innerHTML = '<div class="stats">' + (pl ? '<div class="card"><small>Ventas</small><b>' + C.plata(tot('ventas')) + '</b></div>' : '') + '<div class="card"><small>Atendidas</small><b>' + tot('atendidas') + '</b></div>' +
       '<div class="card"><small>No vino</small><b style="color:var(--bad)">' + tot('no_vino') + '</b></div>' + (pl ? '<div class="card"><small>Abonos</small><b>' + C.plata(tot('abonos')) + '</b></div>' : '') + '</div>' +
-      '<div class="card"><h2>💈 Por barbero</h2><div class="scroll-x"><table class="tabla"><tr><th>Barbero</th><th class="n">Cortes</th><th class="n">No vino</th>' + (pl ? '<th class="n">Ventas</th><th class="n">Su parte</th>' : '') + '</tr>' +
+      '<div class="card"><h2>' + K.t('emoji') + ' Por ' + K.t('barbero') + '</h2><div class="scroll-x"><table class="tabla"><tr><th>' + K.t('Barbero') + '</th><th class="n">' + K.t('Cortes') + '</th><th class="n">No vino</th>' + (pl ? '<th class="n">Ventas</th><th class="n">Su parte</th>' : '') + '</tr>' +
       e.por_barbero.map((b) => '<tr><td>' + esc(b.nombre) + '</td><td class="n">' + b.atendidas + '</td><td class="n">' + b.no_vino + '</td>' +
         (pl ? '<td class="n">' + C.plata(b.ventas) + '</td><td class="n">' + C.plata(b.id === bar().owner_id ? b.ventas : Math.round((b.ventas - b.propinas) * com / 100) + +b.propinas) + '</td>' : '') + '</tr>').join('') + '</table></div></div>' +
-      '<div class="card"><h2>✂️ Servicios más pedidos</h2>' + (e.servicios.length ? '<div class="barras">' + e.servicios.map((s) => '<div class="b"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.nombre) + '</span><span class="t"><i style="width:' + Math.round(s.veces / e.servicios[0].veces * 100) + '%"></i></span><span>' + s.veces + '</span></div>').join('') + '</div>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
+      '<div class="card"><h2>' + K.t('tijera') + ' Servicios más pedidos</h2>' + (e.servicios.length ? '<div class="barras">' + e.servicios.map((s) => '<div class="b"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.nombre) + '</span><span class="t"><i style="width:' + Math.round(s.veces / e.servicios[0].veces * 100) + '%"></i></span><span>' + s.veces + '</span></div>').join('') + '</div>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
       '<div class="card"><h2>🏆 Mejores clientes</h2>' + (e.clientes.length ? '<ul class="list">' + e.clientes.map((c, i) => '<li><b style="width:22px">' + (i + 1) + '</b><span class="grow">' + esc(c.nombre || 'Cliente') + '</span><span class="muted">' + c.visitas + ' visitas' + (pl ? ' · ' + C.plata(c.total) : '') + '</span></li>').join('') + '</ul>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
       '<div class="card"><h2>🕐 Horas más pedidas</h2>' + barras(e.horas, (k) => C.pad(k) + ':00') + '</div>' +
       '<div class="card"><h2>📆 Días más pedidos</h2>' + barras(e.dias, (k) => C.DIAS[k - 1]) + '</div>';
@@ -1280,31 +1286,31 @@
 
   /* ----- Perfil de la barbería (dueño) ----- */
   async function secNegocio() {
-    const z = seccion('🏪 Perfil de la barbería');
+    const z = seccion('🏪 Perfil ' + K.t('del_negocio'));
     yo = await K.refrescar() || yo;
     const b = bar();
     const colores = tiene('colores');
     z.innerHTML =
       '<div class="card"><h2>🏪 Datos</h2><label>Nombre</label><input data-k="nombre" maxlength="80" value="' + esc(b.nombre) + '">' +
       '<label>Dirección <span class="opc">(opcional)</span></label><input data-k="direccion" maxlength="160" value="' + esc(b.direccion || '') + '">' +
-      '<label>WhatsApp de la barbería <span class="opc">(lo ven tus clientes y aquí llegan los "olvidé mi clave")</span></label><input data-k="whatsapp" inputmode="tel" value="' + esc(b.whatsapp || '') + '">' +
-      '<label>Mensaje de bienvenida <span class="opc">(sale en tu link y en la app de tus clientes)</span></label><input data-k="bienvenida" maxlength="300" placeholder="Ej: ¡Bienvenido a la familia! 💈" value="' + esc(b.bienvenida || '') + '">' +
-      '<label>Logo</label><div class="flex"><span class="av lg" id="aLogo" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : '💈') + '</span><button class="gris small" id="bLogo">📷 Cambiar logo</button>' +
+      '<label>WhatsApp ' + K.t('del_negocio') + ' <span class="opc">(lo ven tus clientes y aquí llegan los "olvidé mi clave")</span></label><input data-k="whatsapp" inputmode="tel" value="' + esc(b.whatsapp || '') + '">' +
+      '<label>Mensaje de bienvenida <span class="opc">(sale en tu link y en la app de tus clientes)</span></label><input data-k="bienvenida" maxlength="300" placeholder="Ej: ¡Bienvenido a la familia! ' + K.t('emoji') + '" value="' + esc(b.bienvenida || '') + '">' +
+      '<label>Logo</label><div class="flex"><span class="av lg" id="aLogo" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : K.t('emoji')) + '</span><button class="gris small" id="bLogo">📷 Cambiar logo</button>' +
       (b.logo ? '<button class="gris small" id="bSinLogo">Quitar</button>' : '') + '</div></div>' +
       '<div class="card" id="cPrem"><h2>🎨 Colores y portada</h2><label>Color de la app</label><div class="swatches" id="sw"></div>' +
       '<label>Portada <span class="opc">(foto grande en tu link y en el inicio de tus clientes)</span></label><div class="btns" style="margin-top:0"><button class="gris small" id="bPortada">🖼️ ' + (b.portada ? 'Cambiar' : 'Subir') + ' portada</button>' + (b.portada ? '<button class="gris small" id="bSinPortada">Quitar</button>' : '') + '</div></div>' +
-      '<div class="card" id="cCom"><h2>💈 Comisión y sellos</h2><div class="row"><div><label>Comisión barberos (%)</label><input data-k="comision" type="number" min="0" max="100" value="' + b.comision + '"></div>' +
-      '<div><label>Sellos para corte gratis</label><input data-k="sellos_meta" type="number" min="3" max="30" value="' + b.sellos_meta + '"></div></div></div>' +
+      '<div class="card" id="cCom"><h2>' + K.t('emoji') + ' Comisión y sellos</h2><div class="row"><div><label>Comisión ' + K.t('barberos') + ' (%)</label><input data-k="comision" type="number" min="0" max="100" value="' + b.comision + '"></div>' +
+      '<div><label>Sellos para ' + K.t('corte') + ' gratis</label><input data-k="sellos_meta" type="number" min="3" max="30" value="' + b.sellos_meta + '"></div></div></div>' +
       '<div class="card" id="cCumple"><h2>🎂 Regalo de cumpleaños</h2><p class="muted chico" style="margin-top:-6px">El día de su cumpleaños, a tus clientes con cuenta les llega este regalo (vale 7 días). Vacío = no se envía.</p>' +
-      '<input data-k="regalo_cumple" maxlength="120" placeholder="Ej: 20% de descuento en tu corte" value="' + esc(b.regalo_cumple || '') + '"></div>' +
+      '<input data-k="regalo_cumple" maxlength="120" placeholder="Ej: 20% de descuento en ' + K.t('tu_corte') + '" value="' + esc(b.regalo_cumple || '') + '"></div>' +
       // G53 ⭐ módulo Reseñas en Google
       '<div class="card" id="cResenas"><h2>⭐ Reseñas en Google</h2><p class="muted chico" style="margin-top:-6px">Si un cliente te pone 4 o 5 estrellas, le pedimos su reseña en Google con este link.</p>' +
       '<input data-k="google_resenas" inputmode="url" maxlength="300" placeholder="https://g.page/r/…/review" value="' + esc(b.google_resenas || '') + '">' +
-      '<p class="cfx-nota-btn">Dónde sale: Google Maps → tu barbería → "Pedir reseñas" → Compartir → copiar link.</p></div>' +
+      '<p class="cfx-nota-btn">Dónde sale: Google Maps → ' + K.t('tu_negocio') + ' → "Pedir reseñas" → Compartir → copiar link.</p></div>' +
       '<div class="btns"><button class="grande full" id="bGuardarAj">Guardar</button></div>';
     let logo, portada, color = b.color || '';
     $('bLogo').onclick = async () => { const f = await C.elegirImagen(160, 0.8); if (!f) return; logo = f; $('aLogo').style.cssText = C.fondo(f); $('aLogo').textContent = ''; };
-    if ($('bSinLogo')) $('bSinLogo').onclick = () => { logo = ''; $('aLogo').style.cssText = ''; $('aLogo').textContent = '💈'; };
+    if ($('bSinLogo')) $('bSinLogo').onclick = () => { logo = ''; $('aLogo').style.cssText = ''; $('aLogo').textContent = K.t('emoji'); };
     $('sw').innerHTML = C.COLORES.map(([n, c]) => '<button type="button" title="' + n + '" style="background:' + c + '" class="' + (c === color ? 'on' : '') + '" data-c="' + c + '"></button>').join('');
     $('sw').querySelectorAll('button').forEach((x) => x.onclick = () => { color = x.dataset.c; $('sw').querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === x)); C.aplicarColor(color); });
     $('bPortada').onclick = async () => { const f = await C.elegirImagen('portada'); if (f) { portada = f; C.toast('🖼️ Portada lista, toca Guardar'); } };
@@ -1338,12 +1344,12 @@
   // 🖼️ Portafolio: fotos de tus mejores cortes en tu link de reservas.
   async function secPortafolio() {
     const z = seccion('🖼️ Portafolio');
-    z.innerHTML = '<p class="muted">Sube fotos de tus mejores cortes: salen en tu link de reservas. Máximo 24.</p><div id="pfZona"><p class="muted">Cargando…</p></div>' +
+    z.innerHTML = '<p class="muted">' + (K.rubro === 'spa' ? 'Sube fotos de tus mejores trabajos (uñas, pestañas, maquillaje, tus salas): salen en tu link de reservas como «' + K.t('portafolio') + '». Máximo 24.' : 'Sube fotos de tus mejores ' + K.t('cortes') + ': salen en tu link de reservas. Máximo 24.') + '</p><div id="pfZona"><p class="muted">Cargando…</p></div>' +
       '<div class="btns"><button class="grande full" id="bPf">📷 Subir foto</button></div>';
     $('bPf').onclick = async () => {
       const f = await C.elegirImagen('vitrina');
       if (!f) return;
-      const t = await C.pedir('✂️ ¿Qué corte es?', { texto: 'Opcional: sale debajo de la foto.', placeholder: 'Ej: Degradado con barba', max: 60, si: 'Subir' });
+      const t = await C.pedir(K.t('tijera') + ' ¿Qué ' + K.t('corte') + ' es?', { texto: 'Opcional: sale debajo de la foto.', placeholder: 'Ej: Degradado con barba', max: 60, si: 'Subir' });
       if (t === null) return;
       await C.accion($('bPf'), () => K.rpc('portafolio_agregar', { p_foto: f, p_titulo: t }), '🖼️ Foto subida');
       secPortafolio();
@@ -1366,11 +1372,11 @@
     const z = seccion('🤖 WhatsApp e Instagram');
     const link = linkClientes(), n = bar().nombre;
     const T = [
-      ['💬 Respuesta rápida de WhatsApp', 'WhatsApp Business → Herramientas → Respuestas rápidas → + → atajo /reservar', '¡Hola! 💈 Reserva tu hora en ' + n + ' aquí, en 1 minuto y sin llamar: ' + link],
-      ['🌙 Mensaje de ausencia', 'WhatsApp Business → Herramientas → Mensaje de ausencia', '¡Hola! Ahora estamos atendiendo ✂️ Para no esperar, reserva tu hora directo aquí: ' + link],
-      ['👋 Mensaje de bienvenida', 'WhatsApp Business → Herramientas → Mensaje de bienvenida', '¡Bienvenido a ' + n + '! 💈 Mira horas libres y reserva aquí: ' + link],
-      ['📸 Bio de Instagram', 'Instagram → Editar perfil → Enlaces → Agregar enlace', '💈 ' + n + ' · Reserva tu hora 👇 ' + link],
-      ['📩 Respuesta a mensajes de Instagram', 'Instagram → Configuración → Herramientas para empresas → Respuestas guardadas', '¡Hola! 🙌 Reserva tu hora aquí y elige barbero y horario: ' + link]
+      ['💬 Respuesta rápida de WhatsApp', 'WhatsApp Business → Herramientas → Respuestas rápidas → + → atajo /reservar', '¡Hola! ' + K.t('emoji') + ' Reserva tu hora en ' + n + ' aquí, en 1 minuto y sin llamar: ' + link],
+      ['🌙 Mensaje de ausencia', 'WhatsApp Business → Herramientas → Mensaje de ausencia', '¡Hola! Ahora estamos atendiendo ' + K.t('tijera') + ' Para no esperar, reserva tu hora directo aquí: ' + link],
+      ['👋 Mensaje de bienvenida', 'WhatsApp Business → Herramientas → Mensaje de bienvenida', '¡Bienvenido a ' + n + '! ' + K.t('emoji') + ' Mira horas libres y reserva aquí: ' + link],
+      ['📸 Bio de Instagram', 'Instagram → Editar perfil → Enlaces → Agregar enlace', K.t('emoji') + ' ' + n + ' · Reserva tu hora 👇 ' + link],
+      ['📩 Respuesta a mensajes de Instagram', 'Instagram → Configuración → Herramientas para empresas → Respuestas guardadas', '¡Hola! 🙌 Reserva tu hora aquí y elige ' + K.t('barbero') + ' y horario: ' + link]
     ];
     z.innerHTML = '<p class="muted">Copia y pega estas respuestas: tus clientes reservan solos desde tus redes y tú no contestas uno por uno.</p>' +
       T.map(([t, d, x], i) => '<div class="card"><h2>' + t + '</h2><p class="muted chico" style="margin-top:-6px">' + esc(d) + '</p>' +
@@ -1443,7 +1449,7 @@
   // 🎁 Gift cards (dueño: vende · equipo: canjea con el código).
   async function secGiftcards() {
     const z = seccion('🎁 Gift cards');
-    z.innerHTML = '<div class="card"><h2>🔎 Canjear</h2><p class="muted chico" style="margin-top:-6px">El cliente te muestra su código. Descuenta lo que gastó: el corte anótalo en la caja solo por la diferencia (la plata entró al vender la gift card).</p>' +
+    z.innerHTML = '<div class="card"><h2>🔎 Canjear</h2><p class="muted chico" style="margin-top:-6px">El cliente te muestra su código. Descuenta lo que gastó: ' + K.t('el_corte') + (K.rubro === 'spa' ? ' anótala' : ' anótalo') + ' en la caja solo por la diferencia (la plata entró al vender la gift card).</p>' +
       '<div class="row"><div style="flex:2"><label>Código</label><input id="gcCod" maxlength="12" placeholder="GC1A2B3C" autocapitalize="characters"></div>' +
       '<div><label>Monto</label><input id="gcMon" type="number" inputmode="numeric" min="1" placeholder="$"></div></div>' +
       '<div class="btns"><button class="gris" id="bGcVer">Ver saldo</button><button id="bGcCanje">Descontar</button></div><div id="gcRes"></div></div>' +
@@ -1500,20 +1506,20 @@
   // 🔁 Membresías: plan mensual de cortes (dueño: crea y cobra · equipo: marca el corte usado).
   async function secMembresias() {
     const z = seccion('🔁 Membresías');
-    z.innerHTML = '<p class="muted">' + (dueno() ? 'Plan mensual por cliente (ej. 4 cortes al mes): plata segura cada mes. Al cobrar, entra a la caja.' : 'Cuando atiendas a un cliente con membresía, marca su corte.') + '</p>' +
+    z.innerHTML = '<p class="muted">' + (dueno() ? 'Plan mensual por cliente (ej. 4 ' + K.t('cortes') + ' al mes): plata segura cada mes. Al cobrar, entra a la caja.' : 'Cuando atiendas a un cliente con membresía, marca su ' + K.t('corte') + '.') + '</p>' +
       '<div id="mbZona"><p class="muted">Cargando…</p></div>' + (dueno() ? '<div class="btns"><button class="grande full" id="bMbNueva">+ Nueva membresía</button></div>' : '');
     if ($('bMbNueva')) $('bMbNueva').onclick = () => editarMembresia(null);
     let l = [];
     try { l = await K.rpc('membresia_lista'); } catch (e) { if ($('mbZona')) $('mbZona').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     if (!$('mbZona')) return;
     $('mbZona').innerHTML = l.length ? '<ul class="list">' + l.map((m) => '<li' + (m.vigente ? '' : ' style="opacity:.65"') + '><div class="grow"><b>' + esc(m.nombre) + '</b><div class="sub muted">' +
-      (m.vigente ? 'Quedan <b>' + m.quedan + '</b> de ' + m.cortes + ' este mes · hasta ' + P.fechaCorta(m.hasta) : '<span style="color:var(--bad)">' + (m.activa ? 'Vencida: cobra el mes' : 'Pausada') + '</span>') + autoTxt(m) + '</div></div>' +
-      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">✂️ Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
+      (m.vigente ? 'Quedan <b>' + m.quedan + '</b> de ' + m.cortes + (K.rubro === 'spa' ? ' sesiones' : '') + ' este mes · hasta ' + P.fechaCorta(m.hasta) : '<span style="color:var(--bad)">' + (m.activa ? 'Vencida: cobra el mes' : 'Pausada') + '</span>') + autoTxt(m) + '</div></div>' +
+      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">' + K.t('tijera') + ' Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
       : '<div class="card centro"><p>Aún no hay membresías.</p>' + (dueno() ? '<p class="muted chico">Ofrécela a tus clientes fijos: ellos ahorran y tú aseguras la plata del mes.</p>' : '') + '</div>';
     $('mbZona').querySelectorAll('[data-u]').forEach((b) => b.onclick = async () => {
       const m = l.find((x) => x.id === b.dataset.u);
-      if (!await C.confirmar('¿Marcar 1 corte de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: '✂️ Usar' })) return;
-      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), '✂️ Corte marcado');
+      if (!await C.confirmar('¿Marcar 1 ' + K.t('corte') + ' de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: K.t('tijera') + ' Usar' })) return;
+      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), (K.rubro === 'spa' ? '🌿 Sesión marcada' : K.t('tijera') + ' Corte marcado'));
       secMembresias();
     });
     $('mbZona').querySelectorAll('[data-e]').forEach((b) => b.onclick = () => editarMembresia(l.find((x) => x.id === b.dataset.e)));
@@ -1530,14 +1536,14 @@
       '<label>Cliente</label><input data-n maxlength="60" list="mbCli" placeholder="Nombre" value="' + esc(m ? m.nombre : '') + '"><datalist id="mbCli">' +
       (clientes || []).filter((c) => c.id).map((c) => '<option value="' + esc(c.nombre) + '">').join('') + '</datalist>' +
       '<label>WhatsApp <span class="opc">(opcional)</span></label><input data-t inputmode="tel" value="' + esc(m ? m.tel || '' : '') + '">' +
-      '<div class="row"><div><label>Cortes al mes</label><input data-c type="number" inputmode="numeric" min="1" max="31" value="' + (m ? m.cortes : 4) + '"></div>' +
+      '<div class="row"><div><label>' + K.t('Cortes') + ' al mes</label><input data-c type="number" inputmode="numeric" min="1" max="31" value="' + (m ? m.cortes : 4) + '"></div>' +
       '<div><label>Precio al mes</label><input data-p type="number" inputmode="numeric" min="0" value="' + (m ? m.precio : '') + '"></div></div>' +
       '<label>¿Cobrar ahora?</label><div class="seg" data-meses><button type="button" data-mes="0"' + (m && m.vigente ? ' class="on"' : '') + '>No</button><button type="button" data-mes="1"' + (m && m.vigente ? '' : ' class="on"') + '>1 mes</button><button type="button" data-mes="3">3 meses</button></div>' +
       '<label>¿Cómo pagó?</label>' + medioSeg() +
       (m ? '<label class="check"><input type="checkbox" data-a' + (m.activa ? ' checked' : '') + '> <span>Activa</span></label>' : '') +
       (m && m.auto ? '<div class="card" style="margin:10px 0">' + autoTxt(m) + '<p class="muted chico" style="margin:4px 0">Si cambias el precio o la pausas, se apaga y el cliente la vuelve a activar.</p><button type="button" class="small gris" data-noauto>Quitar pago automático</button></div>'
         : '<p class="muted chico">⚡ Con tu Mercado Pago conectado, el cliente puede pagarla sola cada mes desde su app (Inicio → Tu membresía).</p>') +
-      '<div class="btns"><button class="grande full" data-ok>Guardar</button></div><p class="cfx-nota-btn">Lo que cobres entra a la caja de hoy. Los cortes se reinician cada mes.</p>');
+      '<div class="btns"><button class="grande full" data-ok>Guardar</button></div><p class="cfx-nota-btn">Lo que cobres entra a la caja de hoy. ' + K.t('Los_cortes') + ' se reinician cada mes.</p>');
     medioOn(h);
     h.qa('[data-mes]').forEach((b) => b.onclick = () => h.qa('[data-mes]').forEach((x) => x.classList.toggle('on', x === b)));
     if (h.q('[data-noauto]')) h.q('[data-noauto]').onclick = async (ev) => {
@@ -1571,7 +1577,7 @@
       const d = await K.rpc('ocupacion', { p_desde: C.hoy(), p_hasta: C.sumarDias(C.hoy(), 365) });
       if (!$('lBloq')) return;
       $('lBloq').innerHTML = d.bloqueos.length ? '<ul class="list">' + d.bloqueos.map((k) => '<li><div class="grow"><b>' + esc(k.motivo || 'Bloqueado') + '</b><div class="sub">' + C.cuando(k.desde) + ' → ' + C.cuando(k.hasta) +
-        ' · ' + esc(k.barbero_id ? (barbero(k.barbero_id) || {}).nombre || '' : 'toda la barbería') + '</div></div><button class="small danger" data-del="' + k.id + '">Quitar</button></li>').join('') + '</ul>' : '<p class="muted">No hay fechas bloqueadas.</p>';
+        ' · ' + esc(k.barbero_id ? (barbero(k.barbero_id) || {}).nombre || '' : K.t('todo_negocio')) + '</div></div><button class="small danger" data-del="' + k.id + '">Quitar</button></li>').join('') + '</ul>' : '<p class="muted">No hay fechas bloqueadas.</p>';
       $('lBloq').querySelectorAll('[data-del]').forEach((x) => x.onclick = async () => { await borrarBloqueo(x.dataset.del); secHorario(); });
     } catch (e) { if ($('lBloq')) $('lBloq').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
   }
@@ -1588,10 +1594,10 @@
       'La siguiente hora libre parte justo cuando terminas: así no quedan huecos.</p>' +
       '<div class="row apila"><div><label>Descanso entre citas</label><select id="tDesc">' + opc([0, 5, 10, 15, 20, 25, 30, 45, 60], yo.descanso_min || 0, (v) => v ? v + ' min' : 'Sin descanso') + '</select></div>' +
       '<div><label>Mis horas parten cada</label><select id="tPaso">' + opc([10, 15, 20, 30, 45, 60, 75, 90, 120], yo.paso_min || 15, hm) + '</select></div></div></div>' +
-      '<div class="card"><h2>✂️ Cuánto me dura cada servicio</h2><p class="muted chico" style="margin-top:-6px">Déjalo vacío para usar la duración de la barbería.</p>' +
-      (B.servicios.length ? B.servicios.map((sv) => '<div class="det-fila" style="align-items:center"><span>' + esc(sv.nombre) + ' <span class="muted chico">(barbería: ' + sv.duracion + ' min)</span></span>' +
+      '<div class="card"><h2>' + K.t('tijera') + ' Cuánto me dura cada servicio</h2><p class="muted chico" style="margin-top:-6px">Déjalo vacío para usar la duración ' + K.t('del_negocio') + '.</p>' +
+      (B.servicios.length ? B.servicios.map((sv) => '<div class="det-fila" style="align-items:center"><span>' + esc(sv.nombre) + ' <span class="muted chico">(' + K.t('negocio') + ': ' + sv.duracion + ' min)</span></span>' +
         '<input data-sv="' + sv.id + '" type="number" inputmode="numeric" min="5" max="480" step="5" placeholder="' + sv.duracion + '" value="' + (dur[sv.id] || '') + '" style="width:96px;padding:8px"></div>').join('')
-        : '<p class="muted">La barbería aún no tiene servicios.</p>') + '</div>' +
+        : '<p class="muted">' + K.t('El_negocio') + ' aún no tiene servicios.</p>') + '</div>' +
       '<div class="card" id="tPrev"></div><div class="btns"><button class="grande full" id="bGuardarT">Guardar mis tiempos</button></div>';
     const leer = () => {
       const d = {};
@@ -1623,7 +1629,7 @@
     yo = await K.refrescar() || yo;
     const b = bar();
     z.innerHTML = '<div class="card"><h2>💳 Abono para reservar</h2><p class="muted chico" style="margin-top:-6px">Monto fijo para cualquier servicio. Va directo a ti y se descuenta del total. ' +
-      'Guarda dos links (ej. $4.000 y $8.000) y elige cuál está activo: el monto del abono es el del link activo. Solo tú los ves; tus barberos no.</p>' +
+      'Guarda dos links (ej. $4.000 y $8.000) y elige cuál está activo: el monto del abono es el del link activo. Solo tú los ves; tus ' + K.t('barberos') + ' no.</p>' +
       [1, 2].map((n) => {
         const pg = ((b.pagos || {})['p' + n]) || {};
         const act = ((b.pagos || {}).activo || 1) === n;
@@ -1645,7 +1651,9 @@
       '<label>Abono obligatorio si ya faltó 1 vez</label><input id="afAbono" type="number" inputmode="numeric" min="0" max="100000" placeholder="Ej: 5000" value="' + (((b.antifalta || {}).abono) || '') + '">' +
       '<label>No puede reservar solo desde la falta n.º</label><input id="afFaltas" type="number" inputmode="numeric" min="0" max="20" placeholder="Ej: 3" value="' + (((b.antifalta || {}).faltas) || '') + '">' +
       '<p class="muted chico">Bloqueado, le pedimos que te escriba por WhatsApp. Las faltas se marcan con "No vino" en la agenda.</p>' +
-      '<div class="btns"><button class="full" id="bGuardarAf">Guardar anti-falta</button></div></div>';
+      '<div class="btns"><button class="full" id="bGuardarAf">Guardar anti-falta</button></div></div>' +
+      '<div class="card" id="cDominio"></div>';  // 🌐 paso 6: dominio propio
+    dominioCard($('cDominio'), b);
     z.querySelectorAll('input[name="pagoActivo"]').forEach((r) => r.onchange = () => {
       z.querySelectorAll('[data-pago]').forEach((c) => {
         const on = c.dataset.pago === r.value;
@@ -1666,6 +1674,37 @@
     $('bGuardarAf').onclick = (ev) => C.accion(ev.target, async () => {
       yo = await K.rpc('guardar_barberia', { p: { antifalta_abono: $('afAbono').value, antifalta_faltas: $('afFaltas').value } });
     }, '✅ Anti-falta guardado');
+  }
+
+  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es CodeFix.cl. ----- */
+  function dominioCard(el, b) {
+    const cfg = window.BARB_CONFIG || {};
+    const destino = cfg.DOMINIO_DESTINO || 'tiendas.codefix.cl';  // fallback origin de Cloudflare for SaaS (ver APP.md)
+    const d = b.dominio || '';
+    const partes = d.split('.');
+    const nombreDns = partes.length > 2 ? partes.slice(0, -2).join('.') : '@';
+    el.innerHTML = '<h2>🌐 Tu dominio</h2><p class="muted chico" style="margin-top:-6px">Usa tu propia dirección (ej. <b>reservas.tunegocio.cl</b>): ahí la app y tu página de reservas muestran el nombre de ' +
+      K.t('tu_negocio') + ' en vez de CodeFix.cl.</p>' +
+      '<label for="domIn">Dominio</label><input id="domIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="reservas.tunegocio.cl" value="' + esc(d) + '">' +
+      '<div class="btns"><button class="full" id="bDomGuardar">Guardar dominio</button>' + (d ? '<button class="gris" id="bDomQuitar">Quitar</button>' : '') + '</div>' +
+      (d ? '<h3 style="margin:14px 0 6px">📋 Configura tu DNS</h3><p class="muted chico" style="margin:0 0 8px">En tu proveedor del dominio (NIC Chile, GoDaddy, Cloudflare…) crea este registro:</p>' +
+        '<ul class="list" id="domDns"><li><span class="grow">Tipo</span><b>CNAME</b></li><li><span class="grow">Nombre</span><b>' + esc(nombreDns) + '</b></li>' +
+        '<li><span class="grow">Destino</span><b data-copiar="' + esc(destino) + '">' + esc(destino) + ' 📋</b></li><li><span class="grow">TTL</span><b>Automático</b></li></ul>' +
+        (nombreDns === '@' ? '<p class="muted chico">Es el dominio raíz: tu proveedor debe permitir CNAME en la raíz (ALIAS/ANAME). Si no, usa <b>reservas.' + esc(d) + '</b> o <b>www.' + esc(d) + '</b>.</p>' : '') +
+        '<p class="muted chico">Luego avísanos para activarlo con su candado 🔒 (puede tardar hasta 24 h). Quedará: <b>https://' + esc(d) + '/</b> para entrar y <b>https://' + esc(d) + '/b/</b> para reservar.</p>' +
+        '<div class="btns" id="domAvisar"></div>' : '');
+    el.querySelectorAll('[data-copiar]').forEach((x) => { x.style.cursor = 'pointer'; x.onclick = () => C.copiar(x.dataset.copiar); });
+    const guardar = (v, ev) => C.accion(ev.target, async () => {
+      const r = await K.rpc('guardar_dominio', { p_dominio: v });
+      yo = await K.refrescar() || yo;
+      dominioCard(el, Object.assign({}, b, { dominio: r && r.dominio }));
+    }, v ? '✅ Dominio guardado' : '✅ Dominio quitado').catch(() => {});  // el error ya salió en el aviso
+    $('bDomGuardar').onclick = (ev) => guardar($('domIn').value, ev);
+    if ($('bDomQuitar')) $('bDomQuitar').onclick = (ev) => guardar('', ev);
+    if (d) K.ajustes().then((a) => {
+      const w = a && a.whatsapp_admin;
+      if (w && $('domAvisar')) $('domAvisar').innerHTML = '<a class="btn full" target="_blank" rel="noopener" href="' + esc(C.wa(w, 'Hola, quiero activar mi dominio ' + d + ' para ' + b.nombre + ' (código ' + b.codigo + '). Ya puse el CNAME a ' + destino + '.')) + '">💬 Avisar para activarlo</a>';
+    }).catch(() => {});
   }
 
   /* ----- Calificaciones que dejaron los clientes (dueño) ----- */
@@ -1704,12 +1743,12 @@
     const dif = !bl && x.ventas_ant ? Math.round((x.ventas - x.ventas_ant) / x.ventas_ant * 100) : null;
     $('resZona').innerHTML = '<div class="card' + (bl ? ' plata" id="upRes' : '') + '"><div class="stats" style="margin:0">' +
       '<div class="card"><small>💵 Ganaste</small><b>' + plata(x.ventas) + '</b>' + (dif !== null ? '<small>' + (dif >= 0 ? '↑' : '↓') + Math.abs(dif) + '% vs mes anterior</small>' : '') + '</div>' +
-      '<div class="card"><small>✂️ Cortes</small><b>' + x.cortes + '</b></div><div class="card"><small>👥 Clientes</small><b>' + x.clientes + '</b><small>' + x.nuevos + ' nuevos</small></div>' +
+      '<div class="card"><small>' + K.t('tijera') + ' ' + K.t('Cortes') + '</small><b>' + x.cortes + '</b></div><div class="card"><small>👥 Clientes</small><b>' + x.clientes + '</b><small>' + x.nuevos + ' nuevos</small></div>' +
       '<div class="card"><small>🚫 No vinieron</small><b style="color:var(--bad)">' + x.no_vino + '</b><small>perdiste ' + plata(x.perdido_no_vino) + '</small></div>' +
       '<div class="card"><small>💳 Abonos</small><b>' + plata(x.abonos) + '</b></div><div class="card"><small>👋 No vuelven</small><b>' + (x.sin_volver || 0) + '</b></div></div>' +
       '<ul class="list" style="margin-top:10px"><li><span class="grow">📆 Mejor día</span><b>' + (x.mejor_dia ? C.DIAS_LARGO[x.mejor_dia - 1] : '—') + '</b></li>' +
-      '<li><span class="grow">💈 Barbero con más cortes</span><b>' + txt(x.mejor_barbero) + '</b></li><li><span class="grow">✂️ Servicio estrella</span><b>' + txt(x.servicio_top) + '</b></li></ul>' +
-      (bl ? '<p class="muted chico">🔒 Con Premium ves tus ganancias, lo que perdiste por los que no vinieron, tu mejor barbero y te llega este resumen solo cada mes.</p>' : '<p class="muted chico">El día 1 de cada mes te llega este resumen del mes anterior 🔔.</p>') + '</div>';
+      '<li><span class="grow">' + K.t('emoji') + ' ' + K.t('Barbero') + ' con más ' + K.t('cortes') + '</span><b>' + txt(x.mejor_barbero) + '</b></li><li><span class="grow">' + K.t('tijera') + ' Servicio estrella</span><b>' + txt(x.servicio_top) + '</b></li></ul>' +
+      (bl ? '<p class="muted chico">🔒 Con Premium ves tus ganancias, lo que perdiste por los que no vinieron, tu mejor ' + K.t('barbero') + ' y te llega este resumen solo cada mes.</p>' : '<p class="muted chico">El día 1 de cada mes te llega este resumen del mes anterior 🔔.</p>') + '</div>';
     if ($('upRes')) $('upRes').onclick = () => P.upsell('Resumen del mes con tus ganancias');
   }
 
@@ -1720,7 +1759,7 @@
     let x;
     try { x = await K.rpc('no_vuelven'); } catch (e) { z.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
     const b = bar();
-    const base = b.mensaje_volver || '¡Te echamos de menos en ' + b.nombre + '! 💈 Esta semana tienes 10% de descuento en tu corte. Reserva aquí: ' + linkClientes();
+    const base = b.mensaje_volver || '¡Te echamos de menos en ' + b.nombre + '! ' + K.t('emoji') + ' Esta semana tienes 10% de descuento en ' + K.t('tu_corte') + '. Reserva aquí: ' + linkClientes();
     const msg = (c) => 'Hola ' + primerNombre(c.nombre) + ' 👋 ' + base;
     if (x.bloqueado) {
       z.innerHTML = '<div class="card plata" id="upVolver"><h2>👋 ' + x.total + ' cliente(s) no vuelven hace +' + x.dias + ' días</h2><p class="muted">Ve quiénes son, cuántas veces vinieron y escríbeles con una oferta por WhatsApp en 1 toque.</p>' +
@@ -1742,12 +1781,12 @@
 
   /* ----- v2.1: Invita a otra barbería (referidos) ----- */
   async function secInvitar() {
-    const z = seccion('🤝 Invita una barbería');
+    const z = seccion('🤝 Invita ' + K.t('un_negocio'));
     const dias = K.regla('dias_referido');
-    const zz = P.compartir({ el: z, link: K.linkRegistro(bar().codigo), archivo: 'invita-' + bar().codigo,
-      texto: '¿Conoces otra barbería? Compártele este link o QR: crea su app en minutos' + (K.regla('dias_regalo') ? ' con ' + K.regla('dias_regalo') + ' días de Premium de regalo' : '') + '.' +
+    const zz = P.compartir({ el: z, link: K.linkRegistro(bar().codigo, K.rubro), archivo: 'invita-' + bar().codigo,
+      texto: '¿Conoces ' + K.t('otro_negocio') + '? Compártele este link o QR: crea su app en minutos' + (K.regla('dias_regalo') ? ' con ' + K.regla('dias_regalo') + ' días de Premium de regalo' : '') + '.' +
         (dias ? '<br><b>Cuando pague su primer mes, tú ganas ' + dias + ' días de Premium gratis.</b>' : ''),
-      mensaje: '💈 Te recomiendo esta app de reservas para tu barbería (yo la uso en ' + bar().nombre + '). Créala aquí', extra: '<div id="lRef"></div>' });
+      mensaje: K.t('emoji') + ' Te recomiendo esta app de reservas para ' + K.t('tu_negocio') + ' (yo la uso en ' + bar().nombre + '). Créala aquí', extra: '<div id="lRef"></div>' });
     try {
       const r = await K.rpc('mis_referidos');
       if (!zz.querySelector('#lRef')) return;
@@ -1763,7 +1802,7 @@
     const html = '<div class="card centro"><p>Comparte este enlace o el QR con tus clientes: <b>reservan sin cuenta</b> (con nombre y WhatsApp) o se crean su cuenta.</p>' +
       '<img class="qr-img" src="' + C.qr(link, 440) + '" alt="QR"><p class="sub" data-siguenos hidden style="margin:4px 0 8px"></p><input readonly value="' + esc(link) + '" style="text-align:center">' +
       '<div class="btns" style="justify-content:center"><button data-c>📋 Copiar</button><a class="btn gris" download="qr-' + esc(bar().codigo) + '.png" href="' + C.qr(link, 900) + '">⬇️ Descargar QR</a>' +
-      '<a class="btn wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('💈 Reserva tu hora en ' + bar().nombre + ': ' + link) + '">💬 Compartir</a></div></div>';
+      '<a class="btn wsp" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(K.t('emoji') + ' Reserva tu hora en ' + bar().nombre + ': ' + link) + '">💬 Compartir</a></div></div>';
     if (z) { z.innerHTML = html; z.querySelector('[data-c]').onclick = () => C.copiar(link); }
     else { const h = C.hoja('<h2>🔗 Enlace para clientes</h2>' + html); h.q('[data-c]').onclick = () => C.copiar(link); }
     const sg = z ? z.querySelector('[data-siguenos]') : [...document.querySelectorAll('[data-siguenos]')].pop();  // G147 📱
@@ -1771,13 +1810,13 @@
   }
 
   const pasos = () => dueno() ? [
-    ['💈', '¡Bienvenido a tu panel!', 'En Inicio ves lo urgente: abonos por revisar, devoluciones y lo que te falta configurar.'],
-    ['✂️', 'Arma tu barbería', 'En Más: servicios con precio, horario, links de pago del abono, logo y tu equipo.'],
+    [K.t('emoji'), '¡Bienvenido a tu panel!', 'En Inicio ves lo urgente: abonos por revisar, devoluciones y lo que te falta configurar.'],
+    [K.t('tijera'), 'Arma ' + K.t('tu_negocio'), 'En Más: servicios con precio, horario, links de pago del abono, logo y tu equipo.'],
     ['🔗', 'Comparte tu link', 'Con tu link o QR los clientes reservan sin cuenta (nombre y WhatsApp) o se crean la cuenta.'],
     ['🧾', 'Aprueba los abonos', 'Cuando alguien sube su comprobante, te llega un aviso: revisa que llegó la transferencia y toca Aprobar. La hora queda agendada.']
   ] : [
-    ['💈', '¡Bienvenido!', 'Aquí ves tu agenda, apruebas los abonos de tus clientes y anotas tus cortes.'],
-    ['⏱️', 'Tus tiempos', 'En Más → Mis tiempos pones cuánto te dura cada corte y tu descanso: al reservar contigo se bloquea ese tiempo al tiro.'],
+    [K.t('emoji'), '¡Bienvenido!', 'Aquí ves tu agenda, apruebas los abonos de tus clientes y anotas tus ' + K.t('cortes') + '.'],
+    ['⏱️', 'Tus tiempos', 'En Más → Mis tiempos pones cuánto te dura cada ' + K.t('corte') + ' y tu descanso: al reservar contigo se bloquea ese tiempo al tiro.'],
     ['🧾', 'Aprueba los abonos', 'Cuando un cliente sube su comprobante te llega un aviso. Revisa que llegó la transferencia y toca Aprobar.'],
     ['⭐', 'Califica a tus clientes', 'Después de atenderlos (o si no vinieron) los calificas. Los de pocas estrellas quedan en la lista negra.']
   ];

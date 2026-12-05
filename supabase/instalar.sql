@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.33'::text $$;
+language sql immutable as $$ select '3.37'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -319,6 +319,22 @@ alter table public.barberias add column if not exists regalo_cumple text;
 alter table public.barberias add column if not exists mensaje_volver text;
 alter table public.barberias add column if not exists google_resenas text;  -- G53 ⭐ link para dejar reseña en Google (https://)
 alter table public.barberias add column if not exists resumen_enviado text;
+-- 🌿 Rubro: la misma app sirve a barberías y spas (textos, servicios y productos de fábrica). Se elige al crear y no cambia.
+alter table public.barberias add column if not exists rubro text not null default 'barberia';
+do $$ begin
+  alter table public.barberias add constraint barberias_rubro_ck check (rubro in ('barberia', 'spa'));
+exception when duplicate_object then null; end $$;
+create or replace function public.barberias_rubro_fijo_tg() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.rubro is distinct from old.rubro then raise exception 'El rubro del negocio no se puede cambiar una vez creado'; end if;
+  return new;
+end $$;
+drop trigger if exists barberias_rubro_fijo on public.barberias;
+create trigger barberias_rubro_fijo before update of rubro on public.barberias for each row execute function public.barberias_rubro_fijo_tg();
+-- 'barberia' | 'spa' (cualquier otra cosa → 'barberia').
+create or replace function public.rubro_valido(p text) returns text
+language sql immutable set search_path = '' as $$ select case when lower(trim(coalesce(p, ''))) = 'spa' then 'spa' else 'barberia' end $$;
 
 create or replace function public.nuevo_codigo() returns text
 language plpgsql volatile set search_path = '' as $$
@@ -367,6 +383,7 @@ declare
   rb public.barberias;
   rs public.profiles;
   dias int;
+  v_rubro text;
 begin
   select * into inv from public.user_invites
   where email = lower(new.email) and created_at > now() - interval '1 hour';
@@ -425,8 +442,10 @@ begin
   end if;
   if rol = 'owner' then
     dias := 0;  -- G95: todas parten FREE; la prueba Premium es con el botón 🎁 (núcleo cfx_pro_probar, una vez por correo). Antes: public.regla('dias_regalo')
-    insert into public.barberias (codigo, nombre, owner_id, whatsapp, registro_solo)
-    values (public.nuevo_codigo(), v_bnom, new.id, v_tel, solo)
+    -- 🌿 Rubro: desde el registro (meta.rubro) o la invitación del admin/socio (extra.rubro).
+    v_rubro := public.rubro_valido(coalesce(meta ->> 'rubro', inv.extra ->> 'rubro'));
+    insert into public.barberias (codigo, nombre, owner_id, whatsapp, registro_solo, rubro)
+    values (public.nuevo_codigo(), v_bnom, new.id, v_tel, solo, v_rubro)
     returning id into b;
     -- v2.0: la barbería partía con días de Premium de regalo (G95: ya no; dias = 0).
     update public.profiles set barberia_id = b,
@@ -583,7 +602,7 @@ begin
     'permisos', case when me.role = 'socio' then coalesce(me.permisos, '{}'::jsonb) end, 'ref_codigo', me.ref_codigo,
     'barberia', case when b.id is null then null else jsonb_build_object(
       'id', b.id, 'codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color, 'portada', b.portada,
-      'direccion', b.direccion, 'whatsapp', b.whatsapp,
+      'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro, 'dominio', b.dominio,
       -- v2.0: el barbero no ve montos ni links de pago (solo el dueño y los clientes).
       'abono', case when me.role <> 'barber' then b.abono end, 'link_pago', case when me.role <> 'barber' then b.link_pago end,
       'mp', me.role <> 'barber' and public.cfx_mp_neg_activo(b.owner_id),  -- G98 ⚡
@@ -608,7 +627,7 @@ end $$;
 -- Datos mínimos para la pantalla de inicio de sesión (sin cuenta): logo, nombre y WhatsApp.
 create or replace function public.barberia_publica(p_codigo text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color, 'whatsapp', b.whatsapp)
+  select jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color, 'whatsapp', b.whatsapp, 'rubro', b.rubro)
   from public.barberias b where b.codigo = lower(trim(p_codigo))
 $$;
 
@@ -1094,8 +1113,9 @@ $$;
 -- Crear cuentas (lo llama la Edge Function con la clave de servidor)
 --   admin → dueño (y su barbería) · dueño → barberos y clientes de su barbería
 -- ---------------------------------------------------------------------
+drop function if exists public.preparar_invitacion(uuid, text, text, text, text, text);
 create or replace function public.preparar_invitacion(p_caller uuid, p_email text, p_nombre text, p_rol text,
-                                                      p_telefono text, p_barberia text) returns jsonb
+                                                      p_telefono text, p_barberia text, p_rubro text default 'barberia') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   c public.profiles;
@@ -1158,7 +1178,7 @@ begin
   insert into public.user_invites (email, nombre, role, barberia_id, telefono, extra, created_by)
   values (em, left(trim(p_nombre), 80), p_rol, case when p_rol = 'owner' then null else c.barberia_id end,
           nullif(regexp_replace(coalesce(p_telefono, ''), '[^0-9+]', '', 'g'), ''),
-          jsonb_build_object('barberia', left(trim(coalesce(p_barberia, '')), 80)), c.id)
+          jsonb_build_object('barberia', left(trim(coalesce(p_barberia, '')), 80), 'rubro', public.rubro_valido(p_rubro)), c.id)
   on conflict (email) do update set nombre = excluded.nombre, role = excluded.role, barberia_id = excluded.barberia_id,
     telefono = excluded.telefono, extra = excluded.extra, created_by = excluded.created_by, created_at = now();
   if c.role in ('admin', 'socio') then
@@ -1986,6 +2006,7 @@ begin
           'mia', r.cliente_id = me.id, 'detalle', true, 'cliente_id', r.cliente_id,
           'cliente', coalesce(c.nombre, r.cliente_nombre, 'Cliente'), 'cliente_avatar', c.avatar,
           'cliente_tel', case when me.role <> 'client' then coalesce(c.telefono, r.cliente_tel) end,
+          'cliente_notas', case when me.role <> 'client' then c.notas end,  -- 🌿 spa: observaciones (alergias, contraindicaciones) a la vista de la terapeuta
           'invitado', r.cliente_id is null and r.creada_por is null,
           'cliente_premium', public.is_premium(c.id),
           'servicios', case when plata then r.servicios else (select coalesce(jsonb_agg(x - 'precio'), '[]'::jsonb) from jsonb_array_elements(r.servicios) x) end,
@@ -2405,8 +2426,9 @@ begin
     'google_resenas', (select b2.google_resenas from public.barberias b2 where b2.id = r.barberia_id and public.bar_tiene('resenas', b2.id)),  -- G53 ⭐
     'barbero', jsonb_build_object('id', bar.id, 'nombre', public.nombre_de(bar), 'avatar', bar.avatar, 'foto', bar.foto,
       'horario', public.horario_de(bar.id), 'reservable', public.reservable(bar), 'paso', bar.paso_min),
-    'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,
-      'direccion', b.direccion, 'whatsapp', b.whatsapp,
+    'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,  -- G185 c: el color del negocio sale siempre (gratis)
+     
+      'direccion', b.direccion, 'whatsapp', b.whatsapp, 'rubro', b.rubro,  -- 🌿 /r/ habla según el rubro
       'link_pago', case when r.estado = 'esperando_abono' then b.link_pago end,
       'mp', r.estado = 'esperando_abono' and public.cfx_mp_neg_activo(b.owner_id),
       'medios', case when r.estado = 'esperando_abono' then public.cfx_mp_neg_medios(b.owner_id) end,  -- G107
@@ -2491,7 +2513,7 @@ begin
   susp := exists (select 1 from public.profiles o where o.id = b.owner_id and o.suspended);
   prem := public.barberia_premium(b.id);
   return jsonb_build_object(
-    'codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,
+    'codigo', b.codigo, 'nombre', b.nombre, 'rubro', b.rubro, 'logo', b.logo, 'color', b.color,
     'portada', case when prem then b.portada end, 'direccion', b.direccion, 'whatsapp', b.whatsapp, 'bienvenida', b.bienvenida,
     'horario', b.horario, 'abono', b.abono, 'suspendida', susp,
     'recibe', not susp and (b.abono = 0 or b.link_pago is not null or b.datos_transferencia is not null),
@@ -2499,6 +2521,7 @@ begin
     -- G53b 🖼️ Portafolio (módulo): fotos de los mejores cortes.
     'portafolio', case when public.bar_tiene('portafolio', b.id) then (select coalesce(jsonb_agg(jsonb_build_object('foto', f.foto, 'titulo', f.titulo)
         order by f.created_at desc), '[]'::jsonb) from public.bar_portafolio f where f.barberia_id = b.id) end,
+    'giftcards', public.bar_tiene('giftcards', b.id),  -- 🌿 spa: /b/ destaca "Regala una experiencia"
     'registro', not susp and (select count(*) from public.profiles where barberia_id = b.id and role = 'client') < public.limite('clientes', prem),
     'dias_max', public.limite('dias', false),
     'barberos', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nombre', public.nombre_de(p), 'avatar', p.avatar, 'foto', p.foto,
@@ -4419,7 +4442,7 @@ begin
     where id = m.id returning * into m;
     if m.precio > 0 then
       insert into public.caja (barberia_id, barbero_id, servicio, monto, medio, cliente_id, cliente_nombre, nota, created_by)
-      values (me.barberia_id, me.id, '🔁 Membresía ' || m.cortes || ' cortes' || case when meses > 1 then ' x' || meses || ' meses' else '' end,
+      values (me.barberia_id, me.id, '🔁 Membresía ' || m.cortes || case when (select rubro from public.barberias where id = me.barberia_id) = 'spa' then ' sesiones' else ' cortes' end || case when meses > 1 then ' x' || meses || ' meses' else '' end,
               m.precio * meses, case when p ->> 'medio' = 'transferencia' then 'transferencia' else 'efectivo' end, m.cliente_id, m.nombre, 'Membresía', me.id);
     end if;
   end if;
@@ -4564,7 +4587,7 @@ do $$
 declare f text;
 begin
   foreach f in array array[
-    'public.preparar_invitacion(uuid, text, text, text, text, text)', 'public.cancelar_invitacion(text)',
+    'public.preparar_invitacion(uuid, text, text, text, text, text, text)', 'public.cancelar_invitacion(text)',
     'public.cuenta_creada(uuid)', 'public.puede_restablecer(uuid, uuid)', 'public.marcar_clave_temporal(uuid)',
     'public.tomar_push()', 'public.terminar_push(uuid[], uuid[], uuid[])', 'public.quitar_endpoint(text)', 'public.secretos()',
     'public.avisar(uuid, uuid, text, text, text, text, uuid, uuid)', 'public.extender_premium(uuid, uuid)',
@@ -11689,10 +11712,59 @@ update public.planes set free = 40 where grupo = 'barberia' and clave = 'servici
 
 create or replace function public.bar_fabrica_agregar(b uuid) returns int
 language plpgsql security definer set search_path = '' as $$
-declare lim int := 40; n int; agregados int := 0; x record;
+declare lim int := 40; n int; agregados int := 0; x record; v_rubro text;
 begin
   select greatest(free, 40) into lim from public.planes where grupo = 'barberia' and clave = 'servicios';
   select count(*) into n from public.servicios where barberia_id = b;
+  select coalesce(rubro, 'barberia') into v_rubro from public.barberias where id = b;
+  if v_rubro = 'spa' then
+    -- 🌿 Spa: 35 servicios por categoría (precios CLP de referencia; el dueño los ajusta).
+    for x in select * from (values
+      (1, 'Masaje de relajación', 30000, 60, 'Masajes', 'Cuerpo completo con aceite tibio, presión suave.'),
+      (2, 'Masaje descontracturante', 35000, 60, 'Masajes', 'Espalda, cuello y hombros con presión firme.'),
+      (3, 'Masaje con piedras calientes', 40000, 75, 'Masajes', 'Piedras volcánicas tibias que relajan en profundidad.'),
+      (4, 'Masaje deportivo', 35000, 60, 'Masajes', 'Para antes o después de entrenar; alivia la carga muscular.'),
+      (5, 'Masaje de espalda (30 min)', 20000, 30, 'Masajes', 'Express para espalda y cuello.'),
+      (6, 'Masaje prenatal', 35000, 60, 'Masajes', 'Desde el 2.º trimestre, de lado y con cojines.'),
+      (7, 'Masaje en pareja', 60000, 60, 'Masajes', 'Dos camillas en la misma sala.'),
+      (8, 'Reflexología podal', 25000, 45, 'Terapias', 'Presión en puntos reflejos de los pies.'),
+      (9, 'Drenaje linfático manual', 35000, 60, 'Terapias', 'Ayuda a bajar la retención de líquidos.'),
+      (10, 'Aromaterapia', 32000, 60, 'Terapias', 'Masaje suave con aceites esenciales.'),
+      (11, 'Reiki', 25000, 45, 'Terapias', 'Terapia energética para el estrés.'),
+      (12, 'Limpieza facial profunda', 30000, 60, 'Faciales y estética', 'Extracción, mascarilla e hidratación.'),
+      (13, 'Facial hidratante', 28000, 50, 'Faciales y estética', 'Para piel seca o deshidratada.'),
+      (14, 'Peeling químico', 40000, 45, 'Faciales y estética', 'Renueva la piel y empareja el tono.'),
+      (15, 'Microdermoabrasión', 35000, 45, 'Faciales y estética', 'Exfoliación con punta de diamante.'),
+      (16, 'Facial antiedad', 38000, 60, 'Faciales y estética', 'Reafirma y suaviza líneas de expresión.'),
+      (17, 'Exfoliación corporal', 30000, 45, 'Corporal', 'Con sales o azúcar e hidratación final.'),
+      (18, 'Envoltura corporal', 35000, 60, 'Corporal', 'Con arcilla, algas o chocolate.'),
+      (19, 'Masaje reductor', 30000, 50, 'Corporal', 'Masaje modelador en abdomen, piernas o brazos.'),
+      (20, 'Depilación con cera: piernas completas', 18000, 45, 'Depilación', 'Cera tibia.'),
+      (21, 'Depilación con cera: axilas', 6000, 15, 'Depilación', 'Cera tibia.'),
+      (22, 'Depilación con cera: rebaje', 12000, 30, 'Depilación', 'Bikini o rebaje completo.'),
+      (23, 'Depilación de rostro (bozo y mentón)', 6000, 15, 'Depilación', 'Con cera o hilo.'),
+      (24, 'Manicure tradicional', 10000, 40, 'Uñas', 'Limado, cutícula y esmalte.'),
+      (25, 'Manicure permanente', 18000, 60, 'Uñas', 'Esmaltado semipermanente que dura 2-3 semanas.'),
+      (26, 'Pedicure spa', 20000, 60, 'Uñas', 'Remojo, exfoliación, masaje y esmalte.'),
+      (27, 'Uñas acrílicas', 30000, 90, 'Uñas', 'Set completo con diseño simple.'),
+      (28, 'Lifting de pestañas', 25000, 60, 'Pestañas y cejas', 'Curvatura natural que dura 6-8 semanas.'),
+      (29, 'Extensión de pestañas pelo a pelo', 35000, 120, 'Pestañas y cejas', 'Look natural.'),
+      (30, 'Diseño y perfilado de cejas', 10000, 30, 'Pestañas y cejas', 'Con pinza o cera, según tu rostro.'),
+      (31, 'Laminado de cejas', 22000, 45, 'Pestañas y cejas', 'Cejas peinadas y con volumen.'),
+      (32, 'Podología clínica', 22000, 45, 'Podología', 'Corte de uñas, durezas y callosidades.'),
+      (33, 'Maquillaje social', 30000, 60, 'Maquillaje', 'Para eventos, día o noche.'),
+      (34, 'Día de spa (masaje + facial)', 55000, 120, 'Paquetes', 'Masaje de relajación + limpieza facial.'),
+      (35, 'Paquete relax (masaje + pedicure)', 45000, 120, 'Paquetes', 'Masaje de relajación + pedicure spa.')
+    ) as f(o, nombre, precio, minutos, cat, descr) order by o loop
+      exit when n >= lim;
+      if not exists (select 1 from public.servicios s where s.barberia_id = b and lower(s.nombre) = lower(x.nombre)) then
+        insert into public.servicios (barberia_id, nombre, precio, duracion, categoria, descripcion, visible, orden)
+        values (b, x.nombre, x.precio, x.minutos, x.cat, x.descr, true, x.o);
+        n := n + 1; agregados := agregados + 1;
+      end if;
+    end loop;
+    return agregados;
+  end if;
   for x in select * from (values
     (1, 'Corte clásico', 10000, 30, 'Cortes', 'Tijera y máquina, terminación a navaja.'),
     (2, 'Degradado (fade)', 12000, 40, 'Cortes', 'Low, mid o high fade.'),
@@ -11758,14 +11830,21 @@ grant execute on function public.servicios_fabrica() to authenticated;
 -- 🛍️ Productos típicos (módulo Productos): parten con stock 0 y el precio sugerido.
 create or replace function public.productos_fabrica() returns int
 language plpgsql security definer set search_path = '' as $$
-declare me public.profiles; n int := 0; x record;
+declare me public.profiles; n int := 0; x record; v_rubro text;
 begin
   me := public.yo_activo();
   if me.role <> 'owner' then raise exception 'Solo el dueño'; end if;
   if not public.bar_tiene('productos', me.barberia_id) then raise exception 'Productos es un módulo 🧩: actívalo en Más → Módulos'; end if;
-  for x in select * from (values ('Pomada mate', 12000), ('Pomada brillante', 12000), ('Cera para el pelo', 10000), ('Gel fijador', 6000),
-    ('Polvo texturizador', 12000), ('Spray fijador', 9000), ('Aceite para barba', 12000), ('Bálsamo para barba', 12000), ('Shampoo para barba', 10000),
-    ('Shampoo', 9000), ('Acondicionador', 9000), ('After shave', 10000), ('Peineta', 3000), ('Cepillo para barba', 8000), ('Minoxidil', 20000)) as f(nombre, precio) loop
+  select coalesce(rubro, 'barberia') into v_rubro from public.barberias where id = me.barberia_id;
+  for x in select f.nombre, f.precio from (values
+    ('spa', 'Aceite de masaje neutro', 12000), ('spa', 'Aceite esencial de lavanda', 8000), ('spa', 'Crema hidratante corporal', 14000),
+    ('spa', 'Exfoliante corporal', 13000), ('spa', 'Sales de baño', 9000), ('spa', 'Vela aromática', 10000),
+    ('spa', 'Sérum facial vitamina C', 22000), ('spa', 'Protector solar facial FPS 50', 16000), ('spa', 'Mascarilla facial hidratante', 9000),
+    ('spa', 'Agua micelar', 10000), ('spa', 'Contorno de ojos', 18000), ('spa', 'Crema de manos', 7000),
+    ('spa', 'Aceite para cutículas', 6000), ('spa', 'Esmalte de uñas', 6000), ('spa', 'Sérum de pestañas y cejas', 20000),
+    ('barberia', 'Pomada mate', 12000), ('barberia', 'Pomada brillante', 12000), ('barberia', 'Cera para el pelo', 10000), ('barberia', 'Gel fijador', 6000),
+    ('barberia', 'Polvo texturizador', 12000), ('barberia', 'Spray fijador', 9000), ('barberia', 'Aceite para barba', 12000), ('barberia', 'Bálsamo para barba', 12000), ('barberia', 'Shampoo para barba', 10000),
+    ('barberia', 'Shampoo', 9000), ('barberia', 'Acondicionador', 9000), ('barberia', 'After shave', 10000), ('barberia', 'Peineta', 3000), ('barberia', 'Cepillo para barba', 8000), ('barberia', 'Minoxidil', 20000)) as f(r, nombre, precio) where f.r = v_rubro loop
     if (select count(*) from public.bar_productos where barberia_id = me.barberia_id) >= 100 then exit; end if;
     if not exists (select 1 from public.bar_productos p where p.barberia_id = me.barberia_id and lower(p.nombre) = lower(x.nombre)) then
       insert into public.bar_productos (barberia_id, nombre, precio, stock) values (me.barberia_id, x.nombre, x.precio, 0);
@@ -11895,7 +11974,7 @@ begin
   if m.cliente_id is null then update public.bar_membresias set cliente_id = me.id where id = m.id; end if;
   -- Vigente → 1.er cobro 1 día antes de que venza; vencida → ahora.
   return public.cfx_mp_neg_suscribir(dueno, 'memb:' || m.id,
-    left('Membresía ' || m.cortes || ' cortes/mes · ' || coalesce((select nombre from public.barberias where id = m.barberia_id), ''), 120),
+    left('Membresía ' || m.cortes || case when (select rubro from public.barberias where id = m.barberia_id) = 'spa' then ' sesiones/mes · ' else ' cortes/mes · ' end || coalesce((select nombre from public.barberias where id = m.barberia_id), ''), 120),
     m.precio, p_email, p_volver, case when m.hasta >= hoy then ((m.hasta - 1)::timestamp + interval '10 hours') at time zone public.tz() end);
 end $$;
 -- Al volver de MP (cliente) o al mirar (equipo de la barbería).
@@ -11948,7 +12027,7 @@ begin
   end if;
   update public.bar_membresias set hasta = (greatest(hasta, hoy - 1) + interval '1 month')::date where id = m.id returning * into m;
   insert into public.caja (barberia_id, barbero_id, servicio, monto, medio, cliente_id, cliente_nombre, nota, created_by)
-  values (m.barberia_id, dueno, '🔁 Membresía ' || m.cortes || ' cortes', p_monto, 'transferencia', m.cliente_id, m.nombre, '⚡ Pago automático Mercado Pago', dueno);
+  values (m.barberia_id, dueno, '🔁 Membresía ' || m.cortes || case when (select rubro from public.barberias where id = m.barberia_id) = 'spa' then ' sesiones' else ' cortes' end, p_monto, 'transferencia', m.cliente_id, m.nombre, '⚡ Pago automático Mercado Pago', dueno);
   perform public.avisar(null, dueno, 'aviso', '⚡ Membresía pagada sola', plata || ' de ' || m.nombre || ': sigue hasta el ' || to_char(m.hasta, 'DD-MM') || '. Ya está en la caja', 'membresias');
   perform public.avisar(null, m.cliente_id, 'aviso', '✅ Membresía pagada', plata || ' cobrados a tu tarjeta. Tu membresía sigue hasta el ' || to_char(m.hasta, 'DD-MM'), 'inicio');
 end $$;
@@ -11969,6 +12048,63 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = c and p.role = 'client' and b.owner_id = n)
 $$;
 revoke all on function public.cfx_negocio_nombre_app(uuid), public.cfx_recurrente_cliente_app(uuid, uuid) from public, anon, authenticated;
+
+-- ---------- 3.35 · 🌐 Dominio propio por tienda (rama spa-rubro, paso 6) ----------
+-- Cada tienda puede usar su dominio (ej. reservas.spacalma.cl → CNAME a la app). La app detecta la tienda por el host.
+alter table public.barberias add column if not exists dominio text;
+create unique index if not exists barberias_dominio_uq on public.barberias (dominio) where dominio is not null;
+do $$ begin
+  alter table public.barberias add constraint barberias_dominio_ck
+    check (dominio is null or (length(dominio) <= 253 and dominio ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'));
+exception when duplicate_object then null; end $$;
+
+-- Normaliza lo que escribe el dueño (https://, ruta, puerto, mayúsculas, punto final) y revisa que sirva. Vacío → null.
+create or replace function public.dominio_valido(p text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare v text := lower(trim(coalesce(p, '')));
+begin
+  v := regexp_replace(v, '^[a-z][a-z0-9+.-]*://', '');
+  v := regexp_replace(v, '[/?#].*$', '');
+  v := regexp_replace(v, ':[0-9]*$', '');
+  v := regexp_replace(v, '\.+$', '');
+  if v = '' then return null; end if;
+  if length(v) > 253 or v !~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' then
+    raise exception 'Escribe un dominio válido, por ejemplo reservas.tunegocio.cl';
+  end if;
+  if v ~ '(^|\.)(workers\.dev|pages\.dev|github\.io|codefix\.cl|supabase\.co|localhost)$' then
+    raise exception 'Ese dominio no es tuyo: usa uno propio, por ejemplo reservas.tunegocio.cl';
+  end if;
+  return v;
+end $$;
+
+-- Solo el dueño lo pone, lo cambia o lo quita (vacío). Único entre todas las tiendas.
+create or replace function public.guardar_dominio(p_dominio text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me public.profiles; v text;
+begin
+  select * into me from public.profiles where id = auth.uid();
+  if me.id is null or me.role <> 'owner' or me.barberia_id is null then raise exception 'Solo el dueño puede cambiar el dominio'; end if;
+  v := public.dominio_valido(p_dominio);
+  if v is not null and exists (select 1 from public.barberias where id <> me.barberia_id and (dominio = v or dominio = 'www.' || v or 'www.' || dominio = v)) then
+    raise exception 'Ese dominio ya lo usa otra tienda';
+  end if;
+  update public.barberias set dominio = v where id = me.barberia_id;
+  return jsonb_build_object('dominio', v);
+exception when unique_violation then raise exception 'Ese dominio ya lo usa otra tienda';
+end $$;
+
+-- Pública (sin cuenta): qué tienda tiene este host. Acepta con o sin www. Host desconocido → null (la app muestra CodeFix.cl).
+create or replace function public.tienda_por_dominio(p_host text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select public.barberia_publica(b.codigo) || jsonb_build_object('dominio', b.dominio)
+  from public.barberias b,
+       lateral (select regexp_replace(regexp_replace(lower(trim(coalesce(p_host, ''))), ':[0-9]*$', ''), '\.+$', '') as h) x
+  where x.h <> '' and b.dominio is not null and (b.dominio = x.h or 'www.' || b.dominio = x.h or b.dominio = 'www.' || x.h)
+  order by (b.dominio = x.h) desc limit 1
+$$;
+revoke all on function public.dominio_valido(text), public.guardar_dominio(text), public.tienda_por_dominio(text) from public, anon;
+grant execute on function public.dominio_valido(text), public.guardar_dominio(text), public.tienda_por_dominio(text) to authenticated;
+grant execute on function public.tienda_por_dominio(text) to anon;
 
 -- G185 c · 🎨 Colores GRATIS para todos (negocios y clientes, FREE y Premium): una sola vez se prende 'colores' en FREE
 --   (después el admin puede volver a cambiarlo en el CM). La rueda de colores es un plus, no se vende.

@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Barbería · Reserva tu hora</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/reserva.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="shared/vendor/bootstrap-utilities.min.css">
@@ -23,6 +24,8 @@
   .entrar .sub { text-align: center; color: var(--muted); font-size: 14.5px; margin: 0 0 16px; }
   .olvido { display: block; text-align: center; margin-top: 14px; font-size: 14.5px; }
   #cargando { text-align: center; margin-top: 30vh; color: var(--muted); }
+  #lgRubro { max-width: 430px; margin: 4vh auto -3vh; }
+  #lgRubro button { font-size: 15px; padding: 10px; }
 </style>
 <script src="shared/equipos.js"></script>
 <script src="shared/seguro.js"></script>
@@ -31,7 +34,7 @@
 </head>
 <body>
 <main>
-  <div id="cargando">💈 Cargando…</div>
+  <div id="cargando"><span data-t="emoji">💈</span> Cargando…</div>
   <div id="cInstalar" class="banner marca hidden" style="max-width:430px;margin:12px auto">
     <div class="grow"><b>📲 Instala la app</b><br><span class="chico">Queda en tu pantalla de inicio, como cualquier app.</span></div>
     <button class="small" id="bInstalar">Instalar</button>
@@ -39,10 +42,15 @@
   <div id="cIos" class="banner oscuro hidden" style="max-width:430px;margin:12px auto">
     <div class="grow chico">📲 <b>Para instalarla en iPhone:</b> toca <b>Compartir</b> (□↑) y luego <b>"Agregar a inicio"</b>.</div>
   </div>
+  <!-- 🌿 Paso 3: misma cuenta para ambos rubros; la pestaña solo cambia la marca y los textos (?rubro=spa la recuerda) -->
+  <div class="seg hidden" id="lgRubro" role="tablist" aria-label="Tipo de negocio">
+    <button type="button" role="tab" data-rubro="barberia">💈 Barbería</button>
+    <button type="button" role="tab" data-rubro="spa">🌿 Spa</button>
+  </div>
   <div class="card entrar hidden" id="cEntrar">
     <div class="logo-grande" id="lgLogo">💈</div>
     <h1 id="lgNombre">Reserva tu hora</h1>
-    <p class="sub" id="lgSub">Ingresa con la cuenta que te dio tu barbería</p>
+    <p class="sub" id="lgSub">Ingresa con la cuenta que te dio <span data-t="tu_negocio">tu barbería</span></p>
     <div id="lQR" hidden></div>
     <form id="fEntrar" autocomplete="on">
       <label for="email">Correo</label>
@@ -53,14 +61,15 @@
       <button class="full grande" id="bEntrar">Entrar</button>
     </form>
     <a class="olvido" id="bOlvido" href="#" target="_blank" rel="noopener">🔑 ¿Olvidaste tu clave?</a>
-    <p class="muted chico centro" style="margin-top:16px" id="lgSinCuenta">¿No tienes cuenta? Abre el link o QR de tu barbería para reservar sin cuenta o crearla.</p>
-    <p class="muted chico centro" style="margin-top:6px">¿Tienes una barbería? <a href="registro/">💈 Crea su app gratis</a></p>
+    <p class="muted chico centro" style="margin-top:16px" id="lgSinCuenta">¿No tienes cuenta? Abre el link o QR de <span data-t="tu_negocio">tu barbería</span> para reservar sin cuenta o crearla.</p>
+    <p class="muted chico centro" style="margin-top:6px">¿Tienes <span data-t="un_negocio">una barbería</span>? <a href="registro/" id="lgRegistro"><span data-t="emoji">💈</span> Crea su app gratis</a></p>
   </div>
 </main>
 <script src="shared/config.js"></script>
 <script src="shared/vendor/supabase.js"></script>
 <script src="shared/core.js"></script>
 <script src="shared/qr.js"></script>
+<script src="shared/rubro.js"></script>
 <script src="shared/cuenta.js"></script>
 <script>
 (async function () {
@@ -88,7 +97,9 @@
   if (a) { await aSuApp(a); return; }
 
   // Barbería del enlace (?b=código) o la recordada en este celular: logo, nombre y WhatsApp.
-  let local = K.barberiaLocal();
+  // 🌐 En el dominio propio de una tienda, esa es la tienda (sin pestañas, con su nombre y rubro).
+  const deDominio = await K.tiendaDominio;
+  let local = deDominio || K.barberiaLocal();
   const codigo = params.get('b');
   // v2.0: el link o QR de la barbería abre la vista libre (reservar sin cuenta o crear la cuenta). "Entrar" trae &entrar=1.
   if (codigo && !params.get('entrar')) { location.replace(C.raiz() + 'b/?b=' + encodeURIComponent(codigo)); return; }
@@ -96,9 +107,27 @@
     try { const b = await K.rpc('barberia_publica', { p_codigo: codigo }); if (b) { K.recordarBarberia(b); local = b; } } catch (e) { /* sin red */ }
   }
   const ajustes = await K.ajustes();
+  // 🌿 Pestañas Barbería | Spa: con una tienda conocida manda su rubro (sin pestañas); si no, se elige aquí y queda en ?rubro=.
+  const pintarRubro = (r, color) => {
+    Rubro.fijar(r);
+    document.querySelectorAll('#lgRubro [data-rubro]').forEach((b) => { const on = b.dataset.rubro === Rubro.rubro; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    document.title = (deDominio ? deDominio.nombre : (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería')) + ' · Reserva tu hora';
+    $('lgRegistro').href = 'registro/?rubro=' + Rubro.rubro;
+    if (!local) $('lgLogo').textContent = K.t('emoji');
+    if (color || Rubro.rubro === 'spa') C.aplicarColor(K.t('color'));  // 🌿 color de partida (el color propio de la tienda va después)
+  };
+  if (local && local.rubro) pintarRubro(local.rubro);
+  else {
+    $('lgRubro').classList.remove('hidden');
+    document.querySelectorAll('#lgRubro [data-rubro]').forEach((b) => { b.onclick = () => {
+      pintarRubro(b.dataset.rubro, true);
+      const u = new URL(location.href); u.searchParams.set('rubro', Rubro.rubro); history.replaceState(null, '', u);
+    }; });
+    pintarRubro(Rubro.rubro);
+  }
   if (local) {
     $('lgNombre').textContent = local.nombre;
-    $('lgSub').textContent = 'Ingresa para reservar tu hora 💈';
+    $('lgSub').textContent = 'Ingresa para reservar tu hora ' + K.t('emoji');
     if (local.logo) { $('lgLogo').classList.add('img'); $('lgLogo').style.cssText = C.fondo(local.logo); $('lgLogo').textContent = ''; }
     if (local.color) C.aplicarColor(local.color);
     $('lgSinCuenta').innerHTML = '¿No tienes cuenta? <a href="' + C.raiz() + 'b/?b=' + encodeURIComponent(local.codigo) + '">Reserva sin cuenta o créala aquí</a>';
@@ -106,7 +135,7 @@
   const wsp = (local && local.whatsapp) || ajustes.whatsapp_admin;
   const textoOlvido = () => 'Hola, olvidé mi clave de la app' + (local ? ' de ' + local.nombre : '') + '. ¿Me la pueden restablecer? Mi correo es ' + ($('email').value.trim() || '…');
   if (wsp) $('bOlvido').onclick = (e) => { e.preventDefault(); open(C.wa(wsp, textoOlvido()), '_blank'); };
-  else $('bOlvido').onclick = (e) => { e.preventDefault(); C.toast('Pídele a tu barbería que te restablezca la clave'); };
+  else $('bOlvido').onclick = (e) => { e.preventDefault(); C.toast('Pídele a ' + K.t('tu_negocio') + ' que te restablezca la clave'); };
 
   $('cargando').classList.add('hidden');
   $('cEntrar').classList.remove('hidden');
@@ -120,7 +149,7 @@
     try {
       const cta = await K.entrar($('email').value, $('clave').value);
       C.guardar('ultimoEmail', $('email').value.trim().toLowerCase());
-      if (!cta) throw new Error('Tu cuenta no está lista. Pide ayuda a tu barbería.');
+      if (!cta) throw new Error('Tu cuenta no está lista. Pide ayuda a ' + K.t('tu_negocio') + '.');
       await aSuApp(cta);
     } catch (err) {
       $('eEntrar').textContent = err.message;
