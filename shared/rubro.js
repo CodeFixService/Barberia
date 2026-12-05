@@ -7,7 +7,7 @@
 
   const DIC = {
     barberia: {
-      emoji: '💈', color: '#b07d2b',
+      emoji: '💈', tijera: '✂️', color: '#b07d2b',
       negocio: 'barbería', negocios: 'barberías', el_negocio: 'la barbería', del_negocio: 'de la barbería', al_negocio: 'a la barbería',
       tu_negocio: 'tu barbería', mi_negocio: 'mi barbería', este_negocio: 'esta barbería', un_negocio: 'una barbería', nuestro_negocio: 'nuestra barbería', otro_negocio: 'otra barbería', todo_negocio: 'toda la barbería',
       barbero: 'barbero', barberos: 'barberos', el_barbero: 'el barbero', tu_barbero: 'tu barbero', un_barbero: 'un barbero', los_barberos: 'los barberos', todos_barberos: 'todos los barberos', del_barbero: 'del barbero', al_barbero: 'al barbero', otro_barbero: 'otro barbero', nuevo_barbero: 'nuevo barbero',
@@ -16,7 +16,7 @@
       bienvenida: 'Elige tu corte, tu barbero y tu hora.', app: 'App de reservas para barberías'
     },
     spa: {
-      emoji: '🌿', color: '#5f8f7a',
+      emoji: '🌿', tijera: '🌿', color: '#5f8f7a',
       negocio: 'spa', negocios: 'spas', el_negocio: 'el spa', del_negocio: 'del spa', al_negocio: 'al spa',
       tu_negocio: 'tu spa', mi_negocio: 'mi spa', este_negocio: 'este spa', un_negocio: 'un spa', nuestro_negocio: 'nuestro spa', otro_negocio: 'otro spa', todo_negocio: 'todo el spa',
       barbero: 'terapeuta', barberos: 'terapeutas', el_barbero: 'la terapeuta', tu_barbero: 'tu terapeuta', un_barbero: 'una terapeuta', los_barberos: 'las terapeutas', todos_barberos: 'todas las terapeutas', del_barbero: 'de la terapeuta', al_barbero: 'a la terapeuta', otro_barbero: 'otra terapeuta', nuevo_barbero: 'nueva terapeuta',

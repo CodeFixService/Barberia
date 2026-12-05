@@ -281,7 +281,7 @@
     const el = $('v-agendar');
     const b = bar();
     let html = '<div class="paso"><span class="n">1</span><b>Elige tus servicios</b></div>';
-    if (!B.servicios.length) html += '<div class="card empty"><span class="ico">' + (K.rubro === 'spa' ? '🌿' : '✂️') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
+    if (!B.servicios.length) html += '<div class="card empty"><span class="ico">' + K.t('tijera') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
     html += Rubro.servicios(B.servicios, (s) =>
         '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : (K.rubro === 'spa' ? Rubro.catEmoji(s.categoria) : '✂️')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + '</b><span class="sub muted">' + durServ(s) + ' min' + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</span></div>' +
@@ -607,7 +607,7 @@
   }
 
   const PASOS = () => [  // 🌿 función: los textos dependen del rubro ya cargado
-    ['✂️', K.rubro === 'spa' ? 'Elige tu tratamiento' : 'Elige tu corte', 'Agrega uno o más servicios al carrito. Verás el precio y cuánto dura.'],
+    [K.t('tijera'), K.rubro === 'spa' ? 'Elige tu tratamiento' : 'Elige tu corte', 'Agrega uno o más servicios al carrito. Verás el precio y cuánto dura.'],
     ['📅', 'Elige tu hora', 'Escoge ' + K.t('tu_barbero') + ' y una hora libre. Lo ocupado sale tachado, sin nombres: nadie ve tus datos.'],
     ['💳', 'Abona y listo', 'Abona ' + C.plata(bar().abono) + ' con el link o por transferencia y sube el comprobante. Tu hora queda guardada mientras ' + K.t('tu_barbero') + ' lo revisa; al aprobarlo te llega un aviso 🔔.']
   ];

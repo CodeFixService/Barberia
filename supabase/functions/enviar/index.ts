@@ -34,7 +34,7 @@ async function reintentarPush(s: Rpc, preparar: () => Promise<boolean>) {
   return n;
 }
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -103,6 +103,7 @@ async function crearUsuario(jwt: string, b: Nuevo) {
   const { data: prep, error: e1 } = await s.rpc('preparar_invitacion', {
     p_caller: caller, p_email: email, p_nombre: String(b.nombre || ''), p_rol: String(b.tipo || ''),
     p_telefono: String(b.telefono || ''), p_barberia: String(b.barberia || ''),
+    p_rubro: b.rubro === 'spa' ? 'spa' : 'barberia',  // 🌿 1.5: el admin/socio crea un spa o una barbería
   });
   if (e1) return { ok: false, error: e1.message };
   if (!prep?.ok) return prep;

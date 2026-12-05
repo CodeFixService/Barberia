@@ -1,25 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reserva con abono">
-  <title>Reserva con abono</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <radialGradient id="f" cx="30%" cy="22%" r="95%">
-      <stop offset="0" stop-color="#2a3a8c"/><stop offset=".55" stop-color="#121a44"/><stop offset="1" stop-color="#0b1020"/>
-    </radialGradient>
-    <linearGradient id="m" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f0a92b"/>
-    </linearGradient>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d9488"/><stop offset=".55" stop-color="#155e75"/><stop offset="1" stop-color="#312e81"/></linearGradient>
+    <radialGradient id="luz" cx=".25" cy=".15" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".7" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cinta" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6ee7b7"/><stop offset=".55" stop-color="#d9f99d"/><stop offset="1" stop-color="#fcd34d"/></linearGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#f)"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- calendario -->
-    <rect x="96" y="120" width="290" height="270" rx="40" fill="#ffffff" fill-opacity=".08" stroke="#ffffff" stroke-width="22"/>
-    <path d="M96 196h290" stroke="#ffffff" stroke-width="22"/>
-    <path d="M168 88v64M314 88v64" stroke="#ffffff" stroke-width="24"/>
-    <!-- ✓ -->
-    <path d="M168 288l46 46 92-92" stroke="#5be3a2" stroke-width="30"/>
-  </g>
-  <!-- moneda -->
-  <circle cx="370" cy="372" r="78" fill="#0b1020"/>
-  <circle cx="370" cy="372" r="64" fill="url(#m)"/>
-  <circle cx="370" cy="372" r="48" fill="none" stroke="#b8741a" stroke-opacity=".55" stroke-width="6"/>
-  <path d="M392 344c-6-8-14-11-24-11-13 0-23 7-23 18 0 24 49 13 49 39 0 11-10 19-25 19-11 0-20-4-26-12M369 322v100" fill="none" stroke="#7a4a0c" stroke-width="10" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="116" fill="url(#fondo)"/><rect width="512" height="512" rx="116" fill="url(#luz)"/>
+  <!-- ✓ «Reserva»: check de cinta (menta → oro) con brillo, sobre un halo; la palabra abajo -->
+  <circle cx="256" cy="214" r="150" fill="url(#halo)"/>
+  <path d="M146 222 L224 298 L372 146" fill="none" stroke="#04211f" stroke-opacity=".35" stroke-width="62" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 10)"/>
+  <path d="M146 222 L224 298 L372 146" fill="none" stroke="url(#cinta)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M160 214 L222 274" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="12" stroke-linecap="round"/>
+  <path d="M398 92 q5 26 30 31 q-25 5 -30 31 q-5 -26 -30 -31 q25 -5 30 -31z" fill="#fde68a"/>
+  <path d="M110 128 q3 15 17 18 q-14 3 -17 18 q-3 -15 -17 -18 q14 -3 17 -18z" fill="#a7f3d0" fill-opacity=".85"/>
+  <text x="256" y="430" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="800" letter-spacing="2" fill="#ffffff">Reserva</text>
 </svg>

@@ -80,6 +80,7 @@ async function cerrarHojas(p) { for (let i = 0; i < 4; i++) { const c = await p.
     ok(await c.isHidden('#lgRubro'), 'login del dominio propio: sin pestañas Barbería | Spa');
     ok((await c.textContent('#lgNombre')).includes('Spa Armonía'), 'login con el nombre de la tienda');
     ok((await c.title()).startsWith('Spa Armonía'), 'título del login con el nombre de la tienda');
+    ok(!(await texto(c)).includes('otras apps de CodeFix'), 'login del dominio propio: sin la franja «otras apps» de CodeFix');
     await foto(c, 'login-dominio-propio');
 
     // 3) Host desconocido: CodeFix.cl y las pestañas de siempre

@@ -8,7 +8,7 @@
     location.replace(cfg.SITIO + location.pathname.replace(/^\/Barberia\//i, '') + location.search + location.hash);
   }
   const ZONA = cfg.ZONA || 'America/Santiago';
-  const VERSION = '3.97';
+  const VERSION = '3.98';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -254,10 +254,14 @@
     return h;
   }
   function tienda() { const h = hostPropio(); return h ? leer('dom:' + h, null) : null; }
+  // Para el núcleo (ayuda.js): host que no es de CodeFix → links entre apps a los Workers; tienda conocida → sin «otras apps».
+  if (hostPropio()) global.CFX_HOST_AJENO = true;
+  if (tienda()) global.CFX_MARCA_BLANCA = true;
   const marcaNombre = () => (tienda() || {}).nombre || MARCA;
   // Con tienda del dominio: título, manifest (nombre al instalar) y nombre para las notificaciones del service worker.
   function aplicarTienda() {
     const t = tienda();
+    if (t) global.CFX_MARCA_BLANCA = true;
     const sw = navigator.serviceWorker;
     if (sw && sw.ready) sw.ready.then((r) => r.active && r.active.postMessage({ tipo: 'tienda', nombre: t ? t.nombre : '' })).catch(() => {});
     if (!t || !t.nombre) return;

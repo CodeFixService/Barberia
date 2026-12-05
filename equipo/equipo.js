@@ -139,7 +139,7 @@
     if (dueno()) {
       const falta = [
         [!!b.logo, '📷 Sube tu logo', 'negocio'],
-        [B.servicios.length > 0, '✂️ Agrega tus servicios con precio', 'servicios'],
+        [B.servicios.length > 0, K.t('tijera') + ' Agrega tus servicios con precio', 'servicios'],
         [!!((b.pagos && (b.pagos.p1.link || (b.pagos.p2 && b.pagos.p2.link))) || b.datos_transferencia || b.mp || (b.medios && (b.medios.mp || b.medios.flow))), '💳 Pon cómo cobrar el abono: ⚡ Mercado Pago, link o transferencia', 'links'],
         [!!b.whatsapp, '💬 Pon el WhatsApp ' + K.t('del_negocio'), 'negocio'],
         [!!b.direccion, '📍 Pon tu dirección', 'negocio']
@@ -386,7 +386,7 @@
       (K.rubro === 'spa' && r.cliente_notas ? obsCliente(r.cliente_notas) : '') +
       '<div class="det-fila"><span>📅 Cuándo</span><b>' + C.cuando(r.inicio) + '–' + C.horaDe(r.fin) + '</b></div>' +
       '<div class="det-fila"><span>' + K.t('emoji') + ' ' + K.t('Barbero') + '</span><b>' + esc(b.nombre || '') + '</b></div>' +
-      '<div class="det-fila"><span>✂️ Servicios</span><b style="text-align:right">' + esc(r.servicios.map((s) => s.nombre).join(' + ') || '—') + '</b></div>' +
+      '<div class="det-fila"><span>' + K.t('tijera') + ' Servicios</span><b style="text-align:right">' + esc(r.servicios.map((s) => s.nombre).join(' + ') || '—') + '</b></div>' +
       (r.cliente_tel ? '<div class="det-fila"><span>📱 WhatsApp</span><b>' + esc(r.cliente_tel) + '</b></div>' : '') +
       (plata ? '<div class="det-fila"><span>💵 Total</span><b>' + C.plata(r.total) + '</b></div>' : '') +
       '<div class="det-fila"><span>💳 Abono</span><b>' + (r.pagado_con === 'interno' ? 'Agendada por ' + K.t('el_negocio') : r.estado === 'esperando_abono' ? 'Esperando que pague' :
@@ -707,7 +707,7 @@
     h.q('[data-ok]').onclick = (ev) => {
       // G167 (Barbería #1-#5): sin servicio no se manda (antes saltaba "Falta el servicio" del servidor como error).
       const sv = h.q('[data-serv]');
-      if (!sv.value.trim()) { C.toast('✂️ Elige o escribe el servicio'); sv.setAttribute('aria-invalid', 'true'); sv.focus(); return; }
+      if (!sv.value.trim()) { C.toast(K.t('tijera') + ' Elige o escribe el servicio'); sv.setAttribute('aria-invalid', 'true'); sv.focus(); return; }
       sv.removeAttribute('aria-invalid');
       return C.accion(ev.target, async () => {
       const cli = clientes.find((c) => c.id && c.nombre.toLowerCase() === h.q('[data-cli]').value.trim().toLowerCase());
@@ -732,7 +732,7 @@
       ...(window.CodeFixVitrina && CodeFixVitrina.redes ? [['misredes', '📱', 'Mis redes', 'Instagram, TikTok… con ícono en tu link']] : []),  // G141 a (núcleo)
       ['horario', '🕐', 'Horario', 'Lunes a domingo y bloqueos'],
       ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada ' + K.t('corte') + ' y tu descanso'],
-      ['servicios', '✂️', 'Servicios y precios', 'Tu catálogo'],
+      ['servicios', K.t('tijera'), 'Servicios y precios', 'Tu catálogo'],
       ['links', '💳', 'Links de pago', 'Abono: ⚡ Mercado Pago, links y transferencia · 🌐 Tu dominio'],
       ['ofertas', '🏷️', 'Ofertas', 'Promos para tus clientes'],
       ['equipo', K.t('emoji'), 'Mi equipo', K.t('Barberos') + ' y permisos'],
@@ -928,7 +928,7 @@
         (!c.last_seen ? '<p class="muted chico" style="margin:4px 0">Aún no entra a la app: reenvíale su acceso con "Restablecer clave".</p>' : '')) +
       (c.telefono ? '<div class="det-fila"><span>📱 WhatsApp</span><b>' + esc(c.telefono) + '</b></div>' : '') +
       '<div class="det-fila"><span>Visitas</span><b>' + c.visitas + '</b></div><div class="det-fila"><span>No vino</span><b>' + c.no_vino + '</b></div>' +
-      (c.ultimo_barbero ? '<div class="det-fila"><span>✂️ ' + K.t('Ultimo_corte') + '</span><b>con ' + esc(c.ultimo_barbero) + ' · ' + C.cuando(c.ultimo_corte) + '</b></div>' : '') +
+      (c.ultimo_barbero ? '<div class="det-fila"><span>' + K.t('tijera') + ' ' + K.t('Ultimo_corte') + '</span><b>con ' + esc(c.ultimo_barbero) + ' · ' + C.cuando(c.ultimo_corte) + '</b></div>' : '') +
       (c.habitual ? '<div class="det-fila"><span>' + K.t('emoji') + ' ' + K.t('Barbero') + ' habitual</span><b>' + esc(c.habitual) + ' (' + c.habitual_veces + ' ' + (c.habitual_veces === 1 ? K.t('corte') : K.t('cortes')) + ')</b></div>' : '') +
       (c.creado_por ? '<div class="det-fila"><span>👤 Creado por</span><b>' + esc(c.creado_por) + ' · ' + P.fechaCorta(c.created_at) + '</b></div>' : '') +
       (c.proxima ? '<div class="det-fila"><span>Próxima hora</span><b>' + C.cuando(c.proxima) + '</b></div>' : '') +
@@ -1087,18 +1087,18 @@
 
   /* ----- Servicios ----- */
   async function secServicios() {
-    const z = seccion('✂️ Servicios y precios');
+    const z = seccion(K.t('tijera') + ' Servicios y precios');
     await cargarBarberia();
     const lim = K.limite('servicios', premium());
     z.innerHTML = '<div class="card"><div class="flex"><div class="grow"><b>' + B.servicios.length + ' / ' + (lim >= 100 ? '∞' : lim) + ' servicios</b>' + (window.CFX_TIPO ? ' ' + CFX_TIPO.chip('servicio') : '') + '<div class="muted chico">Los clientes los ven con precio y duración</div></div>' +
       '<button id="bNuevoSer">+ Nuevo</button></div>' +
       '<p class="muted chico" style="margin:8px 0 0">Vienen ' + (K.rubro === 'spa' ? 'los servicios' : 'los cortes') + ' más pedidos: toca ✏️ para cambiar el precio u ocultarlo.</p>' +
       '<div class="btns"><button class="gris" id="bFabSer">✨ Servicios de fábrica</button></div></div>' + (B.servicios.length ? B.servicios.map((s, i) =>
-        '<div class="serv" style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : '✂️') + '</span>' +
+        '<div class="serv" style="' + (s.visible ? '' : 'opacity:.55') + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : K.t('tijera')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + (s.visible ? '' : ' <span class="pill">oculto</span>') + '</b><span class="sub muted">' + s.duracion + ' min' + (s.categoria ? ' · ' + esc(s.categoria) : '') +
         (s.barberos && s.barberos.length ? ' · solo ' + s.barberos.map((id) => (barbero(id) || {}).nombre || '').join(', ') : '') + '</span></div>' +
         '<div style="text-align:right"><div class="precio-s">' + C.plata(s.precio) + '</div><div class="orden"><button class="gris" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button> <button class="gris" data-ed="' + s.id + '">✏️</button></div></div></div>').join('')
-      : '<div class="card empty"><span class="ico">✂️</span>Agrega tu primer servicio: ' + (K.rubro === 'spa' ? 'masaje, facial, manicure…' : 'corte, barba, cejas…') + '</div>');
+      : '<div class="card empty"><span class="ico">' + K.t('tijera') + '</span>Agrega tu primer servicio: ' + (K.rubro === 'spa' ? 'masaje, facial, manicure…' : 'corte, barba, cejas…') + '</div>');
     // G118 📊 Planilla única (núcleo CFX_RESPALDO.planilla): crea o ACTUALIZA servicios por nombre; el servidor valida cada uno (guardar_servicio).
     z.insertAdjacentHTML('beforeend', '<div class="card"><details><summary style="cursor:pointer;font-weight:700">📊 Cargar o actualizar muchos (planilla)</summary><div id="planSer" style="margin-top:8px"></div></details></div>');
     if (window.CFX_RESPALDO && CFX_RESPALDO.planilla) {
@@ -1150,7 +1150,7 @@
 
   function editarServicio(s) {
     const durs = [15, 30, 45, 60, 90, 120];
-    const h = C.hoja('<h2>' + (s ? '✏️ Editar servicio' : '✂️ Nuevo servicio') + '</h2>' +
+    const h = C.hoja('<h2>' + (s ? '✏️ Editar servicio' : K.t('tijera') + ' Nuevo servicio') + '</h2>' +
       '<label>Nombre</label><input data-n maxlength="60" placeholder="' + (K.rubro === 'spa' ? 'Ej: Masaje relajante 60 min' : 'Ej: Corte + barba') + '" value="' + esc(s ? s.nombre : '') + '">' +
       '<label>Precio</label><input data-p type="number" inputmode="numeric" min="0" placeholder="$" value="' + (s ? s.precio : '') + '">' +
       '<label>Duración</label><div class="durs">' + durs.map((d) => '<button type="button" class="chip" data-dur="' + d + '">' + d + ' min</button>').join('') + '</div>' +
@@ -1254,7 +1254,7 @@
       '<div class="card"><h2>' + K.t('emoji') + ' Por ' + K.t('barbero') + '</h2><div class="scroll-x"><table class="tabla"><tr><th>' + K.t('Barbero') + '</th><th class="n">' + K.t('Cortes') + '</th><th class="n">No vino</th>' + (pl ? '<th class="n">Ventas</th><th class="n">Su parte</th>' : '') + '</tr>' +
       e.por_barbero.map((b) => '<tr><td>' + esc(b.nombre) + '</td><td class="n">' + b.atendidas + '</td><td class="n">' + b.no_vino + '</td>' +
         (pl ? '<td class="n">' + C.plata(b.ventas) + '</td><td class="n">' + C.plata(b.id === bar().owner_id ? b.ventas : Math.round((b.ventas - b.propinas) * com / 100) + +b.propinas) + '</td>' : '') + '</tr>').join('') + '</table></div></div>' +
-      '<div class="card"><h2>✂️ Servicios más pedidos</h2>' + (e.servicios.length ? '<div class="barras">' + e.servicios.map((s) => '<div class="b"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.nombre) + '</span><span class="t"><i style="width:' + Math.round(s.veces / e.servicios[0].veces * 100) + '%"></i></span><span>' + s.veces + '</span></div>').join('') + '</div>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
+      '<div class="card"><h2>' + K.t('tijera') + ' Servicios más pedidos</h2>' + (e.servicios.length ? '<div class="barras">' + e.servicios.map((s) => '<div class="b"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.nombre) + '</span><span class="t"><i style="width:' + Math.round(s.veces / e.servicios[0].veces * 100) + '%"></i></span><span>' + s.veces + '</span></div>').join('') + '</div>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
       '<div class="card"><h2>🏆 Mejores clientes</h2>' + (e.clientes.length ? '<ul class="list">' + e.clientes.map((c, i) => '<li><b style="width:22px">' + (i + 1) + '</b><span class="grow">' + esc(c.nombre || 'Cliente') + '</span><span class="muted">' + c.visitas + ' visitas' + (pl ? ' · ' + C.plata(c.total) : '') + '</span></li>').join('') + '</ul>' : '<p class="muted">Sin datos aún.</p>') + '</div>' +
       '<div class="card"><h2>🕐 Horas más pedidas</h2>' + barras(e.horas, (k) => C.pad(k) + ':00') + '</div>' +
       '<div class="card"><h2>📆 Días más pedidos</h2>' + barras(e.dias, (k) => C.DIAS[k - 1]) + '</div>';
@@ -1325,7 +1325,7 @@
     $('bPf').onclick = async () => {
       const f = await C.elegirImagen('vitrina');
       if (!f) return;
-      const t = await C.pedir('✂️ ¿Qué ' + K.t('corte') + ' es?', { texto: 'Opcional: sale debajo de la foto.', placeholder: 'Ej: Degradado con barba', max: 60, si: 'Subir' });
+      const t = await C.pedir(K.t('tijera') + ' ¿Qué ' + K.t('corte') + ' es?', { texto: 'Opcional: sale debajo de la foto.', placeholder: 'Ej: Degradado con barba', max: 60, si: 'Subir' });
       if (t === null) return;
       await C.accion($('bPf'), () => K.rpc('portafolio_agregar', { p_foto: f, p_titulo: t }), '🖼️ Foto subida');
       secPortafolio();
@@ -1349,7 +1349,7 @@
     const link = linkClientes(), n = bar().nombre;
     const T = [
       ['💬 Respuesta rápida de WhatsApp', 'WhatsApp Business → Herramientas → Respuestas rápidas → + → atajo /reservar', '¡Hola! ' + K.t('emoji') + ' Reserva tu hora en ' + n + ' aquí, en 1 minuto y sin llamar: ' + link],
-      ['🌙 Mensaje de ausencia', 'WhatsApp Business → Herramientas → Mensaje de ausencia', '¡Hola! Ahora estamos atendiendo ✂️ Para no esperar, reserva tu hora directo aquí: ' + link],
+      ['🌙 Mensaje de ausencia', 'WhatsApp Business → Herramientas → Mensaje de ausencia', '¡Hola! Ahora estamos atendiendo ' + K.t('tijera') + ' Para no esperar, reserva tu hora directo aquí: ' + link],
       ['👋 Mensaje de bienvenida', 'WhatsApp Business → Herramientas → Mensaje de bienvenida', '¡Bienvenido a ' + n + '! ' + K.t('emoji') + ' Mira horas libres y reserva aquí: ' + link],
       ['📸 Bio de Instagram', 'Instagram → Editar perfil → Enlaces → Agregar enlace', K.t('emoji') + ' ' + n + ' · Reserva tu hora 👇 ' + link],
       ['📩 Respuesta a mensajes de Instagram', 'Instagram → Configuración → Herramientas para empresas → Respuestas guardadas', '¡Hola! 🙌 Reserva tu hora aquí y elige ' + K.t('barbero') + ' y horario: ' + link]
@@ -1481,12 +1481,12 @@
     if (!$('mbZona')) return;
     $('mbZona').innerHTML = l.length ? '<ul class="list">' + l.map((m) => '<li' + (m.vigente ? '' : ' style="opacity:.65"') + '><div class="grow"><b>' + esc(m.nombre) + '</b><div class="sub muted">' +
       (m.vigente ? 'Quedan <b>' + m.quedan + '</b> de ' + m.cortes + (K.rubro === 'spa' ? ' sesiones' : '') + ' este mes · hasta ' + P.fechaCorta(m.hasta) : '<span style="color:var(--bad)">' + (m.activa ? 'Vencida: cobra el mes' : 'Pausada') + '</span>') + autoTxt(m) + '</div></div>' +
-      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">' + (K.rubro === 'spa' ? '🌿' : '✂️') + ' Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
+      (m.vigente && m.quedan ? '<button class="small" data-u="' + m.id + '">' + K.t('tijera') + ' Usar</button>' : '') + (dueno() ? '<button class="small gris" data-e="' + m.id + '">' + (m.vigente ? 'Editar' : '💵 Cobrar') + '</button>' : '') + '</li>').join('') + '</ul>'
       : '<div class="card centro"><p>Aún no hay membresías.</p>' + (dueno() ? '<p class="muted chico">Ofrécela a tus clientes fijos: ellos ahorran y tú aseguras la plata del mes.</p>' : '') + '</div>';
     $('mbZona').querySelectorAll('[data-u]').forEach((b) => b.onclick = async () => {
       const m = l.find((x) => x.id === b.dataset.u);
-      if (!await C.confirmar('¿Marcar 1 ' + K.t('corte') + ' de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: (K.rubro === 'spa' ? '🌿' : '✂️') + ' Usar' })) return;
-      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), (K.rubro === 'spa' ? '🌿 Sesión marcada' : '✂️ Corte marcado'));
+      if (!await C.confirmar('¿Marcar 1 ' + K.t('corte') + ' de ' + m.nombre + '? Le quedarán ' + (m.quedan - 1) + ' este mes.', { si: K.t('tijera') + ' Usar' })) return;
+      await C.accion(b, () => K.rpc('membresia_usar', { p_id: m.id }), (K.rubro === 'spa' ? '🌿 Sesión marcada' : K.t('tijera') + ' Corte marcado'));
       secMembresias();
     });
     $('mbZona').querySelectorAll('[data-e]').forEach((b) => b.onclick = () => editarMembresia(l.find((x) => x.id === b.dataset.e)));
@@ -1561,7 +1561,7 @@
       'La siguiente hora libre parte justo cuando terminas: así no quedan huecos.</p>' +
       '<div class="row apila"><div><label>Descanso entre citas</label><select id="tDesc">' + opc([0, 5, 10, 15, 20, 25, 30, 45, 60], yo.descanso_min || 0, (v) => v ? v + ' min' : 'Sin descanso') + '</select></div>' +
       '<div><label>Mis horas parten cada</label><select id="tPaso">' + opc([10, 15, 20, 30, 45, 60, 75, 90, 120], yo.paso_min || 15, hm) + '</select></div></div></div>' +
-      '<div class="card"><h2>✂️ Cuánto me dura cada servicio</h2><p class="muted chico" style="margin-top:-6px">Déjalo vacío para usar la duración ' + K.t('del_negocio') + '.</p>' +
+      '<div class="card"><h2>' + K.t('tijera') + ' Cuánto me dura cada servicio</h2><p class="muted chico" style="margin-top:-6px">Déjalo vacío para usar la duración ' + K.t('del_negocio') + '.</p>' +
       (B.servicios.length ? B.servicios.map((sv) => '<div class="det-fila" style="align-items:center"><span>' + esc(sv.nombre) + ' <span class="muted chico">(' + K.t('negocio') + ': ' + sv.duracion + ' min)</span></span>' +
         '<input data-sv="' + sv.id + '" type="number" inputmode="numeric" min="5" max="480" step="5" placeholder="' + sv.duracion + '" value="' + (dur[sv.id] || '') + '" style="width:96px;padding:8px"></div>').join('')
         : '<p class="muted">' + K.t('El_negocio') + ' aún no tiene servicios.</p>') + '</div>' +
@@ -1707,11 +1707,11 @@
     const dif = !bl && x.ventas_ant ? Math.round((x.ventas - x.ventas_ant) / x.ventas_ant * 100) : null;
     $('resZona').innerHTML = '<div class="card' + (bl ? ' plata" id="upRes' : '') + '"><div class="stats" style="margin:0">' +
       '<div class="card"><small>💵 Ganaste</small><b>' + plata(x.ventas) + '</b>' + (dif !== null ? '<small>' + (dif >= 0 ? '↑' : '↓') + Math.abs(dif) + '% vs mes anterior</small>' : '') + '</div>' +
-      '<div class="card"><small>✂️ ' + K.t('Cortes') + '</small><b>' + x.cortes + '</b></div><div class="card"><small>👥 Clientes</small><b>' + x.clientes + '</b><small>' + x.nuevos + ' nuevos</small></div>' +
+      '<div class="card"><small>' + K.t('tijera') + ' ' + K.t('Cortes') + '</small><b>' + x.cortes + '</b></div><div class="card"><small>👥 Clientes</small><b>' + x.clientes + '</b><small>' + x.nuevos + ' nuevos</small></div>' +
       '<div class="card"><small>🚫 No vinieron</small><b style="color:var(--bad)">' + x.no_vino + '</b><small>perdiste ' + plata(x.perdido_no_vino) + '</small></div>' +
       '<div class="card"><small>💳 Abonos</small><b>' + plata(x.abonos) + '</b></div><div class="card"><small>👋 No vuelven</small><b>' + (x.sin_volver || 0) + '</b></div></div>' +
       '<ul class="list" style="margin-top:10px"><li><span class="grow">📆 Mejor día</span><b>' + (x.mejor_dia ? C.DIAS_LARGO[x.mejor_dia - 1] : '—') + '</b></li>' +
-      '<li><span class="grow">' + K.t('emoji') + ' ' + K.t('Barbero') + ' con más ' + K.t('cortes') + '</span><b>' + txt(x.mejor_barbero) + '</b></li><li><span class="grow">✂️ Servicio estrella</span><b>' + txt(x.servicio_top) + '</b></li></ul>' +
+      '<li><span class="grow">' + K.t('emoji') + ' ' + K.t('Barbero') + ' con más ' + K.t('cortes') + '</span><b>' + txt(x.mejor_barbero) + '</b></li><li><span class="grow">' + K.t('tijera') + ' Servicio estrella</span><b>' + txt(x.servicio_top) + '</b></li></ul>' +
       (bl ? '<p class="muted chico">🔒 Con Premium ves tus ganancias, lo que perdiste por los que no vinieron, tu mejor ' + K.t('barbero') + ' y te llega este resumen solo cada mes.</p>' : '<p class="muted chico">El día 1 de cada mes te llega este resumen del mes anterior 🔔.</p>') + '</div>';
     if ($('upRes')) $('upRes').onclick = () => P.upsell('Resumen del mes con tus ganancias');
   }
@@ -1775,7 +1775,7 @@
 
   const pasos = () => dueno() ? [
     [K.t('emoji'), '¡Bienvenido a tu panel!', 'En Inicio ves lo urgente: abonos por revisar, devoluciones y lo que te falta configurar.'],
-    ['✂️', 'Arma ' + K.t('tu_negocio'), 'En Más: servicios con precio, horario, links de pago del abono, logo y tu equipo.'],
+    [K.t('tijera'), 'Arma ' + K.t('tu_negocio'), 'En Más: servicios con precio, horario, links de pago del abono, logo y tu equipo.'],
     ['🔗', 'Comparte tu link', 'Con tu link o QR los clientes reservan sin cuenta (nombre y WhatsApp) o se crean la cuenta.'],
     ['🧾', 'Aprueba los abonos', 'Cuando alguien sube su comprobante, te llega un aviso: revisa que llegó la transferencia y toca Aprobar. La hora queda agendada.']
   ] : [

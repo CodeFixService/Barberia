@@ -156,7 +156,7 @@
       barberoSel = reservables().length > 1 ? '*' : (reservables()[0] || {}).id || null;
     }
     let html = '<div class="paso"><span class="n">1</span><b>Elige tus servicios</b></div>';
-    if (!V.servicios.length) html += '<div class="card empty"><span class="ico">' + (K.rubro === 'spa' ? '🌿' : '✂️') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
+    if (!V.servicios.length) html += '<div class="card empty"><span class="ico">' + K.t('tijera') + '</span>' + K.t('El_negocio') + ' aún no publica sus servicios.</div>';
     html += Rubro.servicios(V.servicios, (s) =>
         '<div class="serv' + (carro.has(s.id) ? ' en-carro' : '') + '" data-s="' + s.id + '"><span class="foto" style="' + C.fondo(s.foto) + '">' + (s.foto ? '' : (K.rubro === 'spa' ? Rubro.catEmoji(s.categoria) : '✂️')) + '</span>' +
         '<div class="grow"><b>' + esc(s.nombre) + '</b><span class="sub muted">' + durServ(s) + ' min' + (s.descripcion ? ' · ' + esc(s.descripcion) : '') + '</span></div>' +
