@@ -48,7 +48,7 @@ Reservas con abono para barberías: agenda, caja, clientes, link/QR para reserva
 planes, planes_info, profiles, barberias, bar_portafolio, bar_giftcards, bar_giftcard_usos, bar_membresias, bar_membresia_usos, bar_productos, user_invites, app_settings, textos, auditoria, app_secrets, push_subscriptions, avisos, licenses, requests, pagos, servicios, bloqueos, ofertas, reservas, calificaciones, lista_negra, lista_espera, caja, messages, blocks, reports, actualizaciones.
 
 ## Versiones
-`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 3.97 · bd 3.35 · enviar 1.4 (rama spa-rubro; main va en 3.92 · bd 3.32, ver «Merge»).
+`shared/core.js` l.11 + `version.json` (version, bd, notas = SOLO categorías) + `db_version()` en instalar.sql. Ahora: 4.08 · bd 3.39 (antes 3.97 · bd 3.35) · enviar 1.4 (rama spa-rubro; main va en 3.92 · bd 3.32, ver «Merge»).
 Auto-actualizar compara con `bd` de version.json (antes con `version` → se reinstalaba cada 10 min; arreglado en 2.79).
 
 - G95 (3.22 · bd 3.01): la barbería parte FREE (sin dias_regalo) · probar_premium → núcleo cfx_pro_probar (barbería y cliente, 1 vez por correo) · mi_cuenta.prueba_pro → botón 🎁 en Mi plan (shared/perfil.js) · trial_used de antes → cfx_pruebas_usadas. Prueba: SaaS/pruebas/g95.js.
@@ -128,7 +128,12 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 5. Avisar a las barberías del nuevo nombre/ícono («CodeFix.cl») si alguna pregunta por el acceso directo.
 6. Después: pendientes del núcleo (Términos con nombre, `enviar` con rubro, ícono en SaaS main) y Cloudflare Custom Hostnames antes de ofrecer dominios propios.
 
-## 🔑 4.00 · Ícono por rubro y login sin pestañas
+## ✓ 4.08 · Marca universal «Reservaki» + un solo ícono
+- La app ya no se llama «Barbería» ni «CodeFix.cl»: se llama **Reservaki** (manifest «Reservaki · Reserva tu hora», short_name Reservaki; `MARCA` en core.js; sw.js; títulos). Motivo: se crea UNA cuenta y el negocio (barbería, spa…) es un módulo que se compra; el nombre no puede ser de un rubro. «Reservaki» no aparecía en búsquedas web (dic. 2026); falta revisar dominio (.cl/.com) y marca en INAPI antes de publicitarla.
+- Un solo ícono para todos: `icons/reserva.svg` (✓ «Reserva», menta → oro) + `icon-192/512/maskable-512.png` + `badge.png`. Se borraron `reserva-barberia.svg`, `reserva-spa.svg` e `icon-barberia-*` / `icon-spa-*`; core.css ya no cambia el logo por `data-rubro`. `Core.aplicarIcono()` solo rehace el manifest si hay tienda con dominio propio (su nombre, mismo ícono).
+- Lo que sigue por rubro: textos, emoji y color (`Rubro`). Con logo propio se ve el logo del negocio.
+
+## 🔑 4.00 · Ícono por rubro y login sin pestañas (⚠️ el ícono por rubro se quitó en 4.08)
 - Íconos: `icons/reserva-barberia.svg` (negro y dorado, poste de barbero) · `icons/reserva-spa.svg` (salvia, hoja) · `icons/reserva.svg` neutro (CodeFix.cl). PNG: `icon-<rubro>-192/512/maskable-512.png`. CSS en core.css por `html[data-rubro]` y `html[data-marca="neutra"]`; `Core.aplicarIcono()` (lo llama `Rubro.aplicar`) cambia favicon, apple-touch-icon y el manifest (blob con los íconos del rubro; nombre de la tienda si hay dominio propio).
 - Login (`index.html`): sin pestañas. Tienda conocida → su rubro. Si no, el correo escrito decide con `barb:correos` = { correo: rubro } (lo guarda `aplicarMarca` en cuenta.js al entrar; solo en ese celular, nunca se pregunta al servidor). Correo desconocido → marca neutra (ícono neutro, textos «tu negocio», color #0f766e). `?rubro=spa|barberia` lo fuerza.
 - Un correo = una cuenta (Supabase Auth): para probar un spa con el mismo Gmail usar un alias `tucorreo+spa@gmail.com`.

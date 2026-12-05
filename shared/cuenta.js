@@ -61,7 +61,7 @@
   const barberiaLocal = () => C.leer('local', null);
 
   // 🌐 Dominio propio (paso 6): en el dominio de una tienda, esa tienda queda como la del celular (logo, nombre, rubro)
-  // y la marca/título/manifest llevan su nombre. Host desconocido → null y la marca sigue siendo CodeFix.cl.
+  // y la marca/título/manifest llevan su nombre. Host desconocido → null y la marca sigue siendo Reservaki.
   function usarTienda(t) {
     if (!t || !t.codigo) return;
     recordarBarberia({ codigo: t.codigo, nombre: t.nombre, logo: t.logo, whatsapp: t.whatsapp, color: t.color, rubro: t.rubro });

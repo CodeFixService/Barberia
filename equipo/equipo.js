@@ -1698,7 +1698,7 @@
     if ($('bNgCrear')) $('bNgCrear').onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('crear_negocio', { p_nombre: $('ngNom').value, p_rubro: falta })), '✅ Listo').catch(() => {});
   }
 
-  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es CodeFix.cl. ----- */
+  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es Reservaki. ----- */
   function dominioCard(el, b) {
     const cfg = window.BARB_CONFIG || {};
     const destino = cfg.DOMINIO_DESTINO || 'tiendas.codefix.cl';  // fallback origin de Cloudflare for SaaS (ver APP.md)
@@ -1706,7 +1706,7 @@
     const partes = d.split('.');
     const nombreDns = partes.length > 2 ? partes.slice(0, -2).join('.') : '@';
     el.innerHTML = '<h2>🌐 Tu dominio</h2><p class="muted chico" style="margin-top:-6px">Usa tu propia dirección (ej. <b>reservas.tunegocio.cl</b>): ahí la app y tu página de reservas muestran el nombre de ' +
-      K.t('tu_negocio') + ' en vez de CodeFix.cl.</p>' +
+      K.t('tu_negocio') + ' en vez de Reservaki.</p>' +
       '<label for="domIn">Dominio</label><input id="domIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="reservas.tunegocio.cl" value="' + esc(d) + '">' +
       '<div class="btns"><button class="full" id="bDomGuardar">Guardar dominio</button>' + (d ? '<button class="gris" id="bDomQuitar">Quitar</button>' : '') + '</div>' +
       (d ? '<h3 style="margin:14px 0 6px">📋 Configura tu DNS</h3><p class="muted chico" style="margin:0 0 8px">En tu proveedor del dominio (NIC Chile, GoDaddy, Cloudflare…) crea este registro:</p>' +

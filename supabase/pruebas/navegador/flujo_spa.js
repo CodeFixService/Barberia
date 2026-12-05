@@ -48,7 +48,7 @@ async function registrar(p, url, boton, d) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    // 1) Login sin tienda conocida: SIN pestañas, marca neutra CodeFix.cl (ícono reserva.svg) hasta reconocer el correo
+    // 1) Login sin tienda conocida: SIN pestañas, marca Reservaki (ícono reserva.svg) hasta reconocer el correo
     const lg = await nuevaPagina(browser, 'login');
     await lg.goto(BASE + '?entrar=1');
     await lg.waitForSelector('#cEntrar:not(.hidden)');
@@ -56,14 +56,14 @@ async function registrar(p, url, boton, d) {
     let t = await texto(lg);
     ok(t.includes('Ingresa con tu correo y tu clave') && t.includes('¿Tienes un negocio?') && !/barber|💈|🌿/i.test(t), 'correo desconocido: textos neutros');
     ok(await lg.evaluate(() => document.documentElement.dataset.marca === 'neutra' && /reserva\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'correo desconocido: ícono neutro');
-    ok((await lg.title()).startsWith('CodeFix.cl'), 'correo desconocido: título CodeFix.cl');
+    ok((await lg.title()).startsWith('Reservaki'), 'correo desconocido: título Reservaki');
     await foto(lg, 'login-neutro');
     await lg.goto(BASE + '?entrar=1&rubro=spa');
     await lg.waitForSelector('#cEntrar:not(.hidden)');
     t = await texto(lg);
     ok(t.includes('Ingresa con la cuenta que te dio tu spa') && t.includes('¿Tienes un spa?'), '?rubro=spa fuerza la marca del spa');
     ok((await lg.getAttribute('#lgRegistro', 'href')) === 'registro/?rubro=spa', 'el link de registro lleva el rubro');
-    ok(await lg.evaluate(() => /reserva-spa\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'ícono del spa en el login');
+    ok(await lg.evaluate(() => /reserva\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), '4.08: el mismo ícono ✓ Reserva en el login del spa');
     await foto(lg, 'login-spa');
 
     // 2) Registro: primer paso "¿Qué tienes?" → spa
@@ -134,11 +134,11 @@ async function registrar(p, url, boton, d) {
     await spa.fill('#email', 'otro@correo.cl'); await esperar(200);
     ok(await spa.evaluate(() => document.documentElement.dataset.marca === 'neutra'), 'un correo que no entró aquí: marca neutra');
     await spa.fill('#email', 'Ana@Armonia.cl'); await esperar(300);
-    ok(await spa.evaluate(() => !document.documentElement.dataset.marca && Rubro.rubro === 'spa' && /reserva-spa\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'su correo: ícono y marca del spa');
+    ok(await spa.evaluate(() => !document.documentElement.dataset.marca && Rubro.rubro === 'spa' && /reserva\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'su correo: marca del spa con el ícono ✓ Reserva');
     ok((await texto(spa)).includes('tu spa'), 'su correo: textos del spa');
-    ok(await spa.evaluate(() => [...document.querySelectorAll('link[rel="icon"][type="image/svg+xml"]')].every((l) => /reserva-spa\.svg/.test(l.href))), 'favicon del spa');
+    ok(await spa.evaluate(() => [...document.querySelectorAll('link[rel="icon"][type="image/svg+xml"]')].every((l) => /reserva\.svg/.test(l.href))), 'favicon ✓ Reserva');
     const man = await spa.evaluate(async () => (await (await fetch(document.querySelector('link[rel="manifest"]').href)).json()).icons.map((i) => i.src).join(' '));
-    ok(/icon-spa-192\.png/.test(man) && /icon-spa-maskable-512\.png/.test(man), 'la app instalada usa el ícono del spa');
+    ok(/icon-192\.png/.test(man) && /icon-maskable-512\.png/.test(man) && !/icon-spa/.test(man), '4.08: la app instalada usa el ícono ✓ Reserva (sin ícono por rubro)');
     await foto(spa, 'login-correo-spa');
     ok(!errores.length, 'sin errores en consola: ' + errores.join(' · '));
     console.log('✅ flujo_spa: todo bien');

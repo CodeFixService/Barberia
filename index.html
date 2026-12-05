@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#b07d2b">
 <meta name="robots" content="noindex, nofollow">
-<title>Barbería · Reserva tu hora</title>
+<title>Reservaki · Reserva tu hora</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/reserva.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png">
@@ -101,7 +101,7 @@
   }
   const ajustes = await K.ajustes();
   // 🌿 Sin pestañas: con tienda conocida manda su rubro. Si no, el correo decide: si ya entró en ESTE celular (barb:correos =
-  // { correo: rubro }, lo guarda cuenta.js al entrar) toma su marca e ícono; uno nuevo ve la marca neutra CodeFix.cl.
+  // { correo: rubro }, lo guarda cuenta.js al entrar) toma su marca e ícono; uno nuevo ve la marca Reservaki (el ícono es el mismo para todos).
   // No se pregunta al servidor: así nadie puede averiguar qué correos están registrados. ?rubro=spa|barberia lo fuerza.
   const forzado = params.get('rubro');
   const orig = { sub: $('lgSub').innerHTML, sin: $('lgSinCuenta').innerHTML, reg: $('lgRegistro').parentNode.innerHTML };
@@ -119,7 +119,7 @@
       $('lgRegistro').parentNode.innerHTML = r ? orig.reg : '¿Tienes un negocio? <a href="registro/" id="lgRegistro">Crea su app gratis</a>';
     }
     if (r) Rubro.fijar(r); else C.aplicarIcono();
-    document.title = (deDominio ? deDominio.nombre : !r ? 'CodeFix.cl' : (Rubro.rubro === 'spa' ? 'Spa' : 'Barbería')) + ' · Reserva tu hora';
+    document.title = (deDominio ? deDominio.nombre : 'Reservaki') + ' · Reserva tu hora';
     if (r) $('lgRegistro').href = 'registro/?rubro=' + Rubro.rubro;
     if (!local) C.aplicarColor(r ? K.t('color') : '#0f766e');  // color de partida (el color propio de la tienda va después)
   };
