@@ -166,7 +166,17 @@
     bolsa: '<path d="M6 2.5L3 6.5v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-13l-3-4zM3 6.5h18M16 10.5a4 4 0 0 1-8 0"/>',  // QA 1.2 · Productos / tienda del cliente
     ticket: '<path d="M2.5 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2h-15a2 2 0 0 0-2 2zM13 5v2M13 17v2M13 11v2"/>',  // QA 1.2 · cupones
     semaforo: '<rect x="7.5" y="2.5" width="9" height="19" rx="3"/><circle cx="12" cy="7" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="17" r="1.5"/>',
-    bicho: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7.5a3 3 0 0 1 6 0M12 11v9M7 11H3.5M17 11h3.5M7 15H3M17 15h4M7.5 18.5L4.5 21M16.5 18.5l3 2.5M9.5 4.5L8 2.5M14.5 4.5L16 2.5"/>'
+    bicho: '<rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7.5a3 3 0 0 1 6 0M12 11v9M7 11H3.5M17 11h3.5M7 15H3M17 15h4M7.5 18.5L4.5 21M16.5 18.5l3 2.5M9.5 4.5L8 2.5M14.5 4.5L16 2.5"/>',
+    // G186 · emojis de color que aún salían en el admin y paneles (👛 Billetera, 🅿️ Estaciona…): ahora con su ícono de línea
+    billetera: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2M7 6V4.5A1.5 1.5 0 0 1 8.5 3H17"/>',
+    estacionamiento: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9.5 17V7h3.5a3 3 0 0 1 0 6H9.5"/>',
+    detener: '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+    mochila: '<path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 4.5V4a3 3 0 0 1 6 0v.5M9 21v-5h6v5M9 11h6"/>',
+    edificios: '<path d="M3 21h18M4 21V9h7v12M11 21V3h9v18M14 7h1M17 7h.5M14 11h1M17 11h.5M14 15h1M17 15h.5M6.5 13h2M6.5 17h2"/>',
+    maletin: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+    rueda: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/>',
+    sillin: '<path d="M4 7.5C4 6 6 5 10 5c5 0 10 1.5 10 3.5S17 11 13 11H8c-2.5 0-4-1.5-4-3.5z"/><path d="M12 11v10M9 21h6"/>',
+    fabrica: '<path d="M3 21V10l5 3v-3l5 3v-3l5 3V4h3v17z"/><path d="M7 17h2M12 17h2"/>'
   };
   // emoji (sin variante) → [ícono, color]
   const M = {};
@@ -204,6 +214,11 @@
   asignar('⬅ ◀', 'izquierda'); asignar('↩', 'volver'); asignar('⏭', 'siguiente'); asignar('🆕', 'chispa'); asignar('ℹ', 'info', 'azul');
   asignar('🚦', 'semaforo'); asignar('🚨', 'alerta', 'rojo'); asignar('👩 👨 🙋', 'usuario'); asignar('🚐', 'camion'); asignar('🌈', 'paleta');
   asignar('🦶', 'huella'); asignar('🧴', 'belleza'); asignar('😟 😠', 'triste'); asignar('⛓', 'enlace');
+  // G186 · los que faltaban (salían a color): 👛 billetera, 🅿️ estacionamiento y otros de los paneles
+  asignar('👛 👝', 'billetera'); asignar('🅿', 'estacionamiento'); asignar('⏹', 'detener'); asignar('🎒', 'mochila'); asignar('🏙', 'edificios'); asignar('🏭', 'fabrica');
+  asignar('💼', 'maletin'); asignar('🛞', 'rueda'); asignar('🪑', 'sillin'); asignar('🧑‍🔧 👨‍🔧 👩‍🔧', 'herramienta'); asignar('🕵', 'ojo');
+  asignar('🛸', 'cohete'); asignar('🆓', 'etiqueta'); asignar('🔠', 'letras'); asignar('🔀', 'repetir'); asignar('⚫', 'punto');
+  asignar('🟥', 'punto', 'rojo'); asignar('🟩', 'punto', 'verde'); asignar('🟨 🟧', 'punto', 'ambar'); asignar('🟦', 'punto', 'azul');
 
   // G81 b · El ícono sigue al CONTEXTO: si la palabra que va justo después del emoji es una acción conocida,
   // manda la palabra (ej. "📣 Compartir" ya no sale con parlante, "⚙️ Imprimir" sale con impresora).
