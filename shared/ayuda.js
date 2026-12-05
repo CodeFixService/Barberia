@@ -2574,6 +2574,9 @@
   function perfil(el, extraAd, op) {
     op = op || {};
     const P = Object.assign(perfilApp(), extraAd || {});
+    // G185 c 🎨 Colores GRATIS para todos (negocios y clientes, FREE y Premium): color de la app, rueda, degradado, temas y colores a tu gusto.
+    //   Es un plus para que guste usar la app; nunca se vende. Lo demás (foto, íconos…) sigue lo que diga cada app.
+    { const bq = P.bloqueo; P.bloqueo = (que, v) => (que === 'color' || que === 'libre' ? '' : bq(que, v)); }
     let foto = '', zAct = el;
     const listo = (fn, ok, btn) => quieto(zAct, async () => {
       if (btn) btn.disabled = true;

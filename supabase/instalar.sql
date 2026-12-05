@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.32'::text $$;
+language sql immutable as $$ select '3.33'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -2405,7 +2405,7 @@ begin
     'google_resenas', (select b2.google_resenas from public.barberias b2 where b2.id = r.barberia_id and public.bar_tiene('resenas', b2.id)),  -- G53 ⭐
     'barbero', jsonb_build_object('id', bar.id, 'nombre', public.nombre_de(bar), 'avatar', bar.avatar, 'foto', bar.foto,
       'horario', public.horario_de(bar.id), 'reservable', public.reservable(bar), 'paso', bar.paso_min),
-    'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', case when public.barberia_premium(b.id) then b.color end,
+    'barberia', jsonb_build_object('codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,
       'direccion', b.direccion, 'whatsapp', b.whatsapp,
       'link_pago', case when r.estado = 'esperando_abono' then b.link_pago end,
       'mp', r.estado = 'esperando_abono' and public.cfx_mp_neg_activo(b.owner_id),
@@ -2491,7 +2491,7 @@ begin
   susp := exists (select 1 from public.profiles o where o.id = b.owner_id and o.suspended);
   prem := public.barberia_premium(b.id);
   return jsonb_build_object(
-    'codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', case when prem then b.color end,
+    'codigo', b.codigo, 'nombre', b.nombre, 'logo', b.logo, 'color', b.color,
     'portada', case when prem then b.portada end, 'direccion', b.direccion, 'whatsapp', b.whatsapp, 'bienvenida', b.bienvenida,
     'horario', b.horario, 'abono', b.abono, 'suspendida', susp,
     'recibe', not susp and (b.abono = 0 or b.link_pago is not null or b.datos_transferencia is not null),
@@ -11969,3 +11969,12 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = c and p.role = 'client' and b.owner_id = n)
 $$;
 revoke all on function public.cfx_negocio_nombre_app(uuid), public.cfx_recurrente_cliente_app(uuid, uuid) from public, anon, authenticated;
+
+-- G185 c · 🎨 Colores GRATIS para todos (negocios y clientes, FREE y Premium): una sola vez se prende 'colores' en FREE
+--   (después el admin puede volver a cambiarlo en el CM). La rueda de colores es un plus, no se vende.
+do $$ begin
+  if not exists (select 1 from public.cfx_config where clave = 'g185_colores') then
+    update public.planes set free = 1 where clave = 'colores';
+    insert into public.cfx_config (clave, valor) values ('g185_colores', 'true'::jsonb) on conflict do nothing;
+  end if;
+end $$;
