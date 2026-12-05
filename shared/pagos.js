@@ -236,7 +236,8 @@
       function desglose() {
         const pc = PCT[medio];
         return (pc ? linea('Precio' + (plan.k === 'meses' ? ' (' + plan.m + ' meses)' : ''), pesos(base())) + linea('Cargo por pago online (' + String(pc).replace('.', ',') + ' %)', pesos(cargo())) : '') +
-          linea('Total a pagar', '<span class="cp-monto" id="cpMonto" style="font-size:24px">' + pesos(monto()) + '</span>', 'total');
+          linea('Total a pagar', '<span class="cp-monto" id="cpMonto" style="font-size:24px">' + pesos(monto()) + '</span>', 'total') +
+          '<div class="cp-iva" style="font-size:12px;opacity:.75;text-align:right;margin-top:-2px">Precios en pesos chilenos, IVA incluido</div>';  // G190
       }
       function refrescar() { caja.querySelector('#cpDesglose').innerHTML = desglose(); const pg = caja.querySelector('#cpPagado'); if (pg && !o._pagado) pg.value = monto() || ''; }
       // Si "otro monto" no se puede pagar automático, igual queda el link o la transferencia.
@@ -381,7 +382,8 @@
       const k = ev.target.closest('[data-copkey]');
       if (k) { ev.stopPropagation(); await copiar(k.dataset.copkey); k.textContent = '✓ Copiada'; return; }
       if (!ev.target.closest('[data-comp]') || !p) return;
-      const c = { titulo: 'Comprobante de pago', negocio: 'CodeFix', fecha: p.resuelto || Date.now(), numero: p.mp_pago || String(p.id || '').slice(0, 8), cliente: p.nombre || p.email || '',
+      const E = window.CFX_EMPRESA;  // G190: con RUT de CodeFix sale con firma (razón social, RUT, giro, domicilio)
+      const c = { titulo: 'Comprobante de pago', negocio: (E && E.razon) || 'CodeFix', firma: E && E.lista() ? { razon: E.razon, rut: E.rut, giro: E.giro, direccion: E.domicilio } : undefined, fecha: p.resuelto || Date.now(), numero: p.mp_pago || String(p.id || '').slice(0, 8), cliente: p.nombre || p.email || '',
         items: [{ cant: 1, nombre: queEs(p) + (p.regalo ? ' (🎁 regalo)' : ''), precio: +p.monto || 0 }], total: +p.monto || 0, medio: /^flow:/.test(p.mp_pago || '') ? 'Flow' : 'mercadopago', cliente_ve: true,
         entrega: p.key_regalo ? 'Key: ' + p.key_regalo : p.hasta ? 'Activo hasta el ' + fechaL(p.hasta) : '' };
       const C = await cargarComprobante();

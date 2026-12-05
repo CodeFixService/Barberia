@@ -1310,7 +1310,8 @@
   // ---------- Legal (Ley 19.496 del consumidor y Ley 19.628 modificada por la Ley 21.719, vigente desde el 1-dic-2026) ----------
   // CFX_LEGAL.version sube cada vez que cambian los términos o la privacidad: al entrar, quien no aceptó la versión nueva la ve y la acepta
   // (cfx_legal_aceptar guarda quién, qué versión y cuándo). El admin no la ve. Si la base aún no tiene cfx_legal_*, no se pide nada.
-  const LEGAL = { version: 2, desde: '1 de diciembre de 2026', ley: 'Ley 19.628 sobre protección de datos personales, modificada por la Ley 21.719' };
+  const LEGAL = { version: 3, desde: '5 de diciembre de 2026',  // v3 (G190): IVA incluido, renovación automática y cómo quitarla, datos de la empresa
+    ley: 'Ley 19.628 sobre protección de datos personales, modificada por la Ley 21.719' };
   // Lo propio de cada app en la privacidad: [quién responde por los datos de los clientes, datos especiales].
   const PRIV = {
     orbita: 'Cada tienda es responsable de los datos de sus clientes (pedidos, despacho, contacto) y CodeFix los trata por encargo de ella, solo para que la tienda funcione.',
@@ -1321,14 +1322,19 @@
     mando: 'Lo que anotas (tareas, metas, ideas, diario) es privado: solo tú lo ves. No lo usamos para nada más que mostrártelo.',
     contenido: 'Las ideas, guiones y datos de tus empresas son tuyos: solo los ves tú y quienes invites.'
   };
+  // G190 🏢 Quién presta el servicio: nucleo/empresa.js (razón social, RUT, domicilio, correo). Vacío = "CodeFix (Chile)" como antes.
+  const EMP = () => window.CFX_EMPRESA || { lista: () => false, texto: () => 'CodeFix (Chile)', correo: '' };
+  const contacto = () => 'el chat de soporte de la app' + (EMP().correo ? ' o el correo ' + EMP().correo : '');
   function textoTerminos(a) {
     const n = nombreDe(a) || 'esta app', p = PROPIO[a];
     return [
-      ['1. Quiénes somos', n + ' es una aplicación de CodeFix (Chile). Puedes escribirnos desde el chat de soporte de la app. Estos términos siguen la Ley 19.496 sobre Protección de los Derechos de los Consumidores y la ' + LEGAL.ley + '.'],
+      ['1. Quiénes somos', n + ' es una aplicación de ' + EMP().texto() + '. Puedes escribirnos por ' + contacto() + '. Estos términos siguen la Ley 19.496 sobre Protección de los Derechos de los Consumidores y la ' + LEGAL.ley + '.'],
       ['2. Tu cuenta', 'Para crear una cuenta de negocio debes ser mayor de 18 años y dar datos verdaderos. Cuida tu contraseña: lo que se haga con tu cuenta es tu responsabilidad. Puedes borrar tu cuenta cuando quieras desde la app o pidiéndolo por el chat.'],
-      ['3. Planes y pagos', 'Hay una versión gratis y una Premium (mensual, por varios meses o anual), con precios en pesos chilenos publicados en la app. ' +
+      ['3. Planes y pagos', 'Hay una versión gratis y una Premium (mensual, por varios meses o anual), con precios en pesos chilenos publicados en la app, con IVA incluido. ' +
         'Por transferencia pagas el precio exacto. Con link de pago o tarjeta se suma un cargo por pago online que se muestra en una línea aparte antes de pagar. ' +
-        'El Premium se activa al validar tu comprobante (normalmente en 5 a 10 minutos en horario hábil) y dura los días comprados (30 por mes, 365 por año). No hay cobros automáticos: nada se renueva sin que pagues de nuevo. ' +
+        'El Premium se activa al validar tu comprobante (normalmente en 5 a 10 minutos en horario hábil) y dura los días comprados (30 por mes, 365 por año). Nada se renueva solo, salvo que tú elijas la renovación automática con Mercado Pago al pagar: en ese caso se cobra el mismo monto cada mes (o cada año) y te avisamos de cada cobro. ' +
+        'Puedes quitarla cuando quieras, en el mismo lugar donde pagas (Mi plan), con un toque; lo ya pagado sigue activo hasta que venza. ' +
+        (EMP().lista() ? 'Por cada pago a ' + EMP().razon + ' emitimos boleta electrónica. ' : '') +
         'Si eres un negocio nuevo, el primer pago activa tu cuenta; al terminar ese período sigues en la versión gratis si no renuevas.'],
       ['4. Retracto y devoluciones', 'Puedes retractarte dentro de 10 días desde tu pago si aún no usaste las funciones Premium, y te devolvemos el monto por transferencia. ' +
         'Si el servicio falla por causa nuestra y no lo solucionamos, te devolvemos la parte proporcional de los días no usados.'],
@@ -1344,7 +1350,7 @@
   function textoPrivacidad(a) {
     const n = nombreDe(a) || 'esta app', propio = PRIV[a];
     return [
-      ['1. Quién es el responsable', 'CodeFix (Chile) es responsable de los datos de tu cuenta en ' + n + '. Contacto para todo lo de datos personales: el chat de soporte de la app. Esta política sigue la ' + LEGAL.ley + '.'],
+      ['1. Quién es el responsable', EMP().texto() + ' es responsable de los datos de tu cuenta en ' + n + '. Contacto para todo lo de datos personales: ' + contacto() + '. Esta política sigue la ' + LEGAL.ley + '.'],
       ['2. Qué datos usamos', 'Los de tu cuenta (nombre, correo, teléfono, foto si la subes), lo que haces en la app (reservas, pedidos, pagos, mensajes, avisos), los comprobantes de pago que subes y datos técnicos mínimos (tipo de dispositivo y suscripción a notificaciones). Si un negocio lo pide para cobrar o facturar, también tu RUT.'],
       ['3. Para qué y con qué base legal', 'Para darte el servicio que pediste (ejecución del contrato): cuenta, reservas o pedidos, pagos, avisos y soporte. Para cumplir la ley (por ejemplo, obligaciones tributarias o de consumidor). ' +
         'Por interés legítimo, para la seguridad de la app y evitar fraudes (verificación humana, límites de intentos). Con tu consentimiento, que puedes retirar cuando quieras: publicidad, ofertas y lo que la app te pida aparte.'],
