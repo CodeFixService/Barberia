@@ -1273,13 +1273,13 @@
     if (w.LC) return 'billetera';
     if (w.Api && w.U) return 'estaciona';
     if (/BiciTaller/i.test(t)) return 'taller';
-    if (/Barber/i.test(t)) return 'barberia';
+    if (/Barber|Reservaki/i.test(t)) return 'barberia';  // 3.92: la app de reservas se llama Reservaki
     if (/Despega|Órbita|Orbita/i.test(t)) return 'orbita';
     if (/Mando/i.test(t)) return 'mando';
     return '';
   }
-  const NOMBRE = { billetera: 'Libreta de Cobros', orbita: 'Despega Pyme', barberia: 'Barbería', taller: 'BiciTaller', estaciona: 'Estaciona', mando: 'Centro de Mando' };
-  // Spa-rubro: la app puede pasar su nombre visible (tienda del dominio propio, «Spa», CodeFix.cl…) en CFX_AYUDA_PEND.nombre.
+  const NOMBRE = { billetera: 'Libreta de Cobros', orbita: 'Despega Pyme', barberia: 'Reservaki', taller: 'BiciTaller', estaciona: 'Estaciona', mando: 'Centro de Mando' };
+  // Spa-rubro: la app puede pasar su nombre visible (tienda del dominio propio, «Spa», Reservaki…) en CFX_AYUDA_PEND.nombre.
   let NOMBRE_APP = '';
   const nombreDe = (a) => (NOMBRE_APP && (!APP || a === APP) ? NOMBRE_APP : NOMBRE[a]);
   // Lo propio de cada tipo de negocio (va como sección 5).
@@ -1828,7 +1828,7 @@
   // Bajo el formulario de ingreso se muestran las otras apps: al tocar una se abre su registro. El CM y Cerebro (personales) no se muestran
   // ni la llevan; un formulario con data-sin-apps tampoco. La app donde estás no sale.
   const OTRAS = [['emprendedor', 'billetera', 'Billetera', 'Cobros y deudas', '#0f8a5f', '#crear'], ['aplicaciones', 'apps', 'Despega Pyme', 'Tienda y pedidos', '#2563eb', ''],
-    ['barberia', 'barberia', 'Barbería', 'Reservas de hora', '#b8860b', 'registro/'], ['taller', 'bicitaller', 'BiciTaller', 'Taller de bicis', '#16a34a', 'n/'],
+    ['barberia', 'barberia', 'Reservaki', 'Reservas de hora', '#0f766e', 'registro/'], ['taller', 'bicitaller', 'BiciTaller', 'Taller de bicis', '#16a34a', 'n/'],
     ['estacionamiento', 'estaciona', 'Estaciona', 'Arrienda o publica', '#1d4ed8', '']];
   const h0 = location.hostname.split('.')[0];
   const PROPIA = /^(saas|mando|contenido|cerebro)$/.test(h0) || /\/admin\//.test(location.pathname);
