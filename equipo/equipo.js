@@ -69,7 +69,7 @@
   }
   addEventListener('hashchange', ruta);
 
-  /* ---------- G187 🔎 Buscador universal (núcleo buscar.js): pantallas, opciones del Más, clientes, horas y servicios ---------- */
+  /* ---------- G189 🔎 Buscador universal (núcleo buscar.js): pantallas, opciones del Más, clientes, horas y servicios ---------- */
   let BUS = null;
   function buscadorInicio(el) {
     if (!window.CFX_BUSCAR) return;
@@ -1714,17 +1714,21 @@
     z.innerHTML = '<div class="card"><h2>🔀 Tus negocios</h2><p class="muted chico" style="margin-top:-6px">Entras con el mismo correo y clave a todos. ' +
       'Tu plan, tus módulos y tu Mercado Pago o Flow sirven para todos; servicios, agenda, caja, equipo y clientes van por separado.</p>' +
       '<ul class="list">' + lista.map((n) => '<li><span class="grow">' + em(n.rubro) + ' <b>' + esc(n.nombre) + '</b>' + (n.activo ? ' <span class="pill">aquí estás</span>' : '') + '</span>' +
-        (n.activo ? '' : '<button class="small" data-ir="' + n.id + '">Entrar</button>') + '</li>').join('') + '</ul></div>' +
-      (falta ? '<div class="card"><h2>' + em(falta) + ' Abre tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
-        '<p class="muted chico" style="margin-top:-6px">Con este mismo correo. Parte con los servicios de fábrica ' + (falta === 'spa' ? 'de spa' : 'de barbería') + ' y tu mismo plan.</p>' +
+        (n.activo ? '' : n.bloqueado ? '<button class="small" data-mod="1">🔒 Activar</button>' : '<button class="small" data-ir="' + n.id + '">Entrar</button>') + '</li>').join('') + '</ul></div>' +
+      (falta && !tiene('otro_negocio') ? '<div class="card upsell"><h2>' + em(falta) + ' Abre también tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
+        '<p class="muted chico" style="margin-top:-6px">Con el módulo <b>🔀 Barbería + Spa</b> abres tu segundo negocio con este mismo correo. Tu Premium y <b>todos tus módulos</b> sirven para los dos: los pagas una sola vez.</p>' +
+        '<div class="btns"><button class="full" data-mod="1">🧩 Ver el módulo</button></div></div>' : '') +
+      (falta && tiene('otro_negocio') ? '<div class="card"><h2>' + em(falta) + ' Abre tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
+        '<p class="muted chico" style="margin-top:-6px">Con este mismo correo. Parte con los servicios de fábrica ' + (falta === 'spa' ? 'de spa' : 'de barbería') + ', tu mismo plan y tus módulos.</p>' +
         '<label for="ngNom">Nombre ' + (falta === 'spa' ? 'del spa' : 'de la barbería') + '</label><input id="ngNom" maxlength="80" placeholder="' + (falta === 'spa' ? 'Ej: Spa Armonía' : 'Ej: Barbería El Filo') + '">' +
         '<div class="btns"><button class="full" id="bNgCrear">' + em(falta) + ' Crear ' + (falta === 'spa' ? 'mi spa' : 'mi barbería') + '</button></div></div>' : '');
     const ir = async (fn) => { await fn(); await K.refrescar(); location.replace(C.raiz() + 'equipo/'); };  // recarga con el otro negocio
+    z.querySelectorAll('[data-mod]').forEach((b) => { b.onclick = () => P.upsell('Barbería + Spa', 'otro_negocio'); });
     z.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('cambiar_negocio', { p_id: b.dataset.ir }))).catch(() => {}); });
     if ($('bNgCrear')) $('bNgCrear').onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('crear_negocio', { p_nombre: $('ngNom').value, p_rubro: falta })), '✅ Listo').catch(() => {});
   }
 
-  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es CodeFix.cl. ----- */
+  /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es Reservaki. ----- */
   function dominioCard(el, b) {
     const cfg = window.BARB_CONFIG || {};
     const destino = cfg.DOMINIO_DESTINO || 'tiendas.codefix.cl';  // fallback origin de Cloudflare for SaaS (ver APP.md)
@@ -1732,7 +1736,7 @@
     const partes = d.split('.');
     const nombreDns = partes.length > 2 ? partes.slice(0, -2).join('.') : '@';
     el.innerHTML = '<h2>🌐 Tu dominio</h2><p class="muted chico" style="margin-top:-6px">Usa tu propia dirección (ej. <b>reservas.tunegocio.cl</b>): ahí la app y tu página de reservas muestran el nombre de ' +
-      K.t('tu_negocio') + ' en vez de CodeFix.cl.</p>' +
+      K.t('tu_negocio') + ' en vez de Reservaki.</p>' +
       '<label for="domIn">Dominio</label><input id="domIn" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" placeholder="reservas.tunegocio.cl" value="' + esc(d) + '">' +
       '<div class="btns"><button class="full" id="bDomGuardar">Guardar dominio</button>' + (d ? '<button class="gris" id="bDomQuitar">Quitar</button>' : '') + '</div>' +
       (d ? '<h3 style="margin:14px 0 6px">📋 Configura tu DNS</h3><p class="muted chico" style="margin:0 0 8px">En tu proveedor del dominio (NIC Chile, GoDaddy, Cloudflare…) crea este registro:</p>' +

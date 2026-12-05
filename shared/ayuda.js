@@ -934,7 +934,7 @@
       return s.abrir ? s.abrir(h.zona, k, h) : undefined;
     };
     grilla();
-    // G187 🔎 Buscador universal (buscar.js): cada menú/ajustes armado se puede buscar desde el inicio.
+    // G189 🔎 Buscador universal (buscar.js): cada menú/ajustes armado se puede buscar desde el inicio.
     { const RB = window.CFX_BUSCAR_REG = window.CFX_BUSCAR_REG || [], i = RB.findIndex((r) => r.el === w || !r.el.isConnected); if (i >= 0) RB.splice(i, 1); RB.push({ el: w, menu: !!o.menu, L: () => L, abrir }); }
     if (o.menu) document.dispatchEvent(new CustomEvent('cfx-buscar-menu'));
     // G116: si la barra de abajo se arma después, sus botones que no caben se suman al menú.
@@ -1489,6 +1489,33 @@
     if (!c || PERSONALES.includes(APP)) return;
     try { await R('cfx_ref_registrar', { p_codigo: c }); localStorage.removeItem('cfx-ref'); } catch (e) { /* base sin referidos todavía: se intenta otra vez */ }
   }
+  // G187 · 🎁 QR del link de invitar: usa vendor/qrcode.js de la app (se carga solo al abrir Invita y gana). CFX_AYUDA.qr(texto) → <canvas>.
+  let qrCarga = null;
+  function qrLib() {
+    if (window.qrcode) return Promise.resolve();
+    const rutas = /\/js\/ayuda\.js/.test(yo || '') ? ['vendor/qrcode.js', 'shared/vendor/qrcode.js'] : ['shared/vendor/qrcode.js', 'vendor/qrcode.js'];
+    const una = (r) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = RAIZ + r; s.onload = () => (window.qrcode ? ok() : mal(new Error('Sin QR'))); s.onerror = () => { s.remove(); mal(new Error('No se pudo cargar el QR')); }; document.head.appendChild(s); });
+    return qrCarga || (qrCarga = una(rutas[0]).catch(() => una(rutas[1])).catch((e) => { qrCarga = null; throw e; }));
+  }
+  async function qrLienzo(texto) {
+    await qrLib();
+    const q = window.qrcode(0, 'M'); q.addData(String(texto)); q.make();
+    const n = q.getModuleCount(), m = 4, k = 8, c = document.createElement('canvas');
+    c.width = c.height = k * (n + 2 * m);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let j = 0; j < n; j++) if (q.isDark(r, j)) g.fillRect((j + m) * k, (r + m) * k, k, k);
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Código QR de ' + texto);
+    c.style.cssText = 'width:200px;height:200px;max-width:100%;border-radius:12px;background:#fff;display:block;margin:8px auto;image-rendering:pixelated';
+    return c;
+  }
+  function qrGuardar(c, nombre) {
+    c.toBlob(async (b) => {
+      if (!b) return;
+      const f = window.File ? new File([b], nombre, { type: 'image/png' }) : null;
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  }
   async function invitar() {
     const caja = dialogo('<h2>🎁 Invita y gana</h2><p>Comparte tu link: quien se registre con él queda asociado a tu cuenta y te ganas días de Premium.</p><div class="ca-cuerpo" id="caRef"><p>Cargando…</p></div>' +
       '<div class="ca-pie"><button type="button" data-cerrar>Cerrar</button></div>');
@@ -1496,12 +1523,15 @@
       const r = await R('cfx_ref_mio'); if (!r || !r.codigo) throw new Error('Tu cuenta no tiene código.');
       // G25: CFX_REF_RUTA (config de la app, ej. 'n/') = página donde el invitado SÍ puede crear su cuenta (la raíz solo deja ingresar).
       const link = RAIZ + (/^[a-z0-9/_-]*$/i.test(window.CFX_REF_RUTA || '') ? window.CFX_REF_RUTA || '' : '') + '?ref=' + r.codigo, z = caja.querySelector('#caRef');
-      z.innerHTML = '<p style="text-align:center;margin:6px 0"><b style="font-size:24px;letter-spacing:.06em">' + esc(r.codigo) + '</b></p><p style="word-break:break-all;font-size:13px;opacity:.8">' + esc(link) + '</p>' +
+      z.innerHTML = '<p style="text-align:center;margin:6px 0"><b style="font-size:24px;letter-spacing:.06em">' + esc(r.codigo) + '</b></p><div class="ca-qr" style="text-align:center"></div><p style="word-break:break-all;font-size:13px;opacity:.8;text-align:center">' + esc(link) + '</p>' +
         '<p>Invitaste a <b>' + r.invitados + '</b> persona' + (r.invitados === 1 ? '' : 's') + (r.pagaron ? ' · ' + r.pagaron + ' ya pagaron' : '') + (r.invitados >= 3 ? ' 🏆' : '') + '</p>' +
-        '<button type="button" class="ca-op" data-a="share"><span>📤</span><b>Compartir mi link</b></button><button type="button" class="ca-op" data-a="copiar"><span>📋</span><b>Copiar link</b></button>';
+        '<button type="button" class="ca-op" data-a="share"><span>📤</span><b>Compartir mi link</b></button><button type="button" class="ca-op" data-a="copiar"><span>📋</span><b>Copiar link</b></button><button type="button" class="ca-op" data-a="qr" hidden><span>🔳</span><b>Guardar QR (para imprimir o mostrar)</b></button>';
+      let lienzo = null;
+      qrLienzo(link).then((c) => { lienzo = c; z.querySelector('.ca-qr').appendChild(c); z.querySelector('[data-a="qr"]').hidden = false; }).catch(() => { /* sin librería QR: queda el link */ });
       z.onclick = async (ev) => {
         const b = ev.target.closest('[data-a]'); if (!b) return;
         const txt = 'Te recomiendo esta app 👉 ' + link;
+        if (b.dataset.a === 'qr') { if (lienzo) qrGuardar(lienzo, 'invita-' + r.codigo + '.png'); return; }
         if (b.dataset.a === 'share' && navigator.share) { try { await navigator.share({ text: txt, url: link }); } catch (e) { /* cancelado */ } }
         else { try { await navigator.clipboard.writeText(link); b.querySelector('b').textContent = '¡Copiado!'; } catch (e) { /* sin permiso */ } }
       };
@@ -1848,7 +1878,7 @@
   // La cabecera se vuelve a poner si la app redibuja su encabezado.
   setInterval(() => { if (R && (!boya || !boya.isConnected || (boya.classList.contains('cfx-fija') && encabezado()))) { if (boya && boya.classList.contains('cfx-fija')) boya.remove(); pintarBoya(); } else if (boya && boya.parentNode && boya.parentNode !== document.body) marcarExtras(boya.parentNode); }, 1500);
 
-  window.CFX_AYUDA = { iniciar, chat, terminos, privacidad, guia, revisar, ir, guiaEstado, guiaOcultar, menu, web, panelCM, sitio, avisos: contarAvisos, ventanaAvisos, tocarAviso, falla, reparar, salir: confirmarSalir, esAdmin: () => !!CFG.admin, app: () => APP };  // G141: app → Estudio (ideas de fábrica por rubro)  // G36: esAdmin lo usa auto.js
+  window.CFX_AYUDA = { iniciar, chat, terminos, privacidad, guia, revisar, ir, guiaEstado, guiaOcultar, menu, web, panelCM, sitio, avisos: contarAvisos, ventanaAvisos, tocarAviso, falla, reparar, salir: confirmarSalir, esAdmin: () => !!CFG.admin, app: () => APP, qr: qrLienzo, qrGuardar };  // G141: app → Estudio (ideas de fábrica por rubro)  // G36: esAdmin lo usa auto.js
   window.CFX_LEGAL = { version: LEGAL.version, desde: LEGAL.desde, revisar: legal, terminos, privacidad, misDatos };
   // ---------- Tiras de filtros/pestañas que no caben: se deslizan de lado y se desvanecen en la orilla ----------
   function marcarTira(x) {

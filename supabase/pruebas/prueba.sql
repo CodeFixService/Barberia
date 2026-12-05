@@ -808,5 +808,27 @@ delete from public.barberias where nombre = 'Barbería de Sofía';
 select pg_temp.ok(prueba.si($q$exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.email = 'spa@test.cl' and b.nombre = 'Spa Calma')$q$),
   'borrar el negocio activo no se lleva a la dueña ni su otro negocio');
 
+-- 🔀 G188 (bd 3.39): con la venta de módulos prendida, el 2.º negocio se compra (módulo otro_negocio, $2.990 de fábrica, editable en el CM).
+select pg_temp.ok((select (valor #>> '{precios,otro_negocio}')::int from public.cfx_config where clave = 'modulos_venta') = 2990, 'otro_negocio parte en $2.990 (editable en el CM)');
+select pg_temp.ok(not ('otro_negocio' = any(public.cfx_venta_modulos('completo'))), 'el pack Completo (*) no trae otro_negocio: se compra aparte');
+update public.cfx_config set valor = valor || '{"activo": true}' where clave = 'modulos_venta';
+select pg_temp.como('spa@test.cl');
+select pg_temp.debe_fallar($$select public.crear_negocio('Barbería de Sofía', 'barberia')$$, 'activa el módulo');
+reset role;
+select public.cfx_modulos_dar(prueba.id('spa@test.cl'), 'otro_negocio', 30, 'pago') is not null;
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.crear_negocio('Barbería de Sofía', 'barberia') -> 'barberia' ->> 'rubro') = 'barberia', 'con el módulo comprado abre su barbería');
+select pg_temp.ok((select bool_and(not (x ->> 'bloqueado')::boolean) from jsonb_array_elements(public.mi_cuenta() -> 'negocios') x), 'con el módulo ningún negocio está bloqueado');
+reset role;
+update public.cfx_modulos_negocio set hasta = now() - interval '1 day' where negocio = prueba.id('spa@test.cl') and modulo = 'otro_negocio';
+select id as sofia2_id from public.barberias where nombre = 'Barbería de Sofía' \gset
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'rubro') = 'spa', 'vencido el módulo: vuelve solo a su primer negocio (el spa)');
+select pg_temp.ok((select (x ->> 'bloqueado')::boolean from jsonb_array_elements(public.mi_cuenta() -> 'negocios') x where x ->> 'rubro' = 'barberia'), 'la barbería queda 🔒 (sin borrar nada)');
+select pg_temp.debe_fallar($$select public.cambiar_negocio('$$ || :'sofia2_id' || $$')$$, 'activa el módulo');
+select pg_temp.ok((public.cambiar_negocio(:'calma_id') -> 'barberia' ->> 'rubro') = 'spa', 'al primer negocio siempre puede entrar');
+reset role;
+update public.cfx_config set valor = valor || '{"activo": false}' where clave = 'modulos_venta';
+
 \o
 \echo '✅ TODAS LAS PRUEBAS PASARON'

@@ -1,4 +1,4 @@
-/* CodeFix · Núcleo · 🔎 Buscador universal (G187). Mismo archivo en cada repositorio.
+/* CodeFix · Núcleo · 🔎 Buscador universal (G189). Mismo archivo en cada repositorio.
    Una barra "Buscar en la app…" en el INICIO de cada app (la pantalla que se ve al entrar): desde ahí se llega rápido a
    cualquier cosa accesible, sin recorrer menús.
    Busca solo (sin que la app haga nada):
