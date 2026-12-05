@@ -5062,6 +5062,8 @@ alter table public.cfx_pagos add column if not exists mp_pago text;
 alter table public.cfx_pagos add column if not exists hasta timestamptz;
 alter table public.cfx_pagos add column if not exists regalo boolean not null default false;
 alter table public.cfx_pagos add column if not exists key_regalo text;
+-- G190 b 🧾 N° de la boleta SII que emitiste en sii.cl por este pago (solo números; lo anota el admin en CM → Pagos y el cliente lo ve en su comprobante).
+alter table public.cfx_pagos add column if not exists boleta text check (boleta is null or boleta ~ '^[0-9]{1,12}$');
 create unique index if not exists cfx_pagos_mp_pago_idx on public.cfx_pagos (mp_pago) where mp_pago is not null;
 alter table public.cfx_pagos drop constraint if exists cfx_pagos_periodo_check;
 alter table public.cfx_pagos add constraint cfx_pagos_periodo_check check (periodo in ('inicio', 'mensual', 'meses', 'anual', 'otro'));
@@ -5107,8 +5109,11 @@ begin
     'liberado_hasta', case when lh > now() then lh end, 'mp', public.cfx_mp_on(), 'flow', public.cfx_flow_on(),
     'prueba_pro', public.cfx_pro_prueba(y),  -- G95
     'subs', public.cfx_mp_subs_de((y ->> 'id')::uuid),  -- G108 🔁
-    'ultimo', (select to_jsonb(x) from (select id, periodo, monto, medio, estado, dias, motivo, creado, resuelto, hasta, producto, regalo from public.cfx_pagos
+    'ultimo', (select to_jsonb(x) from (select id, periodo, monto, medio, estado, dias, motivo, creado, resuelto, hasta, producto, regalo, boleta from public.cfx_pagos
                where cuenta = (y ->> 'id')::uuid order by creado desc limit 1) x),
+    -- G190 b 🧾 mis comprobantes: los últimos pagos aprobados, con el N° de boleta SII si ya se emitió.
+    'comprobantes', (select coalesce(jsonb_agg(to_jsonb(x) order by x.resuelto desc nulls last), '[]') from (select id, periodo, meses, monto, medio, producto, hasta, dias, regalo,
+               mp_pago, resuelto, nombre, email, boleta from public.cfx_pagos where cuenta = (y ->> 'id')::uuid and estado = 'aprobado' order by resuelto desc nulls last limit 12) x),
     -- G87 K: 🔑 keys que compré (🎁 regalo o respaldo), con si ya se usaron.
     'keys', (select coalesce(jsonb_agg(jsonb_build_object('key', p.key_regalo, 'producto', p.producto, 'dias', p.dias, 'regalo', p.regalo, 'creado', p.resuelto,
                'usada', k.usada_at is not null) order by p.resuelto desc), '[]') from public.cfx_pagos p
@@ -5192,11 +5197,30 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.cfx_es_admin();
   return (select coalesce(jsonb_agg(x order by x.creado desc), '[]') from (
-    select id, cuenta, email, nombre, rol, periodo, meses, producto, monto, medio, mp_pago, nota, estado, dias, motivo, creado, resuelto, comprobante is not null as con_comprobante, hasta, regalo, key_regalo,
+    select id, cuenta, email, nombre, rol, periodo, meses, producto, monto, medio, mp_pago, nota, estado, dias, motivo, creado, resuelto, comprobante is not null as con_comprobante, hasta, regalo, key_regalo, boleta,
       public.cfx_dias_sugeridos(g) as sugeridos,
       (select count(*) from public.cfx_pagos z where z.cuenta = g.cuenta and z.estado = 'aprobado') as aprobados
     from public.cfx_pagos g where p_estado = 'todos' or estado = p_estado order by creado desc limit 200) x);
 end $$;
+
+-- G190 b 🧾 Anota (o borra, con '') el N° de la boleta SII de un pago aprobado. Solo admin. Le avisa al cliente la primera vez.
+create or replace function public.cfx_pago_boleta(p_id uuid, p_folio text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare f text := nullif(regexp_replace(coalesce(p_folio, ''), '[\s.]', '', 'g'), ''); g public.cfx_pagos;
+begin
+  perform public.cfx_es_admin();
+  if f is not null and f !~ '^[0-9]{1,12}$' then raise exception 'El N° de boleta son solo números (hasta 12)'; end if;
+  select * into g from public.cfx_pagos where id = p_id for update;
+  if g.id is null or g.estado <> 'aprobado' then raise exception 'Solo se anota la boleta de un pago aprobado'; end if;
+  update public.cfx_pagos set boleta = f where id = p_id;
+  if f is not null and g.boleta is null then
+    begin perform public.cfx_avisar(g.cuenta, '🧾 Tu boleta está lista', 'Boleta electrónica SII N° ' || f || ' de tu pago. La ves en Premium → Mis comprobantes.');
+    exception when others then null; end;
+  end if;
+  return f;
+end $$;
+revoke all on function public.cfx_pago_boleta(uuid, text) from public, anon;
+grant execute on function public.cfx_pago_boleta(uuid, text) to authenticated;
 
 create or replace function public.cfx_pago_comprobante(p_id uuid) returns text
 language plpgsql stable security definer set search_path = '' as $$
@@ -5521,7 +5545,7 @@ begin
   begin ok := public.cfx_mp_subs_revisar_mias((y ->> 'id')::uuid) > 0 or ok; exception when others then null; end;
   return jsonb_build_object('aprobado', ok, 'pendiente', exists (select 1 from public.cfx_pagos where cuenta = (y ->> 'id')::uuid and estado = 'pendiente' and medio in ('mp', 'flow')),
     -- G87 K: el último pago automático aprobado (para 🎉 "Activo hasta…", 🧾 comprobante y la 🎁 key).
-    'pago', case when ok then (select to_jsonb(q) from (select id, periodo, meses, monto, producto, hasta, dias, regalo, key_regalo, mp_pago, cupon, resuelto, email, nombre
+    'pago', case when ok then (select to_jsonb(q) from (select id, periodo, meses, monto, medio, producto, hasta, dias, regalo, key_regalo, mp_pago, cupon, resuelto, email, nombre, boleta
       from public.cfx_pagos where cuenta = (y ->> 'id')::uuid and estado = 'aprobado' and medio in ('mp', 'flow') order by resuelto desc nulls last limit 1) q) end,
     'subs', public.cfx_mp_subs_de((y ->> 'id')::uuid));
 end $$;

@@ -137,9 +137,14 @@
     const L = planes(e, pr), medios = [e.mp ? 'mp' : null, e.flow ? 'flow' : null, c.link ? 'link' : null, t.numero ? 'transferencia' : null].filter(Boolean);
     const NOMBRE_MEDIO = { mp: IC('⚡ ', 'rayo') + 'Mercado Pago', flow: IC('💳 ', 'tarjeta') + 'Webpay', link: IC('🔗 ', 'enlace') + 'Link de pago', transferencia: IC('🏦 ', 'banco') + 'Transferencia' };
     let plan = L[0], medio = medios[0], foto = null;
+    // G190 b 🧾 Mis comprobantes: pagos aprobados (con N° de boleta SII cuando ya se emitió).
+    const comps = e.comprobantes || [];
+    const misComp = comps.length ? '<details class="cp-comps" style="margin-top:10px"><summary>' + IC('🧾 ', 'recibo') + 'Mis comprobantes (' + comps.length + ')</summary>' +
+      comps.map((p, i) => '<button type="button" data-compi="' + i + '" style="width:100%;margin-top:6px;text-align:left">' + esc(fechaL(p.resuelto)) + ' · ' + esc(queEs(p)) + ' · ' + pesos(p.monto) +
+        (p.boleta ? ' · Boleta N° ' + esc(p.boleta) : ' · boleta en proceso') + '</button>').join('') + '</details>' : '';
     const ayudaChat = window.CFX_AYUDA ? '<p style="text-align:center"><a href="#" data-chat>' + IC('💬 ', 'chat') + '¿Dudas? Escríbenos por el chat</a></p>' : '';
     const pie = (obligatorio ? (o.salir ? '<button type="button" data-salir style="width:100%;margin-top:10px">' + esc(o.salirTexto || 'Cerrar sesión') + '</button>' : '') : '<button type="button" data-x style="width:100%;margin-top:10px">Ahora no</button>') +
-      ayudaChat + (c.whatsapp ? '<p style="text-align:center"><a href="https://wa.me/' + esc(String(c.whatsapp).replace(/\D/g, '')) + '" target="_blank" rel="noopener">¿Prefieres WhatsApp? Escríbenos</a></p>' : '') +
+      misComp + ayudaChat + (c.whatsapp ? '<p style="text-align:center"><a href="https://wa.me/' + esc(String(c.whatsapp).replace(/\D/g, '')) + '" target="_blank" rel="noopener">¿Prefieres WhatsApp? Escríbenos</a></p>' : '') +
       (window.CFX_AYUDA ? '<p style="text-align:center;font-size:12px">Al pagar aceptas los <a href="#" data-terminos>Términos y condiciones</a>.</p>' : '');
     const u = e.ultimo;
     // G108 🔁 renovación automática (preapproval de MP) de ESTE producto (null = Premium).
@@ -342,6 +347,8 @@
         } catch (x) { pp.disabled = false; const er = caja.querySelector('#cpProErr'); if (er) er.textContent = (x && x.message) || String(x); }
         return;
       }
+      const ci = ev.target.closest('[data-compi]');
+      if (ci) { const p = (e.comprobantes || [])[+ci.dataset.compi]; if (p) await verComprobante(p, ci); return; }
       if (ev.target.closest('[data-chat]')) { ev.preventDefault(); window.CFX_AYUDA.chat({ rpc: o.rpc }); return; }
       if (ev.target.closest('[data-terminos]')) { ev.preventDefault(); window.CFX_AYUDA.terminos(); return; }
       if (ev.target.closest('[data-x]')) { cerrar(); if (e.bloqueado || e.debe_inicio || recargar) location.reload(); }
@@ -382,13 +389,22 @@
       const k = ev.target.closest('[data-copkey]');
       if (k) { ev.stopPropagation(); await copiar(k.dataset.copkey); k.textContent = '✓ Copiada'; return; }
       if (!ev.target.closest('[data-comp]') || !p) return;
-      const E = window.CFX_EMPRESA;  // G190: con RUT de CodeFix sale con firma (razón social, RUT, giro, domicilio)
-      const c = { titulo: 'Comprobante de pago', negocio: (E && E.razon) || 'CodeFix', firma: E && E.lista() ? { razon: E.razon, rut: E.rut, giro: E.giro, direccion: E.domicilio } : undefined, fecha: p.resuelto || Date.now(), numero: p.mp_pago || String(p.id || '').slice(0, 8), cliente: p.nombre || p.email || '',
-        items: [{ cant: 1, nombre: queEs(p) + (p.regalo ? ' (🎁 regalo)' : ''), precio: +p.monto || 0 }], total: +p.monto || 0, medio: /^flow:/.test(p.mp_pago || '') ? 'Flow' : 'mercadopago', cliente_ve: true,
-        entrega: p.key_regalo ? 'Key: ' + p.key_regalo : p.hasta ? 'Activo hasta el ' + fechaL(p.hasta) : '' };
-      const C = await cargarComprobante();
-      if (C) { cerrar(); C.abrir(c); }  // la ventana de pago está encima de todo: se cierra para que el comprobante se vea else { await copiar(c.titulo + '\nCodeFix · ' + c.items[0].nombre + '\nTotal: ' + pesos(c.total) + ' · ' + (/^flow:/.test(p.mp_pago || '') ? 'Flow' : 'Mercado Pago') + ' N° ' + c.numero + '\n' + c.entrega); ev.target.textContent = '✓ Comprobante copiado'; }
+      await verComprobante(p, ev.target);
     });
+  }
+  // G190: con RUT de CodeFix sale con firma (razón social, RUT, giro, domicilio). G190 b: con N° de boleta SII si el admin ya la anotó.
+  const MEDIO_COMP = { mp: 'mercadopago', flow: 'Flow', link: 'Link de pago', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
+  function datosComprobante(p) {
+    const E = window.CFX_EMPRESA;
+    return { titulo: 'Comprobante de pago', negocio: (E && E.razon) || 'CodeFix', firma: E && E.lista() ? { razon: E.razon, rut: E.rut, giro: E.giro, direccion: E.domicilio } : undefined, fecha: p.resuelto || Date.now(), numero: p.mp_pago || String(p.id || '').slice(0, 8), cliente: p.nombre || p.email || '',
+      items: [{ cant: 1, nombre: queEs(p) + (p.regalo ? ' (🎁 regalo)' : ''), precio: +p.monto || 0 }], total: +p.monto || 0, medio: /^flow:/.test(p.mp_pago || '') ? 'Flow' : MEDIO_COMP[p.medio] || 'mercadopago', cliente_ve: true,
+      boleta: p.boleta ? { folio: String(p.boleta) } : undefined,
+      entrega: p.key_regalo ? 'Key: ' + p.key_regalo : p.hasta ? 'Activo hasta el ' + fechaL(p.hasta) : '' };
+  }
+  async function verComprobante(p, boton) {
+    const c = datosComprobante(p), C = await cargarComprobante();
+    if (C) { cerrar(); C.abrir(c); }  // la ventana de pago está encima de todo: se cierra para que el comprobante se vea
+    else { await copiar(c.titulo + '\nCodeFix · ' + c.items[0].nombre + '\nTotal: ' + pesos(c.total) + ' · N° ' + c.numero + (c.boleta ? '\nBoleta electrónica SII N° ' + c.boleta.folio : '') + '\n' + c.entrega); if (boton) boton.textContent = '✓ Comprobante copiado'; }
   }
   // G85: al volver de Mercado Pago (la app abre de nuevo): confirma el pago con la base. Reintenta un rato por si Mercado Pago tarda.
   async function mpVolver(rpc) {
