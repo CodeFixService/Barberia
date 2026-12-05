@@ -86,7 +86,13 @@
       C.guardar('ultimoEmail', d.email.toLowerCase());
       if (r.confirmar) {
         app.innerHTML = '<div class="card centro"><div style="font-size:52px">📧</div><h2 style="justify-content:center">Revisa tu correo</h2><p class="muted">Te enviamos un link para confirmar tu cuenta. ' +
-          'Después entra con tu correo y clave.</p><a class="btn full" href="../?entrar=1">Ir a entrar</a></div>';
+          'Después entra con tu correo y clave.</p><p class="muted chico">Lo enviamos a <b>' + esc(d.email.toLowerCase()) + '</b>. Si no llega en unos minutos, revisa Spam o Promociones.</p>' +
+          '<div class="btns"><button class="full" id="bReenviar">📧 Reenviar correo</button></div><p class="muted chico" id="rReenv"></p>' +
+          '<a class="btn full" href="../?entrar=1' + (rubro === 'spa' ? '&rubro=spa' : '') + '">Ir a entrar</a></div>';
+        $('bReenviar').onclick = (e2) => C.accion(e2.target, async () => {
+          await K.reenviarVerificacion(d.email, rubro);
+          $('rReenv').textContent = '✅ Listo, te lo enviamos de nuevo. Revisa también Spam.';
+        }).catch((e3) => { $('rReenv').textContent = e3.message; });
         return;
       }
       location.href = '../equipo/';

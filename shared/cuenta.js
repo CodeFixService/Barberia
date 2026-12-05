@@ -333,7 +333,7 @@
     if (!sb) throw new Error('Falta configurar el servidor');
     if (String(d.clave || '').length < 6) throw new Error('La clave debe tener al menos 6 caracteres');
     const { data, error } = await sb.auth.signUp({ email: d.email.trim().toLowerCase(), password: d.clave,
-      options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '', rubro: d.rubro === 'spa' ? 'spa' : 'barberia' } } });
+      options: { emailRedirectTo: volverCorreo(d.rubro), data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '', rubro: d.rubro === 'spa' ? 'spa' : 'barberia' } } });
     if (error) {
       const m = amigable(error);
       if (/registered|already/i.test(m)) throw new Error(yaTiene(d));
@@ -341,8 +341,18 @@
       if (/Database error/i.test(m)) throw new Error('No se pudo crear ' + global.Cuenta.t('el_negocio') + '. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
       throw new Error(m);
     }
+    // Correo ya registrado (p. ej. tiene barbería y crea un spa): Supabase no da error ni manda correo; avisamos en vez de "Revisa tu correo".
+    if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error(yaTiene(d));
     if (!data.session) return { confirmar: true };
     return { cuenta: await refrescar() };
+  }
+  // Link del correo de verificación: vuelve a esta app (y a su dominio) y abre "Entrar" en el rubro correcto.
+  const volverCorreo = (rubro) => C.raiz() + '?entrar=1' + (rubro === 'spa' ? '&rubro=spa' : '');
+  // 📧 Reenviar el correo de verificación (no llegó, se fue a spam o venció).
+  async function reenviarVerificacion(email, rubro) {
+    if (!sb) throw new Error('Falta configurar el servidor');
+    const { error } = await sb.auth.resend({ type: 'signup', email: String(email || '').trim().toLowerCase(), options: { emailRedirectTo: volverCorreo(rubro) } });
+    if (error) throw new Error(amigable(error));
   }
   // Links para compartir la app (cada perfil tiene el suyo).
   const linkRegistro = (ref, rubro) => { const q = []; if (ref) q.push('ref=' + encodeURIComponent(ref)); if (rubro === 'spa') q.push('rubro=spa'); return C.raiz() + 'registro/' + (q.length ? '?' + q.join('&') : ''); };
@@ -409,7 +419,7 @@
     claveNueva, mensajeAcceso, activarPush, sincronizarPush, pushActivo, pushPosible, esIOS, instalada, ajustes, revisarActualizacion,
     recordarBarberia, barberiaLocal, tiendaDominio, paginaDe, irA, aplicarMarca, amigable, colorPremium, plan, limite, grupoDe,
     tiene, barberiaTiene, clienteTiene, MODULO_DE, NUEVOS, regla, texto, linkPremium, linkTrimestral, prioridadBloquea, planInfo, registrarse,
-    registrarBarberia, linkRegistro, linkBarberia,
+    registrarBarberia, reenviarVerificacion, linkRegistro, linkBarberia,
     get cuenta() { return cuenta; },
     t: (k) => (global.Rubro ? global.Rubro.t(k) : k),  // 🌿 textos por rubro (shared/rubro.js)
     get rubro() { return global.Rubro ? global.Rubro.rubro : 'barberia'; },
