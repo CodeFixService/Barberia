@@ -260,8 +260,8 @@
   // G53: módulos NUEVOS (espera, resenas…) NO vienen en Premium: los dice cuenta.barberia.sueltos (bar_sueltos en la base).
   const MODULO_DE = { recordatorios: 'recordatorios', recordar_wsp: 'recordatorios', sellos: 'sellos', recuperar: 'campanas', cumpleanos: 'campanas',
     espera: 'espera', resenas: 'resenas', antifalta: 'antifalta', portafolio: 'portafolio', giftcards: 'giftcards', membresia: 'membresia',
-    productos: 'productos', agenda_redes: 'agenda_redes' };
-  const NUEVOS = ['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes'];
+    productos: 'productos', agenda_redes: 'agenda_redes', otro_negocio: 'otro_negocio' };
+  const NUEVOS = ['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'otro_negocio'];  // G188: + 🔀
   const barberiaTiene = (clave) => {
     const b = (cuenta && cuenta.barberia) || {};
     if (NUEVOS.includes(clave)) return !!(b.sueltos && b.sueltos[clave]);
@@ -328,7 +328,7 @@
 
   // v2.1: crear una barbería desde el link o QR de registro (el servidor la crea con sus días de regalo).
   // 🔀 Mismo correo para barbería y spa: el segundo negocio se abre desde la cuenta que ya existe.
-  const yaTiene = (d) => 'Ese correo ya tiene cuenta. Entra con tu clave y abre tu ' + (d.rubro === 'spa' ? 'spa' : 'barbería') + ' en Más → 🔀 Mis negocios (mismo correo, mismo plan).';
+  const yaTiene = (d) => 'Ese correo ya tiene cuenta. Entra con tu clave y abre tu ' + (d.rubro === 'spa' ? 'spa' : 'barbería') + ' en Más → 🔀 Mis negocios (módulo 🔀 Barbería + Spa: tu plan y tus módulos sirven para los dos).';
   async function registrarBarberia(d) {
     if (!sb) throw new Error('Falta configurar el servidor');
     if (String(d.clave || '').length < 6) throw new Error('La clave debe tener al menos 6 caracteres');

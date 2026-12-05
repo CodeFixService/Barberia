@@ -1684,12 +1684,16 @@
     z.innerHTML = '<div class="card"><h2>🔀 Tus negocios</h2><p class="muted chico" style="margin-top:-6px">Entras con el mismo correo y clave a todos. ' +
       'Tu plan, tus módulos y tu Mercado Pago o Flow sirven para todos; servicios, agenda, caja, equipo y clientes van por separado.</p>' +
       '<ul class="list">' + lista.map((n) => '<li><span class="grow">' + em(n.rubro) + ' <b>' + esc(n.nombre) + '</b>' + (n.activo ? ' <span class="pill">aquí estás</span>' : '') + '</span>' +
-        (n.activo ? '' : '<button class="small" data-ir="' + n.id + '">Entrar</button>') + '</li>').join('') + '</ul></div>' +
-      (falta ? '<div class="card"><h2>' + em(falta) + ' Abre tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
-        '<p class="muted chico" style="margin-top:-6px">Con este mismo correo. Parte con los servicios de fábrica ' + (falta === 'spa' ? 'de spa' : 'de barbería') + ' y tu mismo plan.</p>' +
+        (n.activo ? '' : n.bloqueado ? '<button class="small" data-mod="1">🔒 Activar</button>' : '<button class="small" data-ir="' + n.id + '">Entrar</button>') + '</li>').join('') + '</ul></div>' +
+      (falta && !tiene('otro_negocio') ? '<div class="card upsell"><h2>' + em(falta) + ' Abre también tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
+        '<p class="muted chico" style="margin-top:-6px">Con el módulo <b>🔀 Barbería + Spa</b> abres tu segundo negocio con este mismo correo. Tu Premium y <b>todos tus módulos</b> sirven para los dos: los pagas una sola vez.</p>' +
+        '<div class="btns"><button class="full" data-mod="1">🧩 Ver el módulo</button></div></div>' : '') +
+      (falta && tiene('otro_negocio') ? '<div class="card"><h2>' + em(falta) + ' Abre tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
+        '<p class="muted chico" style="margin-top:-6px">Con este mismo correo. Parte con los servicios de fábrica ' + (falta === 'spa' ? 'de spa' : 'de barbería') + ', tu mismo plan y tus módulos.</p>' +
         '<label for="ngNom">Nombre ' + (falta === 'spa' ? 'del spa' : 'de la barbería') + '</label><input id="ngNom" maxlength="80" placeholder="' + (falta === 'spa' ? 'Ej: Spa Armonía' : 'Ej: Barbería El Filo') + '">' +
         '<div class="btns"><button class="full" id="bNgCrear">' + em(falta) + ' Crear ' + (falta === 'spa' ? 'mi spa' : 'mi barbería') + '</button></div></div>' : '');
     const ir = async (fn) => { await fn(); await K.refrescar(); location.replace(C.raiz() + 'equipo/'); };  // recarga con el otro negocio
+    z.querySelectorAll('[data-mod]').forEach((b) => { b.onclick = () => P.upsell('Barbería + Spa', 'otro_negocio'); });
     z.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('cambiar_negocio', { p_id: b.dataset.ir }))).catch(() => {}); });
     if ($('bNgCrear')) $('bNgCrear').onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('crear_negocio', { p_nombre: $('ngNom').value, p_rubro: falta })), '✅ Listo').catch(() => {});
   }

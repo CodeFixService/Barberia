@@ -142,3 +142,10 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 - App: Más → 🔀 **Mis negocios** (`secNegocios`: entrar a otro, abrir el que falta). Login: si la cuenta tiene 2 negocios, pregunta «¿A dónde quieres entrar?». Registro con un correo que ya existe → «ábrelo en Más → 🔀 Mis negocios».
 - Seguridad de datos: trigger `barberias_antes_borrar` (si se borra un negocio, el dueño pasa al otro antes de la cascada). Eliminar la cuenta del dueño borra equipo y clientes de **todos** sus negocios.
 - Pruebas: prueba.sql (bloque 🏪) · navegador `g_negocios.js` (después de flujo_spa.js). El simulador (server.js) ahora responde «User already registered» como Supabase.
+
+## 🔀 4.07 · bd 3.39 · núcleo 3.91 · G188 Barbería + Spa se compra
+- Módulo 🧩 `otro_negocio` («🔀 Barbería + Spa», en `bar_nuevos`; catálogo del núcleo). Precio de fábrica **$2.990/mes** (`cfx_config.modulos_venta.precios.otro_negocio`, no se pisa; CM → Apps → 🧩 lo cambia). Premium -20 %. **No entra en el pack «*» (Completo)**. Venta de módulos apagada = gratis (como todos).
+- `crear_negocio` lo exige · `bar_negocio_ok(bid)`: el primer negocio del dueño siempre; los otros, con el módulo · `cambiar_negocio` lo exige · `mi_cuenta`: si venció, el dueño vuelve solo a su primer negocio; `negocios[].bloqueado` (🔒 en login y Mis negocios). Nada se borra; clientes y equipo del otro siguen reservando.
+- Plan y módulos son del dueño: se pagan una vez y sirven para los dos.
+- Registro (4.06): correo ya existente → aviso (antes «Revisa tu correo» sin correo) + 📧 Reenviar correo + `emailRedirectTo` a la app.
+- Pruebas: prueba.sql (bloque 🔀 G188) ✅.

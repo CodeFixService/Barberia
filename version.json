@@ -1,6 +1,6 @@
 {
-  "version": "4.06",
-  "bd": "3.38",
+  "version": "4.07",
+  "bd": "3.39",
   "funcion": "1.5",
-  "notas": "📧 Crear spa o barbería: si el correo ya tiene cuenta te lo decimos (antes decía «Revisa tu correo» y no llegaba nada) y puedes reenviar el correo de verificación."
+  "notas": "🔀 Barbería + Spa: abre tu segundo negocio con el mismo correo (módulo aparte); tu Premium y tus módulos sirven para los dos."
 }

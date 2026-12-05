@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.38'::text $$;
+language sql immutable as $$ select '3.39'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -119,7 +119,7 @@ $$;
 -- (Centro de Mando → Apps → 🧩) todo sigue como antes: solo Premium.
 -- G53 (2.82): módulos NUEVOS. NO vienen en Premium (Premium paga -20 %). Venta apagada = gratis para todos (como el núcleo).
 create or replace function public.bar_nuevos() returns text[]
-language sql immutable as $$ select array['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones'] $$;  -- G96 b: + 📣 promos · G112 d: + 🎬 estudio
+language sql immutable as $$ select array['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio'] $$;  -- G188: + 🔀 otro_negocio  -- G96 b: + 📣 promos · G112 d: + 🎬 estudio
 create or replace function public.bar_modulo_clave(p_clave text) returns text
 language sql immutable as $$
   select case when p_clave in ('recordatorios', 'recordar_wsp') then 'recordatorios' when p_clave = 'sellos' then 'sellos'
@@ -594,11 +594,16 @@ begin
   select * into me from public.profiles where id = auth.uid();
   if me.id is null then return null; end if;
   update public.profiles set last_seen = now() where id = me.id and (last_seen is null or last_seen < now() - interval '5 minutes');
+  -- G188 🔀 sin el módulo otro_negocio, el dueño vuelve a su primer negocio (el otro queda guardado, sin borrar nada).
+  if me.role = 'owner' and not public.bar_negocio_ok(me.barberia_id) then
+    update public.profiles set barberia_id = (select id from public.barberias where owner_id = me.id order by created_at limit 1) where id = me.id
+    returning * into me;
+  end if;
   select * into b from public.barberias where id = me.barberia_id;
   select * into o from public.profiles where id = b.owner_id;
   return jsonb_build_object(
     -- 🏪 negocios del dueño con el mismo correo (barbería y spa); el activo es barberia_id.
-    'negocios', case when me.role = 'owner' then (select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'rubro', x.rubro, 'codigo', x.codigo, 'logo', x.logo, 'activo', x.id = me.barberia_id) order by x.created_at)
+    'negocios', case when me.role = 'owner' then (select jsonb_agg(jsonb_build_object('id', x.id, 'nombre', x.nombre, 'rubro', x.rubro, 'codigo', x.codigo, 'logo', x.logo, 'activo', x.id = me.barberia_id, 'bloqueado', not public.bar_negocio_ok(x.id)) order by x.created_at)
       from public.barberias x where x.owner_id = me.id) end,
     'id', me.id, 'email', me.email, 'nombre', me.nombre, 'role', me.role, 'plan', me.plan,
     'premium_until', me.premium_until, 'is_premium', public.is_premium(me.id), 'trial_used', me.trial_used,
@@ -7807,6 +7812,8 @@ language sql immutable as $$
          -- G112 d: 🎬 Estudio de contenido (las 5 apps con negocios; mismo motor del Centro de Mando, sin IA de pago).
          ('estudio', '🎬 Estudio de contenido', 'Ideas para TikTok, Instagram y Facebook con gancho, guión, copy y hashtags listos para copiar. Arma tu semana y aprende de TUS métricas qué funciona.'),
          -- G164 b: 📱 equipos extra (no es un módulo de la app: se vende por cantidad, 'equipos_N'; núcleo sql/equipos.sql).
+         -- G188: 🔀 otro negocio con el mismo correo (Barbería: barbería + spa). Plan y módulos se comparten; se vende aparte (no entra en el pack '*').
+         ('otro_negocio', '🔀 Barbería + Spa', 'Abre tu spa (o tu barbería) con el mismo correo: tu Premium y TODOS tus módulos sirven para los dos, sin pagarlos dos veces.'),
          ('equipos', '📱 Equipos extra', 'Más celulares, tablets o computadores conectados a la vez con cada cuenta de tu negocio.')
 $$;
 
@@ -7861,7 +7868,7 @@ declare p jsonb := public.cfx_venta() #> array['packs', p_item];
 begin
   if public.cfx_equipos_n(p_item) is not null then return case when public.cfx_equipos_venta_on() then array['equipos'] else '{}'::text[] end; end if;  -- G164 b
   if p is null then return case when p_item = any(public.cfx_modulos_de_app()) then array[p_item] else '{}'::text[] end; end if;
-  if p ->> 'modulos' = '*' then return public.cfx_modulos_de_app(); end if;
+  if p ->> 'modulos' = '*' then return array_remove(public.cfx_modulos_de_app(), 'otro_negocio'); end if;  -- G188: otro negocio se compra aparte
   return array(select x from jsonb_array_elements_text(coalesce(p -> 'modulos', '[]')) x where x = any(public.cfx_modulos_de_app()));
 end $$;
 -- ¿Se puede pagar este producto? Módulo o pack con "Vender módulos" prendido, o 📱 equipos extra con su venta prendida (G164 b).
@@ -12149,6 +12156,17 @@ drop trigger if exists barberias_antes_borrar on public.barberias;
 create trigger barberias_antes_borrar before delete on public.barberias for each row execute function public.barberias_antes_borrar_tg();
 -- Un dueño entra con su correo y elige a qué negocio (cambiar_negocio). Plan Premium, módulos y Mercado Pago/Flow son del dueño:
 -- se comparten. Servicios, agenda, caja, equipo y clientes van por negocio. Máx. 1 negocio por rubro.
+-- G188 🔀 El primer negocio del dueño siempre se puede usar; los demás, con el módulo otro_negocio (comprado, en prueba o venta apagada).
+-- Plan Premium y módulos son del dueño: se pagan una vez y sirven para los dos.
+create or replace function public.bar_negocio_ok(bid uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select bid is null or bid = (select f.id from public.barberias b join public.barberias f on f.owner_id = b.owner_id where b.id = bid order by f.created_at limit 1)
+    or public.bar_modulo('otro_negocio', bid)
+$$;
+revoke all on function public.bar_negocio_ok(uuid) from public, anon, authenticated;
+-- Precio de fábrica del módulo (el CM lo cambia en Apps → 🧩 Módulos; no se pisa si ya tiene uno).
+update public.cfx_config set valor = jsonb_set(valor || jsonb_build_object('precios', coalesce(valor -> 'precios', '{}'::jsonb)), '{precios,otro_negocio}', '2990')
+where clave = 'modulos_venta' and not coalesce(valor -> 'precios', '{}'::jsonb) ? 'otro_negocio';
 create or replace function public.cambiar_negocio(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare me public.profiles;
@@ -12156,6 +12174,7 @@ begin
   select * into me from public.profiles where id = auth.uid();
   if me.id is null or me.role <> 'owner' then raise exception 'Solo el dueño'; end if;
   if not exists (select 1 from public.barberias where id = p_id and owner_id = me.id) then raise exception 'Ese negocio no es tuyo'; end if;
+  if not public.bar_negocio_ok(p_id) then raise exception 'Activa el módulo 🔀 Barbería + Spa en Más → 🧩 Módulos para entrar a tu otro negocio'; end if;
   update public.profiles set barberia_id = p_id where id = me.id;
   return public.mi_cuenta();
 end $$;
@@ -12170,6 +12189,9 @@ begin
   if length(v_n) < 2 then raise exception 'Escribe el nombre del negocio'; end if;
   if exists (select 1 from public.barberias where owner_id = me.id and rubro = v_r) then
     raise exception 'Ya tienes %', case when v_r = 'spa' then 'un spa' else 'una barbería' end;
+  end if;
+  if not public.bar_modulo('otro_negocio', me.barberia_id) then  -- G188: se compra (o prueba) en 🧩 Módulos; venta apagada = gratis
+    raise exception 'Para abrir tu % activa el módulo 🔀 Barbería + Spa en Más → 🧩 Módulos', case when v_r = 'spa' then 'spa' else 'barbería' end;
   end if;
   insert into public.barberias (codigo, nombre, owner_id, whatsapp, rubro)
   values (public.nuevo_codigo(), v_n, me.id, (select whatsapp from public.barberias where id = me.barberia_id), v_r)

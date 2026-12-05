@@ -162,7 +162,7 @@
         $('lgNombre').textContent = 'Elige tu negocio';
         const elegido = await new Promise((listo) => {
           const h = C.hoja('<h2>¿A dónde quieres entrar?</h2><div class="btns" style="flex-direction:column">' + cta.negocios.map((n) =>
-            '<button class="grande full' + (n.activo ? '' : ' gris') + '" data-neg="' + n.id + '">' + (n.rubro === 'spa' ? '🌿 ' : '💈 ') + C.esc(n.nombre) + '</button>').join('') + '</div>',
+            '<button class="grande full' + (n.activo ? '' : ' gris') + '" data-neg="' + n.id + '"' + (n.bloqueado ? ' disabled' : '') + '>' + (n.rubro === 'spa' ? '🌿 ' : '💈 ') + C.esc(n.nombre) + (n.bloqueado ? ' 🔒' : '') + '</button>').join('') + '</div>',
             { alCerrar: () => listo(null) });
           h.querySelectorAll('[data-neg]').forEach((x) => { x.onclick = () => { listo(x.dataset.neg); h.cerrar(); }; });
         });
