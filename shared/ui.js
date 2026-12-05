@@ -850,6 +850,7 @@
     '.cj-p{flex:none;font-weight:800;font-variant-numeric:tabular-nums;font-size:14.5px}' +
     '.cj-pie{display:flex;align-items:center;gap:10px;padding:8px 12px 12px;border-top:1px solid var(--cfx-borde,#dce3ea)}.cj-pie small{flex:1;min-width:0;color:var(--cfx-texto-2,#6b7280)}' +
     '.cj-pie button{min-height:44px;margin:0!important;padding:0 22px!important;border-radius:12px!important;border:0!important;background:' + M + '!important;color:var(--cfx-mas-ink,#fff)!important;font-weight:800!important;cursor:pointer}' +
+    '.cj-libre{padding:10px 12px}' +
     '.cj-vacio{padding:16px;text-align:center;color:var(--cfx-texto-2,#6b7280);font-size:14px}';
   (d.head || d.documentElement).appendChild(css);
   const CHK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -932,5 +933,25 @@
       raiz: R
     };
   }
-  window.CFX_CAJON = { montar };
+  // CFX_CAJON.envolver(cont, { titulo, ico, resumen() → texto, abierto }) → mete lo que ya hay en cont dentro de un cajón
+  //   (para listas que no son "elegir": partes con estados, tablas, etc.). Devuelve { pintar(), abrir(), cerrar(), cuerpo, raiz }.
+  function envolver(cont, o) {
+    o = o || {}; let abierto = !!o.abierto;
+    const R = d.createElement('div'); R.className = 'cj';
+    R.innerHTML = '<button type="button" class="cj-btn" aria-expanded="false"><span class="cj-ico">' + (ic(o.ico) || '☰') + '</span><span class="cj-txt"><b>' + esc(o.titulo || 'Ver') + '</b><small></small></span>' +
+      '<span class="cj-n" hidden></span><span class="cj-fl" aria-hidden="true"></span></button><div class="cj-pan" hidden><div class="cj-cuerpo cj-libre"></div><div class="cj-pie"><small></small><button type="button" data-cj-listo>Listo</button></div></div>';
+    const cuerpo = R.querySelector('.cj-cuerpo'), btn = R.querySelector('.cj-btn');
+    while (cont.firstChild) cuerpo.appendChild(cont.firstChild);
+    cont.appendChild(R);
+    const pintar = () => {
+      R.classList.toggle('abierto', abierto); btn.setAttribute('aria-expanded', abierto); R.querySelector('.cj-pan').hidden = !abierto;
+      const r = o.resumen ? o.resumen() : ''; btn.querySelector('small').textContent = r || (abierto ? '' : 'Toca para ver');
+      const n = o.numero ? +o.numero() || 0 : 0, nn = btn.querySelector('.cj-n'); nn.hidden = !n; nn.textContent = n;
+    };
+    btn.addEventListener('click', () => { abierto = !abierto; pintar(); });
+    R.querySelector('[data-cj-listo]').addEventListener('click', () => { abierto = false; pintar(); btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    pintar();
+    return { pintar, abrir() { abierto = true; pintar(); }, cerrar() { abierto = false; pintar(); }, cuerpo, raiz: R };
+  }
+  window.CFX_CAJON = { montar, envolver };
 })();

@@ -22,6 +22,9 @@
   const barbero = (id) => B.barberos.find((b) => b.id === id);
   const horarios = () => Object.fromEntries(B.barberos.map((b) => [b.id, b.horario]));
   const servicio = (id) => B.servicios.find((s) => s.id === id);
+  // G186 🗄️ Servicios en un cajón (núcleo CFX_CAJON): nunca todos hacia abajo. o: { multi, titulo, alCambiar(ids) }.
+  const cajonServ = (el, o) => CFX_CAJON.montar(el, Object.assign({ titulo: 'Servicios', ico: 'tijeras', buscar: 'Buscar servicio…', vacio: 'Aún no tienes servicios',
+    items: () => B.servicios.map((x) => ({ id: x.id, t: x.nombre, cat: x.categoria || '', sub: x.duracion + ' min', precio: C.plata(x.precio) })) }, o));
   const ACTIVA = ['esperando_abono', 'en_revision', 'por_aprobar', 'agendada', 'confirmada'];
   const REVISION = ['en_revision', 'por_aprobar'];
   const tiene = (k) => K.barberiaTiene(k);
@@ -511,7 +514,7 @@
       '<div class="row"><div><label>Día</label><input type="date" data-f value="' + f + '"></div><div><label>Hora</label><input type="time" step="900" data-h value="' + (hhmm || '') + '"></div></div>' +
       // G168 · #7: el equipo puede agendar a cualquier hora (00:00 incluida), aunque la barbería esté cerrada; los clientes no.
       '<p class="muted chico">' + (fuera ? '🌙 Fuera del horario: igual queda agendada (solo el equipo puede).' : 'Puedes elegir cualquier hora, también fuera del horario.') + '</p>' +
-      '<label>Servicios</label><div class="chips" style="flex-wrap:wrap" data-servs>' + B.servicios.map((s) => '<button type="button" class="chip" data-s="' + s.id + '">' + esc(s.nombre) + ' · ' + s.duracion + "'" + '</button>').join('') + '</div>' +
+      '<label>Servicios</label><div data-servs></div>' +
       '<label>Duración (min)</label><input type="number" min="5" max="480" step="5" data-min placeholder="Se calcula con los servicios">' +
       '<label>Nota <span class="opc">(opcional)</span></label><input data-nota maxlength="200" placeholder="Ej: acordado por chat">' +
       '<div class="btns"><button class="full" data-ok>Agendar</button></div>');
@@ -529,18 +532,15 @@
       const bb = barbero(h.q('[data-b]') ? h.q('[data-b]').value : yo.id) || {};
       h.q('[data-min]').value = A.duracion(bb, [...carro].map(servicio).filter(Boolean)) || '';
     };
-    h.qa('[data-s]').forEach((b) => b.onclick = () => {
-      if (carro.has(b.dataset.s)) carro.delete(b.dataset.s); else carro.add(b.dataset.s);
-      b.classList.toggle('on', carro.has(b.dataset.s));
-      recalcular();
-    });
+    // G186: servicios en el cajón del núcleo (categorías plegables, varios a la vez).
+    const cjS = cajonServ(h.q('[data-servs]'), { alCambiar: (ids) => { carro.clear(); ids.forEach((id) => carro.add(id)); recalcular(); } });
     // 🎤 G20: "corte y barba para Juan mañana a las 5 con Pedro" llena cliente, servicios, día, hora y barbero.
     if (window.Dictado) Dictado.montar(h, { ejemplo: 'Ej: ' + K.t('corte') + ' para Juan mañana a las 5', datos: () => ({ servicios: B.servicios, clientes, barberos: dueno() ? B.barberos : [], hoy: C.hoy() }),
       aplicar: (r) => {
         let n = 0;
         if (r.cliente) { buscar.value = r.cliente.nombre; buscar.oninput(); n++; }
         if (r.barbero && h.q('[data-b]')) { h.q('[data-b]').value = r.barbero; n++; }
-        if (r.servicios.length) { carro.clear(); r.servicios.forEach((id) => carro.add(id)); h.qa('[data-s]').forEach((b) => b.classList.toggle('on', carro.has(b.dataset.s))); n++; }
+        if (r.servicios.length) { carro.clear(); r.servicios.forEach((id) => carro.add(String(id))); cjS.poner([...carro]); n++; }
         if (r.fecha) { h.q('[data-f]').value = r.fecha; n++; }
         if (r.hora) { h.q('[data-h]').value = r.hora; n++; }
         recalcular();
@@ -661,7 +661,7 @@
     const plata = dueno();
     let servId = '';
     const h = C.hoja('<h2>' + (k ? '✏️ Editar ' + K.t('corte') : '+ Anotar ' + K.t('corte')) + '</h2>' +
-      '<label>Servicio</label><div class="chips" style="flex-wrap:wrap">' + B.servicios.map((s) => '<button type="button" class="chip" data-s="' + s.id + '">' + esc(s.nombre) + '</button>').join('') + '</div>' +
+      '<label>Servicio</label><div data-servs></div>' +
       '<input data-serv maxlength="80" placeholder="O escribe el servicio" value="' + esc(k ? k.servicio : '') + '" style="margin-top:8px">' +
       (plata ? '<label>Monto</label><input data-monto type="number" inputmode="numeric" min="0" value="' + (k ? k.monto : '') + '" placeholder="$">'
         : '<p class="muted chico">El precio lo toma la app del servicio elegido (si escribes otro, el dueño lo completa).</p>') +
@@ -693,19 +693,16 @@
     const pintarMedio = () => h.qa('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === medio));
     pintarMedio();
     h.qa('[data-m]').forEach((b) => b.onclick = () => { medio = b.dataset.m; pintarMedio(); });
-    h.qa('[data-s]').forEach((b) => b.onclick = () => {
-      const s = servicio(b.dataset.s); servId = s.id; h.q('[data-serv]').value = s.nombre;
-      if (h.q('[data-monto]')) h.q('[data-monto]').value = s.precio;
-      h.qa('[data-s]').forEach((x) => x.classList.toggle('on', x === b));
-    });
-    h.q('[data-serv]').oninput = () => { servId = ''; h.qa('[data-s]').forEach((x) => x.classList.remove('on')); };
+    const elegirServ = (id) => { const s = B.servicios.find((x) => String(x.id) === String(id)); if (!s) return; servId = s.id; h.q('[data-serv]').value = s.nombre;
+      if (h.q('[data-monto]')) h.q('[data-monto]').value = s.precio; };
+    const cjS = cajonServ(h.q('[data-servs]'), { multi: false, titulo: 'Servicio', alCambiar: (ids) => elegirServ(ids[0]) });  // G186: cajón de uno
+    h.q('[data-serv]').oninput = () => { servId = ''; cjS.poner([]); };
     // 🎤 G20: "corte con barba 12 mil en efectivo para Juan, propina 2 mil" llena servicio, monto, medio, cliente y propina.
     if (window.Dictado && !k) Dictado.montar(h, { ejemplo: plata ? 'Ej: ' + K.t('corte') + ' 8 mil en efectivo' : 'Ej: ' + K.t('corte') + ' en efectivo para Juan',
       datos: () => ({ servicios: B.servicios, clientes, barberos: dueno() ? B.barberos : [], hoy: C.hoy() }),
       aplicar: (r) => {
         let n = 0;
-        const b = r.servicios[0] && h.q('[data-s="' + r.servicios[0] + '"]');
-        if (b) { b.click(); n++; }
+        if (r.servicios[0] && B.servicios.some((x) => String(x.id) === String(r.servicios[0]))) { cjS.poner([r.servicios[0]]); elegirServ(r.servicios[0]); n++; }
         if (r.monto != null && h.q('[data-monto]')) { h.q('[data-monto]').value = r.monto; n++; }
         if (r.medio) { medio = r.medio; pintarMedio(); n++; }
         if (r.barbero && h.q('[data-b]')) { h.q('[data-b]').value = r.barbero; n++; }
