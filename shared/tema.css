@@ -273,6 +273,8 @@ body { background-image: radial-gradient(900px 480px at 0% -8%, color-mix(in srg
   radial-gradient(800px 480px at 105% 0%, color-mix(in srgb, #8b5cf6 14%, transparent), transparent 70%); } }
 :root[data-theme="dark"] body, html.dark body, html.oscuro body { background-image: radial-gradient(900px 520px at 0% -10%, color-mix(in srgb, var(--brand, var(--marca, #2563eb)) 18%, transparent), transparent 70%),
   radial-gradient(800px 480px at 105% 0%, color-mix(in srgb, #8b5cf6 14%, transparent), transparent 70%); }
+/* ⚡ G185 d: mientras se eligen colores (rueda abierta o al cambiar tema/color) todo cambia al tiro, sin transiciones */
+html[data-cfx-ya] *, html[data-cfx-ya] *::before, html[data-cfx-ya] *::after { transition: none !important; }
 /* G185: con fondo propio o tema elegido (Personalizar) no queda el brillo del color de la app detrás: el fondo es el que elegiste */
 html.cfx-col-fondo body { background-image: none !important; }
 /* Las tarjetas ya NO se animan al bajar ni al volver a una pantalla: la página queda quieta (antes parecía que se recargaba). */

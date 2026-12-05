@@ -2138,8 +2138,16 @@
   const lsG = (k, v) => { try { if (v) localStorage.setItem(PF + k, v); else localStorage.removeItem(PF + k); } catch (e) { /* lleno */ } };
   const HEX = /^#[0-9a-f]{6}$/i;
   function pintarModo(m) { const r = document.documentElement; if (m === 'claro' || m === 'oscuro') r.dataset.theme = m === 'claro' ? 'light' : 'dark'; else delete r.dataset.theme; }
+  // ⚡ G185 d: al cambiar colores todo cambia AL TIRO (2 cuadros sin las transiciones de 0,2 s de cada botón). Si la rueda está abierta, ya está así.
+  let yaT = 0;
+  function alTiro() {
+    const r = document.documentElement; if (document.querySelector('dialog.cfx-rd')) return;
+    r.setAttribute('data-cfx-ya', ''); cancelAnimationFrame(yaT);
+    yaT = requestAnimationFrame(() => { yaT = requestAnimationFrame(() => { if (!document.querySelector('dialog.cfx-rd')) r.removeAttribute('data-cfx-ya'); }); });
+  }
   function pintarColor(c) {
     if (!HEX.test(c || '')) return;
+    alTiro();
     const n = parseInt(c.slice(1), 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255, r = document.documentElement.style;
     r.setProperty('--brand', c); r.setProperty('--marca', c); r.setProperty('--brand-ink', l > 0.62 ? '#0f172a' : '#ffffff');
     // G172: la barra del celular sigue el color real de arriba (pintarBarraCel), no el color de la app.
@@ -2180,54 +2188,63 @@
   // Pinta los colores guardados del modo que se ve (o los de prueba mientras se elige). Devuelve true si alguno se ajustó para que se lea.
   function pintarCols(prueba) {
     const r = document.documentElement, st = r.style, m = esOscuro() ? 'oscuro' : 'claro', B = COL_BASE[m], g = prueba || colLeer(m);
-    const marca = (st.getPropertyValue('--brand') || getComputedStyle(r).getPropertyValue('--brand') || '#2563eb').trim();
+    const marca = (st.getPropertyValue('--brand') || st.getPropertyValue('--marca') || getComputedStyle(r).getPropertyValue('--brand') || '#2563eb').trim();
     const firma = m + JSON.stringify(g) + marca;
     if (!prueba && firma === colFirma) return false;
-    colFirma = prueba ? '' : firma;
+    colFirma = prueba ? '' : firma; alTiro();
     let ajuste = false;
-    COL_PROPS.forEach((p) => st.removeProperty(p));
+    // ⚡ G185 d: se arma lo nuevo y solo se escribe lo que cambió (cada cambio obliga a recalcular toda la página).
+    const N = {}, pon = (k, v) => { N[k] = v; };
     const fondo = g.fondo || B.fondo, osc = luz(fondo) < 0.18, tarjeta = g.tarjeta || (g.fondo ? mezcla(fondo, '#ffffff', osc ? 0.07 : 0.72) : B.tarjeta);
-    if (g.fondo || g.tarjeta) st.setProperty('--cfx-tarjeta', tarjeta);
+    if (g.fondo || g.tarjeta) pon('--cfx-tarjeta', tarjeta);
     if (g.fondo) {
-      st.setProperty('--cfx-fondo', fondo);
-      st.setProperty('--cfx-campo', mezcla(fondo, '#ffffff', osc ? 0.11 : 0.45)); st.setProperty('--cfx-borde', osc ? mezcla(fondo, '#ffffff', 0.18) : mezcla(fondo, '#000000', 0.1));
+      pon('--cfx-fondo', fondo);
+      pon('--cfx-campo', mezcla(fondo, '#ffffff', osc ? 0.11 : 0.45)); pon('--cfx-borde', osc ? mezcla(fondo, '#ffffff', 0.18) : mezcla(fondo, '#000000', 0.1));
     }
     if (g.fondo || g.texto || g.tarjeta) {
       const t0 = g.texto || COL_BASE[osc ? 'oscuro' : 'claro'].texto, t = legible(t0, [fondo, tarjeta], 4.5); if (g.texto && t !== t0) ajuste = true;
-      st.setProperty('--cfx-texto', t); st.setProperty('--cfx-texto-2', legible(mezcla(t, tarjeta, 0.35), [fondo, tarjeta], 4.5));
+      pon('--cfx-texto', t); pon('--cfx-texto-2', legible(mezcla(t, tarjeta, 0.35), [fondo, tarjeta], 4.5));
     }
     if (g.icono) {
       const i = legible(g.icono, [tarjeta], 3); if (i !== g.icono) ajuste = true;
-      st.setProperty('--cfx-icono', i);
+      pon('--cfx-icono', i);
     }
     // G61 f: 2º color (degradado) para botones de color y el +; se ajusta para que la letra del botón se lea.
-    const tinta = (getComputedStyle(r).getPropertyValue('--brand-ink') || '').trim(), m2 = g.marca2 ? legible(g.marca2, [HEX.test(tinta) ? tinta : '#ffffff'], 3) : '';
-    if (m2) { if (m2 !== g.marca2) ajuste = true; st.setProperty('--cfx-marca2', m2); }
+    const tinta = (st.getPropertyValue('--brand-ink') || (HEX.test(marca) ? (luz(marca) > 0.36 ? '#0f172a' : '#ffffff') : '')).trim(), m2 = g.marca2 ? legible(g.marca2, [HEX.test(tinta) ? tinta : '#ffffff'], 3) : '';
+    if (m2) { if (m2 !== g.marca2) ajuste = true; pon('--cfx-marca2', m2); }
     // G61 e: el + se calcula SIEMPRE al cargar (y cada vez que cambia el color de la app), no al primer toque.
     const bMas = r.classList.contains('cfx-premium') ? ['#f7d774', '#d9a21b'] : HEX.test(marca) ? (m2 ? [marca, m2] : [marca]) : [];  // Premium: el + es dorado
-    st.setProperty('--cfx-mas-ink', bMas.length ? legible(g.icono || '#111827', bMas, 3) : g.icono || '#111827');
+    pon('--cfx-mas-ink', bMas.length ? legible(g.icono || '#111827', bMas, 3) : g.icono || '#111827');
     if (g.barra) {
       const ob = luz(g.barra) < 0.18, bi = legible(g.icono || (ob ? '#c4cdd6' : '#5b6472'), [g.barra], 4.5);
-      st.setProperty('--cfx-barra', g.barra); st.setProperty('--cfx-barra-ink', bi); st.setProperty('--cfx-barra-on', HEX.test(marca) ? legible(marca, [g.barra], 3) : bi);
+      pon('--cfx-barra', g.barra); pon('--cfx-barra-ink', bi); pon('--cfx-barra-on', HEX.test(marca) ? legible(marca, [g.barra], 3) : bi);
     }
     r.classList.toggle('cfx-col-fondo', !!g.fondo);  // G185: con fondo propio (o tema) se apaga el brillo del color de la app detrás
     r.classList.toggle('cfx-col-ico', !!g.icono); r.classList.toggle('cfx-col-barra', !!g.barra); r.classList.toggle('cfx-col-deg', !!m2);
-    degradar();
+    COL_PROPS.forEach((p) => { const v = N[p] || ''; if (st.getPropertyValue(p).trim() !== v) { if (v) st.setProperty(p, v); else st.removeProperty(p); } });
+    pedirDeg();
     return ajuste;
   }
   // Al cambiar de modo (claro/oscuro) o de color de la app, se pintan los colores de ese modo.
-  new MutationObserver(() => pintarCols()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+  // (Con la rueda abierta no: ella prueba los colores y al cerrar se pintan los guardados.)
+  new MutationObserver(() => { if (!document.querySelector('dialog.cfx-rd')) pintarCols(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+  // ⚡ G185 d: el degradado se revisa en el próximo cuadro (junto con el repintado del navegador: un solo cálculo de estilos).
+  var degR = 0;  // var + function: se puede llamar antes de esta línea (pintarCols al cargar)
+  function pedirDeg() { if (!degR) degR = requestAnimationFrame(() => { degR = 0; degradar(); }); }
   // G61 f: los botones pintados con el color de la app (y el +) llevan el degradado. Se revisa al cambiar la pantalla.
   function degradar() {
-    const r = document.documentElement, on = r.classList.contains('cfx-col-deg'), cs = getComputedStyle(r);
+    const r = document.documentElement, on = r.classList.contains('cfx-col-deg');
+    if (!on && !document.querySelector('[data-cfx-deg]')) return;  // ⚡ sin degradado y nada pintado: no hay nada que revisar
+    const cs = getComputedStyle(r);
     const marcas = new Set(['--brand', '--marca'].map((v) => cs.getPropertyValue(v).trim()).filter((h) => HEX.test(h)).map((h) => 'rgb(' + rgbDe(h).join(', ') + ')'));
     const els = [...document.querySelectorAll(on ? 'button,.btn,[role=button],header,.topbar,nav.cfx-barra>.cfx-mas>:first-child,[data-cfx-deg]' : '[data-cfx-deg]')];
     // G181: se mira SIEMPRE el color de fondo real (background-color no lo tapa el degradado). Antes, una vez pintado quedaba
     //   pintado para siempre: al cambiar de pestaña/filtro todas las que tocaste seguían marcadas. Se lee sin la transición
     //   (si no, justo al tocar el color todavía va a medio camino y se pinta la opción anterior).
-    const tr = els.map((e) => { const v = e.style.transition; e.style.transition = 'none'; return v; });
+    const ya = document.documentElement.hasAttribute('data-cfx-ya');  // ⚡ G185 d: ya sin transiciones → no se toca cada botón
+    const tr = ya || !on ? null : els.map((e) => { const v = e.style.transition; e.style.transition = 'none'; return v; });
     const fondos = on ? els.map((e) => getComputedStyle(e).backgroundColor) : [];
-    els.forEach((e, i) => { e.style.transition = tr[i]; });
+    if (tr) els.forEach((e, i) => { e.style.transition = tr[i]; });
     els.forEach((e, i) => {
       const si = on && marcas.has(fondos[i]);
       if (si && !e.dataset.cfxDeg) { e.dataset.cfxDeg = '1'; e.style.setProperty('background-image', 'linear-gradient(135deg,var(--brand,var(--marca,#2563eb)),var(--cfx-marca2))', 'important'); }
@@ -2292,6 +2309,7 @@
       'border:1px solid var(--cfx-borde,#dce3ea);border-bottom:0;box-shadow:0 -12px 40px -12px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:12px}' +
       '.cfx-rd-c>b{font-size:16px}.cfx-rd-c label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--cfx-texto-2,#5b6472);margin:0}' +
       '.cfx-rd-w{position:relative;width:min(260px,72vw);aspect-ratio:1;margin:0 auto;touch-action:none;cursor:crosshair}.cfx-rd-w canvas{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 6px 22px rgba(0,0,0,.18)}' +
+      '.cfx-rd-osc{position:absolute;inset:0;border-radius:50%;background:#000;opacity:0;pointer-events:none}' +
       '.cfx-rd-pin{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 3px 10px rgba(0,0,0,.35);pointer-events:none}' +
       '.cfx-rd-v{width:100%;height:28px;margin:0;-webkit-appearance:none;appearance:none;border-radius:99px;outline:none;box-shadow:inset 0 0 0 1px rgba(127,127,127,.35)}' +
       '.cfx-rd-v::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3)}' +
@@ -2309,6 +2327,22 @@
   }
   const rdRecLeer = () => { try { return (JSON.parse(localStorage.getItem(RD_REC) || '[]') || []).filter((c) => HEX.test(c)).slice(0, 10); } catch (e) { return []; } };
   const rdRecSumar = (c) => { try { localStorage.setItem(RD_REC, JSON.stringify([c].concat(rdRecLeer().filter((x) => x !== c)).slice(0, 10))); } catch (e) { /* lleno */ } };
+  // La rueda a brillo completo, dibujada una sola vez por sesión (sin pasar por texto: mucho más rápido).
+  let rdCache = null;
+  function rdRueda() {
+    if (rdCache) return rdCache;
+    const S = Math.round(260 * Math.min(2, window.devicePixelRatio || 1)), R = S / 2, c = document.createElement('canvas'); c.width = c.height = S;
+    const x2 = c.getContext('2d'), im = x2.createImageData(S, S), d = im.data, K = 6 / (2 * Math.PI);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = x - R + 0.5, dy = y - R + 0.5, r = Math.sqrt(dx * dx + dy * dy); if (r > R) continue;
+      const sa = Math.min(1, r / (R - 1)), h = ((Math.atan2(dy, dx) + 2 * Math.PI) % (2 * Math.PI)) * K, o = (y * S + x) * 4;
+      for (let j = 0; j < 3; j++) { const k = ((5 - 2 * j) + h) % 6; d[o + j] = 255 * (1 - sa * Math.max(0, Math.min(k, 4 - k, 1))); }
+      d[o + 3] = r > R - 1 ? Math.round(255 * (R - r)) : 255;
+    }
+    x2.putImageData(im, 0, 0); rdCache = c; return c;
+  }
+  // Mientras la rueda está abierta, la app de atrás cambia de color al tiro (sin las transiciones de 0,2 s de cada botón).
+  const vivo = (on) => { const r = document.documentElement; if (on) r.setAttribute('data-cfx-ya', ''); else r.removeAttribute('data-cfx-ya'); };
   function rueda(op) {
     op = op || {}; rdEstilo();
     const conDeg = op.deg !== undefined && op.deg !== null;
@@ -2319,63 +2353,60 @@
       const antes = document.activeElement, v = document.createElement('dialog'); v.className = 'cfx-rd';
       v.innerHTML = '<div class="cfx-rd-c" role="dialog" aria-modal="true" aria-label="' + esc(op.titulo || 'Elige un color') + '"><b>🎨 ' + esc(op.titulo || 'Elige un color') + '</b>' +
         (conDeg ? '<div class="cfx-rd-2" data-rd-tabs' + (degOn ? '' : ' hidden') + '><button type="button" data-rd-t="0" class="on"><i></i>Principal</button><button type="button" data-rd-t="1"><i></i>2º color</button></div>' : '') +
-        '<div class="cfx-rd-w"><canvas aria-label="Rueda de colores: toca o arrastra"></canvas><span class="cfx-rd-pin"></span></div>' +
+        '<div class="cfx-rd-w"><canvas aria-label="Rueda de colores: toca o arrastra"></canvas><span class="cfx-rd-osc"></span><span class="cfx-rd-pin"></span></div>' +
         '<label for="cfxRdV">Brillo</label><input id="cfxRdV" class="cfx-rd-v" type="range" min="0" max="100" step="1">' +
         '<div class="cfx-rd-f"><span class="cfx-rd-mu"></span><input class="cfx-rd-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código del color (#RRGGBB)"></div>' +
         '<div data-rd-rec></div>' +
         (conDeg ? '<label>Degradado</label><div class="cfx-rd-2" data-rd-deg><button type="button" data-rd-d="0">▬ Sin degradado</button><button type="button" data-rd-d="1">🌈 Con degradado</button></div>' : '') +
         '<div class="cfx-rd-b"><button type="button" class="cfx-rd-no">Cancelar</button><button type="button" class="cfx-rd-si">✅ Usar este color</button></div></div>';
       const q = (s) => v.querySelector(s), cv = q('canvas'), pin = q('.cfx-rd-pin'), vr = q('.cfx-rd-v'), hx = q('.cfx-rd-hex'), mu = q('.cfx-rd-mu'), si = q('.cfx-rd-si');
-      let dibV = -1, pend = 0;
-      function dibujar() {
-        if (dibV === hsv[2] && cv.width) return; dibV = hsv[2];
-        const S = Math.round(260 * Math.min(2, window.devicePixelRatio || 1)), R = S / 2; cv.width = cv.height = S;
-        const x2 = cv.getContext('2d'), im = x2.createImageData(S, S), d = im.data;
-        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-          const dx = x - R + 0.5, dy = y - R + 0.5, r = Math.sqrt(dx * dx + dy * dy); if (r > R) continue;
-          const [cr, cg, cb] = rgbDe(hexHsv((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, Math.min(1, r / (R - 1)), hsv[2])), o = (y * S + x) * 4;
-          d[o] = cr; d[o + 1] = cg; d[o + 2] = cb; d[o + 3] = r > R - 1 ? Math.round(255 * (R - r)) : 255;
-        }
-        x2.putImageData(im, 0, 0);
-      }
+      // ⚡ G185 d: la rueda se dibuja UNA vez (queda guardada para las próximas) y el brillo es una capa negra encima: mover el brillo no redibuja nada.
+      const S = rdRueda(), osc = q('.cfx-rd-osc'); cv.width = cv.height = S.width; cv.getContext('2d').drawImage(S, 0, 0);
+      let pend = 0, ult = 0, cola = 0;
+      // La app de atrás se prueba como máximo cada 120 ms (y siempre al soltar): el dedo y la rueda van a 60 cuadros por segundo.
+      const probarYa = () => { clearTimeout(cola); cola = 0; ult = performance.now(); try { op.alProbar(cols[0], degOn ? cols[1] : ''); } catch (e) { /* la app no pudo probar */ } };
+      const probarLuego = (ahora) => { if (!op.alProbar) return; if (ahora) return probarYa(); const f = 120 - (performance.now() - ult); if (f <= 0) probarYa(); else if (!cola) cola = setTimeout(probarYa, f); };
       function pintar(probar) {
-        const c = hexHsv(hsv[0], hsv[1], hsv[2]); cols[idx] = c; dibujar();
+        const c = hexHsv(hsv[0], hsv[1], hsv[2]); cols[idx] = c; osc.style.opacity = String(1 - hsv[2]);
         const a = hsv[0] * Math.PI / 180; pin.style.left = (50 + Math.cos(a) * hsv[1] * 50) + '%'; pin.style.top = (50 + Math.sin(a) * hsv[1] * 50) + '%'; pin.style.background = c;
         vr.value = Math.round(hsv[2] * 100); vr.style.background = 'linear-gradient(90deg,#000,' + hexHsv(hsv[0], hsv[1], 1) + ')';
         if (document.activeElement !== hx) hx.value = c.toUpperCase();
         const fondo = degOn ? 'linear-gradient(135deg,' + cols[0] + ',' + cols[1] + ')' : cols[0];
         mu.style.background = fondo; si.style.background = fondo; si.style.color = legible('#ffffff', [cols[0]].concat(degOn ? [cols[1]] : []), 3);
         v.querySelectorAll('[data-rd-t] i').forEach((i, k) => { i.style.background = cols[k]; });
-        if (probar !== false && op.alProbar) { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => { try { op.alProbar(cols[0], degOn ? cols[1] : ''); } catch (e) { /* la app no pudo probar */ } }); }
+        if (probar !== false) probarLuego(probar === true);
       }
       const rec = () => { const L = rdRecLeer(), c = q('[data-rd-rec]'); c.innerHTML = L.length ? '<label>Últimos que usaste</label><div class="cfx-rd-rec">' + L.map((x) => '<button type="button" data-rd-c="' + esc(x) + '" style="background:' + esc(x) + '" aria-label="' + esc(x) + '"></button>').join('') + '</div>' : ''; };
-      const tab = (k) => { idx = k; hsv = hsvDe(cols[k]); v.querySelectorAll('[data-rd-t]').forEach((b) => b.classList.toggle('on', +b.dataset.rdT === k)); dibV = -1; pintar(false); };
-      const degPoner = (on) => { degOn = on; const t = q('[data-rd-tabs]'); if (t) t.hidden = !on; v.querySelectorAll('[data-rd-d]').forEach((b) => b.classList.toggle('on', (b.dataset.rdD === '1') === on)); if (!on && idx) tab(0); else pintar(); };
-      const tocar = (e) => { const b = cv.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2, R = b.width / 2;
-        hsv[0] = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; hsv[1] = Math.min(1, Math.sqrt(dx * dx + dy * dy) / R); if (hsv[2] < 0.15) { hsv[2] = 0.85; } pintar(); };
+      const tab = (k) => { idx = k; hsv = hsvDe(cols[k]); v.querySelectorAll('[data-rd-t]').forEach((b) => b.classList.toggle('on', +b.dataset.rdT === k)); pintar(false); };
+      const degPoner = (on) => { degOn = on; const t = q('[data-rd-tabs]'); if (t) t.hidden = !on; v.querySelectorAll('[data-rd-d]').forEach((b) => b.classList.toggle('on', (b.dataset.rdD === '1') === on)); if (!on && idx) { tab(0); probarLuego(true); } else pintar(true); };
+      // Al arrastrar se junta todo en un cuadro (requestAnimationFrame): nunca más de un repintado por cuadro.
+      let ev0 = null, caja = null;
+      const tocar = (e) => { ev0 = e; if (!pend) pend = requestAnimationFrame(() => { pend = 0; const x = ev0; if (!x) return; const b = caja || cv.getBoundingClientRect(), dx = x.clientX - b.left - b.width / 2, dy = x.clientY - b.top - b.height / 2, R = b.width / 2;
+        hsv[0] = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; hsv[1] = Math.min(1, Math.sqrt(dx * dx + dy * dy) / R); if (hsv[2] < 0.15) { hsv[2] = 0.85; } pintar(); }); };
       const w = q('.cfx-rd-w');
       let arr = false;
-      w.addEventListener('pointerdown', (e) => { e.preventDefault(); arr = true; try { w.setPointerCapture(e.pointerId); } catch (x) { /* nada */ } tocar(e); });
+      w.addEventListener('pointerdown', (e) => { e.preventDefault(); arr = true; caja = cv.getBoundingClientRect(); try { w.setPointerCapture(e.pointerId); } catch (x) { /* nada */ } tocar(e); });
       w.addEventListener('pointermove', (e) => { if (arr) tocar(e); });
-      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => w.addEventListener(t, () => { arr = false; }));
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => w.addEventListener(t, () => { if (arr) { arr = false; caja = null; setTimeout(() => probarLuego(true), 20); } }));
       vr.oninput = () => { hsv[2] = +vr.value / 100; pintar(); };
-      hx.oninput = () => { let t = hx.value.trim(); if (t[0] !== '#') t = '#' + t; if (HEX.test(t)) { hsv = hsvDe(t.toLowerCase()); dibV = -1; pintar(); } };
+      vr.onchange = () => probarLuego(true);
+      hx.oninput = () => { let t = hx.value.trim(); if (t[0] !== '#') t = '#' + t; if (HEX.test(t)) { hsv = hsvDe(t.toLowerCase()); pintar(true); } };
       hx.onblur = () => { hx.value = cols[idx].toUpperCase(); };
-      function cerrar(r) { document.removeEventListener('keydown', tecla, true); cancelAnimationFrame(pend); try { v.close(); } catch (e) { /* nada */ } v.remove(); try { if (antes && antes.focus) antes.focus({ preventScroll: true }); } catch (e) { /* nada */ } fin(r); }
+      function cerrar(r) { document.removeEventListener('keydown', tecla, true); cancelAnimationFrame(pend); clearTimeout(cola); vivo(false); try { v.close(); } catch (e) { /* nada */ } v.remove(); try { if (antes && antes.focus) antes.focus({ preventScroll: true }); } catch (e) { /* nada */ } fin(r); }
       function tecla(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(null); } else if (e.key === 'Enter' && document.activeElement === hx) { e.preventDefault(); si.click(); } }
       v.addEventListener('click', (e) => {
         if (e.target === v) return cerrar(null);
         const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
         if (b === si) { rdRecSumar(cols[0]); if (degOn) rdRecSumar(cols[1]); return cerrar({ color: cols[0], deg: conDeg ? (degOn ? cols[1] : '') : undefined }); }
         if (b.classList.contains('cfx-rd-no')) return cerrar(null);
-        if (b.dataset.rdC) { hsv = hsvDe(b.dataset.rdC); dibV = -1; return pintar(); }
+        if (b.dataset.rdC) { hsv = hsvDe(b.dataset.rdC); return pintar(true); }
         if (b.dataset.rdT) return tab(+b.dataset.rdT);
         if (b.dataset.rdD) { degPoner(b.dataset.rdD === '1'); if (degOn) tab(1); }
       });
       v.addEventListener('cancel', (e) => { e.preventDefault(); cerrar(null); });
       document.addEventListener('keydown', tecla, true);
       document.body.appendChild(v); try { v.showModal(); } catch (e) { v.setAttribute('open', ''); }
-      rec(); if (conDeg) degPoner(degOn); pintar(false);
+      vivo(true); rec(); if (conDeg) degPoner(degOn); pintar(false);
     });
   }
   // Toda caja de color de las apps (Perfil del taller, fichas, etc.) abre la rueda propia, no la de Google.
@@ -2385,7 +2416,7 @@
     ev.preventDefault();
     const antes = i.value, avisar = (t) => i.dispatchEvent(new Event(t, { bubbles: true }));
     rueda({ color: antes, titulo: i.getAttribute('aria-label') || i.title || 'Elige un color', alProbar: (c) => { i.value = c; avisar('input'); } })
-      .then((r) => { if (r) { i.value = r.color; avisar('input'); avisar('change'); } else if (i.value !== antes) { i.value = antes; avisar('input'); } });
+      .then((r) => { if (r) { i.value = r.color; avisar('input'); avisar('change'); } else if (i.value !== antes) { i.value = antes; avisar('input'); } colFirma = ''; pintarCols(); });
   });
   window.CFX_RUEDA = { abrir: rueda, hsv: hsvDe, hex: hexHsv };
   // ---------- G87 G 🔤 Letra a tu gusto: tamaño (rango leve) y grosor. Por usuario y por app, en este celular ----------
@@ -2695,6 +2726,8 @@
         (libre ? '<button type="button" class="cfx-pf-rueda" data-pe-rueda><span class="cfx-pf-rmu" style="background:' + esc(HEX.test(act) ? act : '#2563eb') + '"></span><span><b>🎨 Rueda de colores' + (P.bloqueo('libre') ? ' <i>⭐</i>' : '') + '</b><small>Cualquier color, con o sin degradado</small></span><span aria-hidden="true">›</span></button>' : '') : '') +
         (P.guardarModo ? '<label>Modo de pantalla</label><div class="cfx-pf-modos">' + MODOS.map(([k, i, t]) => '<button type="button" data-m="' + k + '" aria-pressed="' + (k === m) + '" class="' + (k === m ? 'on' : '') + '"><span>' + i + '</span>' + t + '</button>').join('') + '</div>' : '') + letraHtml() + '<div data-pe-barra></div><div data-pf-mc></div><button type="button" class="cfx-pe-fab" data-pe-fab>↺ Volver todo a lo de fábrica</button></div>';
       pintarBarraPe(z);
+      // ⚡ G185 d: la rueda se deja dibujada mientras miras (así abre al tiro).
+      if (z.querySelector('[data-pe-rueda]')) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => { try { rdRueda(); } catch (e) { /* sin canvas */ } });
       // G48 🎨 Colores a tu gusto: fondo, texto e íconos (con el + del centro). Se guardan para el modo que se está viendo.
       const MC = [['fondo', '🖼️', 'Fondo', 'Detrás de todo'], ['tarjeta', '🗂️', 'Tarjetas', 'Cajas y menús'], ['texto', '📝', 'Texto', 'Letras y títulos'], ['icono', '✨', 'Íconos y botón +', 'Menú, ⋯, barra de abajo y el +'],
         ['barra', '📍', 'Barra de abajo', 'Fondo de la barra'], ['marca2', '🌈', 'Degradado', '2º color de botones y el +']];
