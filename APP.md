@@ -142,3 +142,4 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 - App: Más → 🔀 **Mis negocios** (`secNegocios`: entrar a otro, abrir el que falta). Login: si la cuenta tiene 2 negocios, pregunta «¿A dónde quieres entrar?». Registro con un correo que ya existe → «ábrelo en Más → 🔀 Mis negocios».
 - Seguridad de datos: trigger `barberias_antes_borrar` (si se borra un negocio, el dueño pasa al otro antes de la cascada). Eliminar la cuenta del dueño borra equipo y clientes de **todos** sus negocios.
 - Pruebas: prueba.sql (bloque 🏪) · navegador `g_negocios.js` (después de flujo_spa.js). El simulador (server.js) ahora responde «User already registered» como Supabase.
+- G187 (4.05 · núcleo 3.90): 🔎 buscador universal (CFX_BUSCAR) en el Inicio del equipo (equipo.js buscadorInicio, un solo nodo BUS): clientes → ficha, horas (ocupacion) → #agenda?r=, servicios; preparar = mas() para buscar el Más sin abrirlo. Prueba: SaaS/pruebas/g187.js barberia.

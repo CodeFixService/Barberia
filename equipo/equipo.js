@@ -69,6 +69,35 @@
   }
   addEventListener('hashchange', ruta);
 
+  /* ---------- G187 🔎 Buscador universal (núcleo buscar.js): pantallas, opciones del Más, clientes, horas y servicios ---------- */
+  let BUS = null;
+  function buscadorInicio(el) {
+    if (!window.CFX_BUSCAR) return;
+    if (!BUS) {
+      BUS = document.createElement('div');
+      const lista = CFX_BUSCAR.lista;
+      CFX_BUSCAR.montar(BUS, {
+        texto: 'Buscar clientes, horas, ajustes…',
+        preparar: () => { if (!$('v-mas').querySelector('.cfx-aj-w')) mas(); },  // arma el Más (escondido) para buscar sus opciones
+        abrirMenu: () => mostrar('mas'),
+        fuentes: [
+          { k: 'clientes', t: 'Clientes', ico: 'usuario', buscar: lista(async () => ((await cargarClientes(true)) || []).map((c) => ({
+            t: c.nombre || 'Cliente', d: [c.telefono, c.email].filter(Boolean).join(' · '), extra: c.telefono, ico: 'usuario', accion: () => fichaCliente(c) }))) },
+          { k: 'horas', t: 'Horas', ico: 'calendario', buscar: lista(async () => {
+            const f = C.hoy(), dd = await K.rpc('ocupacion', { p_desde: C.sumarDias(f, -7), p_hasta: C.sumarDias(f, 60) });
+            return ((dd && dd.reservas) || []).filter((r) => r.detalle && r.estado !== 'anulada' && (dueno() || r.barbero_id === yo.id))
+              .sort((a, b) => new Date(a.inicio) - new Date(b.inicio)).map((r) => ({ t: r.cliente || 'Hora', d: C.cuando(r.inicio) + ' · ' + (r.servicios || []).map((x) => x.nombre).join(' + '),
+                extra: r.cliente_tel, ico: 'calendario', ir: '#agenda?r=' + encodeURIComponent(r.id) }));
+          }) },
+          { k: 'servicios', t: 'Servicios', ico: 'tijeras', buscar: lista(async () => ((B && B.servicios) || []).map((x) => ({
+            t: x.nombre, d: [x.categoria, x.duracion ? x.duracion + ' min' : '', C.plata(x.precio)].filter(Boolean).join(' · '), ico: 'tijeras', ir: dueno() ? '#servicios' : '#agenda' }))) }
+        ]
+      });
+    }
+    const c = el.querySelector(':scope > .card');
+    if (c) c.after(BUS); else el.prepend(BUS);
+  }
+
   /* ---------- Inicio: lo urgente, lo que falta configurar, link y plan ---------- */
   async function hoy() {
     const el = $('v-hoy');
@@ -175,6 +204,7 @@
     if (!dueno()) html += '<div class="card tap" id="cMiLink"><div class="flex"><span style="font-size:28px">🔳</span><div class="grow"><b>Mi link y QR</b>' +
       '<div class="sub muted">Tus clientes te reservan directo a ti.</div></div><span>›</span></div></div><div id="cVolver"></div>';
     el.innerHTML = html;
+    buscadorInicio(el);
     el.querySelectorAll('[data-aprobar]').forEach((x) => x.onclick = (ev) => C.accion(ev.target, async () => {
       const r = P2.revision.find((y) => y.id === x.dataset.aprobar);
       await K.rpc('confirmar_hora', { p_reserva: x.dataset.aprobar }); K.despertarEnvios(); Avisos.actualizar(); hoy();

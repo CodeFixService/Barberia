@@ -934,6 +934,9 @@
       return s.abrir ? s.abrir(h.zona, k, h) : undefined;
     };
     grilla();
+    // G187 🔎 Buscador universal (buscar.js): cada menú/ajustes armado se puede buscar desde el inicio.
+    { const RB = window.CFX_BUSCAR_REG = window.CFX_BUSCAR_REG || [], i = RB.findIndex((r) => r.el === w || !r.el.isConnected); if (i >= 0) RB.splice(i, 1); RB.push({ el: w, menu: !!o.menu, L: () => L, abrir }); }
+    if (o.menu) document.dispatchEvent(new CustomEvent('cfx-buscar-menu'));
     // G116: si la barra de abajo se arma después, sus botones que no caben se suman al menú.
     if (o.menu) document.addEventListener('cfx-barra-lista', () => { if (w.isConnected) grilla(); });
     return { abrir, grilla, cerrar: cerrarHojas };
