@@ -714,4 +714,223 @@
     if (os) HTMLSelectElement.prototype.showPicker = function () { if (!abrir(this)) return os.call(this); };
   } catch (e) { /* navegador antiguo */ }
   window.CFX_ELEGIR = { abrir };
+
+  // ---------- G186 b · 🧮 CFX_CALC: calculadora en una hoja (misma de las listas y el calendario) ----------
+  // CFX_CALC.abrir({ valor, titulo, alUsar(n) }) · sin alUsar = solo calcular (botón Copiar).
+  // CFX_CALC.boton(input, { titulo, decimales }) → pone 🧮 al lado del campo; "Usar" escribe el resultado y avisa input/change.
+  // <input data-cfx-calc> lo recibe solo al cargar. Sin eval: + − × ÷ y % (a + b% = a más el b% de a, como en la caja).
+  const cs2 = d.createElement('style');
+  cs2.textContent =
+    '.cfx-calc-pan{font-size:30px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;padding:6px 4px 0;overflow-wrap:anywhere;min-height:44px}' +
+    '.cfx-calc-ex{font-size:14px;text-align:right;opacity:.6;min-height:20px;overflow-wrap:anywhere;padding:0 4px 8px}' +
+    '.cfx-calc-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.cfx-calc-k button{min-height:54px;border-radius:14px;border:1px solid var(--cfx-borde,#d0d5dd);background:transparent;font-size:21px;font-weight:700;padding:0}' +
+    '.cfx-calc-k .op{color:var(--brand,var(--marca,#2563eb));background:color-mix(in srgb,var(--brand,var(--marca,#2563eb)) 9%,transparent)}.cfx-calc-k .ig{background:var(--brand,var(--marca,#2563eb));border-color:transparent;color:var(--cfx-mas-ink,#fff)}' +
+    '.cfx-calc-k button:active{transform:scale(.96)}.cfx-calc-w{display:flex;gap:6px;align-items:stretch}.cfx-calc-w>input{flex:1;min-width:0}' +
+    '.cfx-calc-b{flex:none;width:46px;min-width:46px!important;min-height:44px;margin:0!important;padding:0!important;display:grid!important;place-items:center;border-radius:12px!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:var(--cfx-tarjeta,#fff)!important;color:var(--brand,var(--marca,#2563eb))!important;box-shadow:none!important;cursor:pointer}' +
+    '.cfx-calc-b svg{width:22px;height:22px}';
+  (d.head || d.documentElement).appendChild(cs2);
+  const fmtN = (n) => { if (!isFinite(n)) return 'Error'; const r = Math.round(n * 100) / 100; return r.toLocaleString('es-CL', { maximumFractionDigits: 2 }); };
+  const fmtEx = (s) => s.replace(/\d+(\.\d*)?/g, (m) => { const [e, dec] = m.split('.'); return (+e).toLocaleString('es-CL') + (dec != null ? ',' + dec : ''); }).replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+  // Calcula "12+3*4%": números, + - * / y % al final de un número. Devuelve NaN si está incompleto.
+  function calcular(s) {
+    const t = s.match(/\d+(?:\.\d*)?%?|[-+*/]/g) || [];
+    const sumas = []; let prod = null, opP = '*', signo = 1, base = 0, n = null;
+    const cerrar = () => { if (prod != null) { sumas.push(signo * prod); base += signo * prod; } };
+    for (const k of t) {
+      if (/[-+]/.test(k)) { if (prod == null && !sumas.length) { signo = k === '-' ? -1 : 1; continue; } cerrar(); prod = null; signo = k === '-' ? -1 : 1; opP = '*'; continue; }
+      if (/[*/]/.test(k)) { opP = k; continue; }
+      n = parseFloat(k);
+      if (k.endsWith('%')) n = prod == null && sumas.length ? base * n / 100 : n / 100;
+      prod = prod == null ? n : opP === '/' ? prod / n : prod * n;
+    }
+    cerrar();
+    return sumas.length ? sumas.reduce((a, b) => a + b, 0) : NaN;
+  }
+  function calc(o) {
+    o = o || {};
+    let ex = o.valor != null && +o.valor ? String(+o.valor) : '';
+    const IC2 = (n) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, 'solo') : '');
+    const g = hoja(o.titulo || 'Calculadora', '<div class="cfx-calc-ex" aria-live="polite"></div><div class="cfx-calc-pan"></div>' +
+      '<div class="cfx-calc-k">' + [['C', 'C', 'op'], ['%', '%', 'op'], ['⌫', 'b', 'op'], ['÷', '/', 'op'], ['7'], ['8'], ['9'], ['×', '*', 'op'], ['4'], ['5'], ['6'], ['−', '-', 'op'], ['1'], ['2'], ['3'], ['+', '+', 'op'], ['00'], ['0'], [',', '.'], ['=', '=', 'ig']]
+        .map((k) => '<button type="button" data-k="' + (k[1] || k[0]) + '" class="' + (k[2] || '') + '" aria-label="' + ({ b: 'Borrar', C: 'Limpiar', '/': 'Dividir', '*': 'Multiplicar', '-': 'Restar', '+': 'Sumar', '=': 'Igual' }[k[1]] || k[0]) + '">' + k[0] + '</button>').join('') + '</div>' +
+      '<div class="cfx-el-pie"><button type="button" data-x>Cerrar</button><button type="button" class="si" data-usar>' + (o.alUsar ? 'Usar' : 'Copiar') + '</button></div>');
+    const pan = g.querySelector('.cfx-calc-pan'), exE = g.querySelector('.cfx-calc-ex');
+    const pintar = () => { const r = calcular(ex); exE.textContent = fmtEx(ex); pan.textContent = ex ? (isNaN(r) ? '…' : '= ' + fmtN(r)) : '0'; };
+    const tecla = (k) => {
+      const ult = ex.slice(-1), esOp = (c) => /[-+*/]/.test(c);
+      if (k === 'C') ex = '';
+      else if (k === 'b') ex = ex.slice(0, -1);
+      else if (k === '=') { const r = calcular(ex); if (!isNaN(r) && isFinite(r)) ex = String(Math.round(r * 100) / 100); }
+      else if (esOp(k)) { if (!ex && k !== '-') return; ex = esOp(ult) ? ex.slice(0, -1) + k : ex + k; }
+      else if (k === '%') { if (/\d$/.test(ex)) ex += '%'; }
+      else if (k === '.') { const seg = ex.split(/[-+*/]/).pop(); if (!/[.%]/.test(seg)) ex += (/\d$/.test(ex) ? '' : '0') + '.'; }
+      else { if (ult === '%') ex += '*'; ex += k; }
+      if (ex.length > 60) ex = ex.slice(0, 60);
+      if (navigator.vibrate) try { navigator.vibrate(6); } catch (e) { /* sin vibración */ }
+      pintar();
+    };
+    g.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-k],[data-usar]'); if (!b) return;
+      if (b.dataset.k) return tecla(b.dataset.k);
+      const r = calcular(ex); if (isNaN(r) || !isFinite(r)) return;
+      const n = Math.round(r * 100) / 100;
+      if (o.alUsar) { g.close(); o.alUsar(n); }
+      else if (navigator.clipboard) navigator.clipboard.writeText(String(n)).then(() => window.CFX_AVISO && window.CFX_AVISO('Copiado: ' + fmtN(n)), () => {});
+    });
+    g.addEventListener('keydown', (ev) => {
+      const m = { Enter: '=', Backspace: 'b', Escape: null, Delete: 'C', ',': '.', x: '*', X: '*' }; let k = ev.key in m ? m[ev.key] : ev.key;
+      if (k == null) return;
+      if (/^[\d.%+\-*/=Cb]$/.test(k) || k === '00') { ev.preventDefault(); tecla(k); }
+    });
+    pintar();
+    return g;
+  }
+  const leerNum = (v) => { v = String(v || '').replace(/[^\d,.-]/g, ''); if (/,/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); return parseFloat(v) || 0; };
+  function boton(inp, o) {
+    if (!inp || inp.dataset.cfxCalcOk) return null;
+    o = o || {}; inp.dataset.cfxCalcOk = '1';
+    const w = d.createElement('span'); w.className = 'cfx-calc-w'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const b = d.createElement('button'); b.type = 'button'; b.className = 'cfx-calc-b'; b.setAttribute('aria-label', 'Calculadora'); b.title = 'Calculadora';
+    b.innerHTML = window.CodeFixIconos ? window.CodeFixIconos.ic('calculadora', 'solo') : '🧮';
+    w.appendChild(b);
+    b.onclick = () => calc({ valor: leerNum(inp.value), titulo: o.titulo || titulo(inp), alUsar: (n) => {
+      inp.value = o.decimales ? String(n).replace('.', ',') : String(Math.round(n));
+      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); } });
+    return b;
+  }
+  const solos = () => d.querySelectorAll('input[data-cfx-calc]').forEach((i) => boton(i));
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', solos); else solos();
+  window.CFX_CALC = { abrir: calc, boton, calcular };
+})();
+
+/* G186 a · 🗄️ CFX_CAJON: listas largas SIEMPRE en un cajón (nunca todo hacia abajo en la pantalla).
+   Cerrado = un botón "Servicios · 2 elegidos ▾". Abierto = buscador (si hay más de 6) + categorías plegables → sus elementos.
+   CFX_CAJON.montar(cont, {
+     titulo: 'Servicios', ico: 'tijera',             // nombre del ícono (iconos.js) o emoji
+     items: [{ id, t, sub?, precio?, cat?, img? }],  // o función que los devuelve (se lee al pintar)
+     multi: true,                                    // casillas (varios). false = elegir uno y se cierra
+     elegidos: [ids], alCambiar(ids, item),          // multi / uno
+     sumar: true, alTocar(id, item), cuenta(id)→n,   // en vez de casillas: cada toque agrega (Caja); cuenta = número al lado
+     max: 0, buscar: 'Buscar…', abierto: false, antes: html (botones arriba de la lista), vacio: 'Sin elementos',
+     resumen(elegidos, items) → texto chico del botón cerrado
+   }) → { pintar(), abrir(), cerrar(), elegidos(), poner(ids) }. Las categorías se ven si hay 2 o más; buscar muestra todo junto. */
+(function () {
+  'use strict';
+  if (window.CFX_CAJON) return;
+  const d = document;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sinT = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const ic = (n, c) => (!n ? '' : /^[a-z-]+$/.test(n) && window.CodeFixIconos ? window.CodeFixIconos.ic(n, c || 'solo') : '<span aria-hidden="true">' + esc(n) + '</span>');
+  const css = d.createElement('style');
+  const M = 'var(--brand,var(--marca,#2563eb))';
+  css.textContent =
+    '.cj{margin:4px 0 10px;border:1.5px solid var(--cfx-borde,#dce3ea);border-radius:16px;background:var(--cfx-tarjeta,#fff);overflow:hidden}.cj.abierto{border-color:' + M + '}' +
+    '.cj button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;box-shadow:none!important}' +
+    '.cj-btn{display:flex!important;align-items:center;gap:12px;width:100%;min-height:58px;margin:0!important;padding:8px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;text-align:left;cursor:pointer}' +
+    '.cj-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:color-mix(in srgb,' + M + ' 12%,transparent);color:' + M + '}.cj-ico svg{width:22px;height:22px}' +
+    '.cj-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.cj-txt b{font-size:16px}.cj-txt small{font-size:13px;color:var(--cfx-texto-2,#6b7280);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.cj-n{flex:none;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:' + M + ';color:var(--cfx-mas-ink,#fff);font-size:13px;font-weight:800;display:inline-grid;place-items:center}.cj-n[hidden]{display:none}' +
+    '.cj-fl{flex:none;width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin:0 6px 4px;opacity:.7;transition:transform .15s}' +
+    '.cj.abierto>.cj-btn .cj-fl{transform:rotate(-135deg);margin-bottom:-4px}' +
+    '.cj-pan{border-top:1px solid var(--cfx-borde,#dce3ea)}.cj-pan[hidden]{display:none}' +
+    '.cj-bus{padding:10px 12px 4px}.cj-bus input{width:100%;box-sizing:border-box;min-height:44px;margin:0!important;padding:8px 12px!important;border-radius:12px!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:var(--cfx-campo,#f7f9fb)!important;color:inherit;font:inherit}' +
+    '.cj-antes{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px 2px}.cj-antes:empty{display:none}' +
+    '.cj-cuerpo{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:4px 0}' +
+    '.cj-cat{display:flex!important;align-items:center;gap:10px;width:100%;min-height:50px;margin:0!important;padding:6px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;text-align:left;cursor:pointer;font-weight:700!important}' +
+    '.cj-cat+.cj-cat,.cj-grupo+.cj-cat{border-top:1px solid color-mix(in srgb,var(--cfx-borde,#dce3ea) 70%,transparent)!important}' +
+    '.cj-cat span:first-child{flex:1;min-width:0}.cj-cat small{font-weight:600;color:var(--cfx-texto-2,#6b7280)}.cj-cat .cj-fl{width:8px;height:8px;transform:rotate(-45deg)}.cj-cat[aria-expanded=true] .cj-fl{transform:rotate(45deg)}' +
+    '.cj-grupo{padding:0 0 6px;background:color-mix(in srgb,var(--cfx-texto,#111827) 3%,transparent)}' +
+    '.cj-op{display:flex!important;align-items:center;gap:10px;width:100%;min-height:50px;margin:0!important;padding:6px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;text-align:left;cursor:pointer}' +
+    '.cj-op:disabled{opacity:.45;cursor:default}.cj-op.on{background:color-mix(in srgb,' + M + ' 11%,transparent)!important}' +
+    '.cj-ch{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--cfx-borde,#c3cbd5);display:grid;place-items:center;color:transparent}.cj-uno .cj-ch{border-radius:50%}' +
+    '.cj-op.on .cj-ch{background:' + M + ';border-color:transparent;color:var(--cfx-mas-ink,#fff)}.cj-ch svg{width:16px;height:16px}' +
+    '.cj-mas{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;color:' + M + ';border:2px solid color-mix(in srgb,' + M + ' 45%,transparent)}.cj-op.on .cj-mas{background:' + M + ';color:var(--cfx-mas-ink,#fff);border-color:transparent;font-size:14px}' +
+    '.cj-img{flex:none;width:36px;height:36px;border-radius:9px;object-fit:cover;background:color-mix(in srgb,var(--cfx-texto,#111827) 8%,transparent)}' +
+    '.cj-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.cj-t b{font-size:15px;font-weight:600;overflow-wrap:anywhere}.cj-t small{font-size:12.5px;color:var(--cfx-texto-2,#6b7280)}' +
+    '.cj-p{flex:none;font-weight:800;font-variant-numeric:tabular-nums;font-size:14.5px}' +
+    '.cj-pie{display:flex;align-items:center;gap:10px;padding:8px 12px 12px;border-top:1px solid var(--cfx-borde,#dce3ea)}.cj-pie small{flex:1;min-width:0;color:var(--cfx-texto-2,#6b7280)}' +
+    '.cj-pie button{min-height:44px;margin:0!important;padding:0 22px!important;border-radius:12px!important;border:0!important;background:' + M + '!important;color:var(--cfx-mas-ink,#fff)!important;font-weight:800!important;cursor:pointer}' +
+    '.cj-vacio{padding:16px;text-align:center;color:var(--cfx-texto-2,#6b7280);font-size:14px}';
+  (d.head || d.documentElement).appendChild(css);
+  const CHK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  function montar(cont, o) {
+    o = Object.assign({ multi: true, titulo: 'Elegir', vacio: 'No hay elementos' }, o || {});
+    const sel = new Set((o.elegidos || []).map(String));
+    const abiertas = new Set(); let abierto = !!o.abierto, q = '';
+    const items = () => ((typeof o.items === 'function' ? o.items() : o.items) || []).map((x) => Object.assign({}, x, { id: String(x.id) }));
+    const cuenta = (id) => (o.sumar ? (o.cuenta ? +o.cuenta(id) || 0 : 0) : sel.has(id) ? 1 : 0);
+    cont.innerHTML = '<div class="cj' + (o.multi && !o.sumar ? '' : ' cj-uno') + '"><button type="button" class="cj-btn" aria-expanded="false"><span class="cj-ico">' + (ic(o.ico) || '☰') + '</span>' +
+      '<span class="cj-txt"><b>' + esc(o.titulo) + '</b><small></small></span><span class="cj-n" hidden></span><span class="cj-fl" aria-hidden="true"></span></button>' +
+      '<div class="cj-pan" hidden><div class="cj-bus" hidden><input type="search" autocomplete="off" aria-label="Buscar en ' + esc(o.titulo) + '" placeholder="' + esc(o.buscar || 'Buscar…') + '" data-sin-voz></div>' +
+      '<div class="cj-antes">' + (o.antes || '') + '</div><div class="cj-cuerpo" role="listbox"' + (o.multi && !o.sumar ? ' aria-multiselectable="true"' : '') + '></div>' +
+      '<div class="cj-pie"><small></small><button type="button" data-cj-listo>Listo</button></div></div></div>';
+    const R = cont.firstChild, btn = R.querySelector('.cj-btn'), pan = R.querySelector('.cj-pan'), cuerpo = R.querySelector('.cj-cuerpo'), inp = R.querySelector('.cj-bus input');
+    if (!o.multi && !o.sumar) R.querySelector('.cj-pie').hidden = true;
+    const fila = (x, conCat) => {
+      const n = cuenta(x.id), on = n > 0, lleno = o.multi && !o.sumar && o.max && !on && sel.size >= o.max;
+      return '<button type="button" class="cj-op' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" data-cj-id="' + esc(x.id) + '"' + (lleno || x.off ? ' disabled' : '') + '>' +
+        (o.sumar ? '<span class="cj-mas" aria-hidden="true">' + (n ? n : '+') + '</span>' : '<span class="cj-ch">' + CHK + '</span>') +
+        (x.img ? '<img class="cj-img" alt="" loading="lazy" src="' + esc(x.img) + '">' : '') +
+        '<span class="cj-t"><b>' + esc(x.t) + '</b>' + (x.sub || (conCat && x.cat) ? '<small>' + esc([conCat ? x.cat : '', x.sub].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>' +
+        (x.precio != null && x.precio !== '' ? '<span class="cj-p">' + esc(x.precio) + '</span>' : '') + '</button>';
+    };
+    function resumen(L) {
+      const els = L.filter((x) => cuenta(x.id) > 0);
+      if (o.resumen) return o.resumen(els, L);
+      if (!els.length) return L.length ? 'Toca para ' + (o.sumar ? 'ver' : 'elegir') + ' (' + L.length + ')' : o.vacio;
+      return els.map((x) => x.t).join(', ');
+    }
+    function pintar() {
+      const L = items(), st = cuerpo.scrollTop;
+      const nSel = o.sumar ? L.reduce((a, x) => a + cuenta(x.id), 0) : L.filter((x) => sel.has(x.id)).length;
+      R.classList.toggle('abierto', abierto); btn.setAttribute('aria-expanded', abierto); pan.hidden = !abierto;
+      btn.querySelector('small').textContent = resumen(L);
+      const nn = btn.querySelector('.cj-n'); nn.hidden = !nSel; nn.textContent = nSel;
+      R.querySelector('.cj-pie small').textContent = o.sumar ? '' : nSel ? nSel + (nSel === 1 ? ' elegido' : ' elegidos') + (o.max ? ' de ' + o.max : '') : 'Puedes elegir varios';
+      R.querySelector('.cj-bus').hidden = L.length <= 6 && !q;
+      if (!abierto) return;
+      const t = sinT(q.trim());
+      if (t) {
+        const F = L.filter((x) => sinT(x.t + ' ' + (x.sub || '') + ' ' + (x.cat || '')).includes(t));
+        cuerpo.innerHTML = F.length ? F.map((x) => fila(x, true)).join('') : '<p class="cj-vacio">Nada coincide con "' + esc(q.trim()) + '"</p>';
+      } else {
+        const cats = [...new Set(L.map((x) => x.cat || ''))];
+        if (cats.length < 2) cuerpo.innerHTML = L.length ? L.map((x) => fila(x)).join('') : '<p class="cj-vacio">' + esc(o.vacio) + '</p>';
+        else {
+          cats.sort((a, b) => (!a) - (!b) || a.localeCompare(b, 'es'));
+          cuerpo.innerHTML = cats.map((c) => {
+            const G = L.filter((x) => (x.cat || '') === c), ab = abiertas.has(c), k = G.reduce((a, x) => a + cuenta(x.id), 0);
+            return '<button type="button" class="cj-cat" data-cj-cat="' + esc(c) + '" aria-expanded="' + ab + '"><span>' + esc(c || 'Otros') + ' <small>(' + G.length + ')</small></span>' +
+              (k ? '<span class="cj-n">' + k + '</span>' : '') + '<span class="cj-fl" aria-hidden="true"></span></button>' +
+              (ab ? '<div class="cj-grupo">' + G.map((x) => fila(x)).join('') + '</div>' : '');
+          }).join('');
+        }
+      }
+      cuerpo.scrollTop = st;
+    }
+    const avisar = (x) => o.alCambiar && o.alCambiar([...sel], x);
+    R.addEventListener('click', (ev) => {
+      if (ev.target.closest('.cj-btn')) { abierto = !abierto; if (!abierto) { q = ''; inp.value = ''; } return pintar(); }
+      if (ev.target.closest('[data-cj-listo]')) { abierto = false; q = ''; inp.value = ''; pintar(); return btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      const c = ev.target.closest('[data-cj-cat]');
+      if (c) { const k = c.dataset.cjCat; if (abiertas.has(k)) abiertas.delete(k); else abiertas.add(k); return pintar(); }
+      const b = ev.target.closest('[data-cj-id]'); if (!b || b.disabled) return;
+      const id = b.dataset.cjId, x = items().find((y) => y.id === id);
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* sin vibración */ }
+      if (o.sumar) { if (o.alTocar) o.alTocar(id, x); return pintar(); }
+      if (!o.multi) { sel.clear(); sel.add(id); abierto = false; pintar(); return avisar(x); }
+      if (sel.has(id)) sel.delete(id); else sel.add(id);
+      pintar(); avisar(x);
+    });
+    inp.addEventListener('input', () => { q = inp.value; pintar(); });
+    pintar();
+    return {
+      pintar, elegidos: () => [...sel],
+      poner(ids) { sel.clear(); (ids || []).forEach((i) => sel.add(String(i))); pintar(); },
+      abrir() { abierto = true; pintar(); }, cerrar() { abierto = false; pintar(); },
+      raiz: R
+    };
+  }
+  window.CFX_CAJON = { montar };
 })();
