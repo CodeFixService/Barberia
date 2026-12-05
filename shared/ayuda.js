@@ -1316,7 +1316,8 @@
   const PRIV = {
     orbita: 'Cada tienda es responsable de los datos de sus clientes (pedidos, despacho, contacto) y CodeFix los trata por encargo de ella, solo para que la tienda funcione.',
     barberia: 'Cada barbería es responsable de los datos de sus clientes (reservas, contacto, historial) y CodeFix los trata por encargo de ella, solo para que la agenda funcione.',
-    taller: 'Cada taller es responsable de los datos de sus clientes (reservas, bicicletas, presupuestos) y CodeFix los trata por encargo de él, solo para que el taller funcione.',
+    taller: 'Cada taller es responsable de los datos de sus clientes (reservas, bicicletas, presupuestos) y CodeFix los trata por encargo de él, solo para que el taller funcione. ' +
+      'Rastreo de bici robada: solo si el dueño reporta su bici como robada, quien escanea el QR del cuadro puede compartir su ubicación, y solo si toca el botón y su teléfono lo permite (nunca sin su permiso). Al compartirla se le envía al dueño de esa bici y a su taller, solo para recuperarla; no se guarda su nombre ni su teléfono, y la ubicación se borra a los 30 días.',
     billetera: 'Cada negocio es responsable de los datos de sus clientes (saldos, abonos, contacto) y CodeFix los trata por encargo de él. El cliente puede pedir al negocio, o a nosotros, corregir un saldo mal anotado.',
     estaciona: 'Para verificar identidad pedimos foto de la cédula y una selfie: son datos sensibles (biométricos) y solo se usan con tu consentimiento expreso, para esa revisión, y se borran apenas se revisan. Tu RUT, documento, correo y teléfono nunca se muestran a otros usuarios; la dirección exacta solo la ve quien tiene un arriendo aceptado.',
     mando: 'Lo que anotas (tareas, metas, ideas, diario) es privado: solo tú lo ves. No lo usamos para nada más que mostrártelo.',
