@@ -49,6 +49,8 @@
     C.aplicarColor(color || base);
     try { localStorage.setItem('barb:color', JSON.stringify(color || base).slice(1, -1)); } catch (e) { /* lleno */ }
     if (b) recordarBarberia({ codigo: b.codigo, nombre: b.nombre, logo: b.logo, whatsapp: b.whatsapp, color: b.premium ? b.color : null, rubro: b.rubro });
+    // 🌿 Login sin pestañas: este celular recuerda el rubro de cada correo que entró (solo aquí, nunca se pregunta al servidor).
+    if (a && a.email && b && b.rubro) { const m = C.leer('correos', {}) || {}; const k = String(a.email).toLowerCase(); if (m[k] !== b.rubro) { m[k] = b.rubro; C.guardar('correos', m); } }
   }
 
   // Todos los colores y el personalizado: cliente Premium, equipo de barbería Premium o el admin.
@@ -314,16 +316,19 @@
       options: { data: { rol: 'cliente', barberia: d.codigo, nombre: d.nombre, telefono: d.telefono } } });
     if (error) {
       const m = amigable(error);
-      if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
+      if (/registered|already/i.test(m)) throw new Error(yaTiene(d));
       if (/signups not allowed|Signups not allowed/i.test(m)) throw new Error(global.Cuenta.t('El_negocio') + ' aún no habilita las cuentas nuevas. Puedes reservar sin cuenta.');
       if (/Database error/i.test(m)) throw new Error('No se pudo crear la cuenta. Revisa tu nombre y WhatsApp, o reserva sin cuenta.');
       throw new Error(m);
     }
+    if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error(yaTiene(d));  // correo ya registrado (Supabase no lo dice)
     if (!data.session) return { confirmar: true };
     return { cuenta: await refrescar() };
   }
 
   // v2.1: crear una barbería desde el link o QR de registro (el servidor la crea con sus días de regalo).
+  // 🔀 Mismo correo para barbería y spa: el segundo negocio se abre desde la cuenta que ya existe.
+  const yaTiene = (d) => 'Ese correo ya tiene cuenta. Entra con tu clave y abre tu ' + (d.rubro === 'spa' ? 'spa' : 'barbería') + ' en Más → 🔀 Mis negocios (mismo correo, mismo plan).';
   async function registrarBarberia(d) {
     if (!sb) throw new Error('Falta configurar el servidor');
     if (String(d.clave || '').length < 6) throw new Error('La clave debe tener al menos 6 caracteres');
@@ -331,7 +336,7 @@
       options: { data: { rol: 'barberia', barberia: d.barberia, nombre: d.nombre, telefono: d.telefono, ref: d.ref || '', rubro: d.rubro === 'spa' ? 'spa' : 'barberia' } } });
     if (error) {
       const m = amigable(error);
-      if (/registered|already/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Entra con tu clave.');
+      if (/registered|already/i.test(m)) throw new Error(yaTiene(d));
       if (/signups not allowed/i.test(m)) throw new Error('El registro aún no está habilitado. Escríbele a CodeFix.');
       if (/Database error/i.test(m)) throw new Error('No se pudo crear ' + global.Cuenta.t('el_negocio') + '. Revisa los datos o intenta más tarde (el registro puede estar cerrado).');
       throw new Error(m);

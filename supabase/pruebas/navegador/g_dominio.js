@@ -77,7 +77,7 @@ async function cerrarHojas(p) { for (let i = 0; i < 4; i++) { const c = await p.
     ok(man.json.start_url === PROPIO && man.json.icons.every((i) => i.src.startsWith(PROPIO)), 'manifest con direcciones del dominio propio');
     await foto(c, 'b-dominio-propio');
     await c.goto(PROPIO); await c.waitForSelector('#cEntrar:not(.hidden)', { timeout: 15000 }); await esperar(500);
-    ok(await c.isHidden('#lgRubro'), 'login del dominio propio: sin pestañas Barbería | Spa');
+    ok(await c.evaluate(() => /reserva-spa\.svg/.test(getComputedStyle(document.getElementById('lgLogo')).backgroundImage)), 'login del dominio propio: ícono del spa');
     ok((await c.textContent('#lgNombre')).includes('Spa Armonía'), 'login con el nombre de la tienda');
     ok((await c.title()).startsWith('Spa Armonía'), 'título del login con el nombre de la tienda');
     ok(!(await texto(c)).includes('otras apps de CodeFix'), 'login del dominio propio: sin la franja «otras apps» de CodeFix');
@@ -86,7 +86,7 @@ async function cerrarHojas(p) { for (let i = 0; i < 4; i++) { const c = await p.
     // 3) Host desconocido: CodeFix.cl y las pestañas de siempre
     const o = await nuevaPagina(browser, 'otro');
     await o.goto(OTRO); await o.waitForSelector('#cEntrar:not(.hidden)', { timeout: 15000 }); await esperar(800);
-    ok(await o.isVisible('#lgRubro'), 'host desconocido: login con pestañas');
+    ok(await o.evaluate(() => document.documentElement.dataset.marca === 'neutra'), 'host desconocido: login con marca neutra');
     ok((await marca(o)).includes('CodeFix.cl') || !(await o.$('footer.marca')), 'host desconocido: marca CodeFix.cl');
     const mo = await o.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]'); return (await (await fetch(l.href)).json()).short_name; });
     ok(mo === 'CodeFix.cl', 'host desconocido: el manifest dice CodeFix.cl');

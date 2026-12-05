@@ -8,7 +8,7 @@
     location.replace(cfg.SITIO + location.pathname.replace(/^\/Barberia\//i, '') + location.search + location.hash);
   }
   const ZONA = cfg.ZONA || 'America/Santiago';
-  const VERSION = '4.01';
+  const VERSION = '4.04';
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -269,17 +269,36 @@
     titulo();
     const tt = document.querySelector('title');
     if (tt && !tt.dataset.tienda && global.MutationObserver) { tt.dataset.tienda = '1'; new MutationObserver(titulo).observe(tt, { childList: true, characterData: true, subtree: true }); }
+    aplicarIcono();
+  }
+  // Ícono según el rubro (barbería / spa; neutro = CodeFix.cl): favicon, ícono de iPhone y manifest (app instalada).
+  // El manifest se rehace como blob solo si cambia algo; nombre = tienda del dominio o el del manifest base (CodeFix.cl).
+  let iconoHecho = '';
+  function aplicarIcono() {
+    const html = document.documentElement;
+    const r = html && html.getAttribute('data-marca') === 'neutra' ? '' : String((global.Rubro && global.Rubro.rubro) || '');
+    const sufijo = r === 'spa' || r === 'barberia' ? '-' + r : '';
+    const t = tienda();
+    const clave = sufijo + '|' + ((t && t.nombre) || '');
+    if (clave === iconoHecho || !document.head) return;
+    iconoHecho = clave;
+    const base = raiz();
+    document.querySelectorAll('link[rel="icon"][type="image/svg+xml"]').forEach((l) => { l.href = base + 'icons/reserva' + sufijo + '.svg'; });
+    document.querySelectorAll('link[rel="apple-touch-icon"], link[rel="icon"]:not([type])').forEach((l) => { l.href = base + 'icons/icon' + sufijo + '-192.png'; });
     const l = document.querySelector('link[rel="manifest"]');
-    if (!l || l.dataset.tienda === t.nombre || !global.fetch) return;
-    l.dataset.tienda = t.nombre;
-    const base = l.getAttribute('href');
-    fetch(new URL(base, location.href).href).then((r) => r.json()).then((m) => {
-      const abs = (u) => new URL(u || './', new URL(base, location.href)).href;
-      m.name = t.nombre + ' · Reserva tu hora';
-      m.short_name = String(t.nombre).slice(0, 24);
-      m.description = 'Reserva tu hora en ' + t.nombre + ': servicios, precios, calendario y abono.';
+    if (!l || !global.fetch) return;
+    if (!l.dataset.base) l.dataset.base = new URL(l.getAttribute('href'), location.href).href;
+    const url = l.dataset.base;
+    fetch(url).then((x) => x.json()).then((m) => {
+      if (iconoHecho !== clave) return;  // cambió mientras cargaba
+      const abs = (u) => new URL(u || './', url).href;
+      if (t && t.nombre) {
+        m.name = t.nombre + ' · Reserva tu hora';
+        m.short_name = String(t.nombre).slice(0, 24);
+        m.description = 'Reserva tu hora en ' + t.nombre + ': servicios, precios, calendario y abono.';
+      }
       m.start_url = abs(m.start_url); m.scope = abs(m.scope); m.id = m.start_url;
-      m.icons = (m.icons || []).map((i) => Object.assign({}, i, { src: abs(i.src) }));
+      m.icons = (m.icons || []).map((i) => Object.assign({}, i, { src: abs(sufijo ? i.src.replace(/icons\/icon-/, 'icons/icon' + sufijo + '-').replace(/icons\/reserva\.svg/, 'icons/reserva' + sufijo + '.svg') : i.src) }));
       (m.related_applications || []).forEach((x) => { if (x.url) x.url = abs(x.url); });
       l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
     }).catch(() => {});
@@ -336,6 +355,6 @@
     $, esc, plata, pad, toast, errorTxt, partes, fechaDe, horaDe, minutosDe, hoy, sumarDias, dow, instante, aMin, aHHMM,
     DIAS, DIAS_LARGO, MESES, diaCorto, fechaLarga, cuando, hace, conexion, relativoDia, hoja, confirmar, pedir, accion, wa, numeroWsp,
     imagen, elegirImagen, fondo, esFoto, avatar, COLORES, COLORES_LIBRES, EMOJIS, EMOJIS_LIBRES, aplicarColor, aplicarTema, tinta,
-    registrarSW, raiz, marca, hostPropio, tienda, marcaNombre, aplicarTienda, copiar, guardar, leer, ics, googleCal, qr, version: VERSION, ZONA
+    registrarSW, raiz, marca, hostPropio, tienda, marcaNombre, aplicarTienda, aplicarIcono, copiar, guardar, leer, ics, googleCal, qr, version: VERSION, ZONA
   };
 })(window);

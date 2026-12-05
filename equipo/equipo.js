@@ -62,7 +62,7 @@
     if (v === 'agenda' && q.get('r')) { mostrar('agenda'); abrirReserva(q.get('r'), true); return; }
     if (v === 'chat' && q.get('con')) { mostrar('chat'); Chat.abrir(q.get('con')); return; }
     if (v === 'avisos') { Avisos.abrir(); return; }
-    if (['misredes', 'portafolio', 'redes', 'productos', 'giftcards', 'membresias', 'plan', 'perfil', 'equipo', 'servicios', 'ajustes', 'estadisticas', 'ofertas', 'caja', 'links', 'horario', 'negocio', 'calificaciones', 'enlace', 'tiempos', 'resumen', 'volver', 'invitar', 'milink', 'respaldo', 'modulos', 'promos', 'recurrentes'].includes(v)) {
+    if (['misredes', 'portafolio', 'redes', 'productos', 'giftcards', 'membresias', 'plan', 'perfil', 'equipo', 'servicios', 'ajustes', 'estadisticas', 'ofertas', 'caja', 'links', 'horario', 'negocio', 'calificaciones', 'enlace', 'tiempos', 'resumen', 'volver', 'invitar', 'milink', 'respaldo', 'modulos', 'promos', 'recurrentes', 'negocios'].includes(v)) {
       mostrar('mas'); abrirSeccion(v === 'ajustes' ? 'negocio' : v); return;
     }
     mostrar(VISTAS[v] ? v : 'hoy');
@@ -736,6 +736,7 @@
     const el = $('v-mas');
     const items = dueno() ? [
       ['negocio', '🏪', 'Perfil ' + K.t('del_negocio'), 'Logo, datos, colores'],
+      ['negocios', '🔀', 'Mis negocios', (yo.negocios || []).length > 1 ? 'Cambia entre tu barbería y tu spa' : 'Abre también tu ' + (K.rubro === 'spa' ? 'barbería' : 'spa') + ' con este correo'],
       ...(window.CodeFixVitrina && CodeFixVitrina.redes ? [['misredes', '📱', 'Mis redes', 'Instagram, TikTok… con ícono en tu link']] : []),  // G141 a (núcleo)
       ['horario', '🕐', 'Horario', 'Lunes a domingo y bloqueos'],
       ['tiempos', '⏱️', 'Mis tiempos', 'Cuánto dura cada ' + K.t('corte') + ' y tu descanso'],
@@ -780,7 +781,7 @@
     // Menú Más común del núcleo (CFX_MENU): lista por grupos; cada sección se abre en una hoja desde abajo (seccion()).
     // Mi cuenta (perfil) y Soporte ya vienen en el menú común (Configuración y Cuenta y ayuda).
     // G168 · #4: grupos claros (nada cae en "Tu trabajo", que es del barbero) y en orden: barbería → ventas → vender más → plan → configuración.
-    const G = dueno() ? { negocio: K.t('Tu_negocio'), misredes: K.t('Tu_negocio'), horario: K.t('Tu_negocio'), tiempos: K.t('Tu_negocio'), servicios: K.t('Tu_negocio'), equipo: K.t('Tu_negocio'),
+    const G = dueno() ? { negocio: K.t('Tu_negocio'), negocios: K.t('Tu_negocio'), misredes: K.t('Tu_negocio'), horario: K.t('Tu_negocio'), tiempos: K.t('Tu_negocio'), servicios: K.t('Tu_negocio'), equipo: K.t('Tu_negocio'),
       enlace: K.t('Tu_negocio'), portafolio: K.t('Tu_negocio'),
       caja: 'Ventas y clientes', boleta: 'Ventas y clientes', links: 'Ventas y clientes', productos: 'Ventas y clientes', giftcards: 'Ventas y clientes', membresias: 'Ventas y clientes',
       recurrentes: 'Ventas y clientes', estadisticas: 'Ventas y clientes', resumen: 'Ventas y clientes', volver: 'Ventas y clientes', calificaciones: 'Ventas y clientes',
@@ -830,11 +831,11 @@
     if (s === 'soporte') { if (window.CFX_AYUDA) window.CFX_AYUDA.chat(); return; }  // chat común de soporte (llega al Centro de Mando)
     if (s === 'clientes') { mostrar('clientes'); return; }
     if (s === 'verificar') { CFX_VERIFICAR.abrir({ rpc: K.rpc }); return; }
-    const soloDueno = ['negocio', 'horario', 'servicios', 'links', 'ofertas', 'equipo', 'calificaciones', 'enlace', 'plan', 'modulos', 'resumen', 'invitar', 'respaldo', 'redes', 'boleta', 'promos', 'recurrentes'];
+    const soloDueno = ['negocio', 'negocios', 'horario', 'servicios', 'links', 'ofertas', 'equipo', 'calificaciones', 'enlace', 'plan', 'modulos', 'resumen', 'invitar', 'respaldo', 'redes', 'boleta', 'promos', 'recurrentes'];
     if (!dueno() && soloDueno.includes(s)) { mas(); return; }
     if (MOD53[s] && !tiene(MOD53[s][0])) { P.upsell(MOD53[s][1], MOD53[s][0]); return; }
     if (vistaActual !== 'mas') { vistaActual = 'mas'; document.querySelectorAll('.view').forEach((x) => x.classList.toggle('on', x.id === 'v-mas')); document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === 'mas')); mas(); }
-    const F = { equipo: secEquipo, servicios: secServicios, ofertas: secOfertas, estadisticas: secEstadisticas, negocio: secNegocio, horario: secHorario, links: secLinks,
+    const F = { equipo: secEquipo, servicios: secServicios, ofertas: secOfertas, estadisticas: secEstadisticas, negocio: secNegocio, negocios: secNegocios, horario: secHorario, links: secLinks,
       respaldo: secRespaldo, modulos: secModulos, caja, boleta: secBoleta, tiempos: secTiempos, calificaciones: secCalificaciones, enlace: enlaceClientes, resumen: secResumen, volver: secVolver, invitar: secInvitar,
       misredes: () => CodeFixVitrina.redes.editor(seccion('📱 Mis redes'), { rpc: K.rpc }),  // G141 a (núcleo)
       portafolio: secPortafolio, redes: secRedes, productos: secProductos, giftcards: secGiftcards, membresias: secMembresias,
@@ -1671,6 +1672,26 @@
     $('bGuardarAf').onclick = (ev) => C.accion(ev.target, async () => {
       yo = await K.rpc('guardar_barberia', { p: { antifalta_abono: $('afAbono').value, antifalta_faltas: $('afFaltas').value } });
     }, '✅ Anti-falta guardado');
+  }
+
+  /* ----- 🔀 Mis negocios: un correo, una barbería y un spa (plan, módulos y Mercado Pago/Flow compartidos). ----- */
+  async function secNegocios() {
+    const z = seccion('🔀 Mis negocios');
+    yo = await K.refrescar() || yo;
+    const lista = yo.negocios || [];
+    const falta = ['barberia', 'spa'].find((r) => !lista.some((n) => n.rubro === r));
+    const em = (r) => (r === 'spa' ? '🌿' : '💈');
+    z.innerHTML = '<div class="card"><h2>🔀 Tus negocios</h2><p class="muted chico" style="margin-top:-6px">Entras con el mismo correo y clave a todos. ' +
+      'Tu plan, tus módulos y tu Mercado Pago o Flow sirven para todos; servicios, agenda, caja, equipo y clientes van por separado.</p>' +
+      '<ul class="list">' + lista.map((n) => '<li><span class="grow">' + em(n.rubro) + ' <b>' + esc(n.nombre) + '</b>' + (n.activo ? ' <span class="pill">aquí estás</span>' : '') + '</span>' +
+        (n.activo ? '' : '<button class="small" data-ir="' + n.id + '">Entrar</button>') + '</li>').join('') + '</ul></div>' +
+      (falta ? '<div class="card"><h2>' + em(falta) + ' Abre tu ' + (falta === 'spa' ? 'spa' : 'barbería') + '</h2>' +
+        '<p class="muted chico" style="margin-top:-6px">Con este mismo correo. Parte con los servicios de fábrica ' + (falta === 'spa' ? 'de spa' : 'de barbería') + ' y tu mismo plan.</p>' +
+        '<label for="ngNom">Nombre ' + (falta === 'spa' ? 'del spa' : 'de la barbería') + '</label><input id="ngNom" maxlength="80" placeholder="' + (falta === 'spa' ? 'Ej: Spa Armonía' : 'Ej: Barbería El Filo') + '">' +
+        '<div class="btns"><button class="full" id="bNgCrear">' + em(falta) + ' Crear ' + (falta === 'spa' ? 'mi spa' : 'mi barbería') + '</button></div></div>' : '');
+    const ir = async (fn) => { await fn(); await K.refrescar(); location.replace(C.raiz() + 'equipo/'); };  // recarga con el otro negocio
+    z.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('cambiar_negocio', { p_id: b.dataset.ir }))).catch(() => {}); });
+    if ($('bNgCrear')) $('bNgCrear').onclick = (ev) => C.accion(ev.target, () => ir(() => K.rpc('crear_negocio', { p_nombre: $('ngNom').value, p_rubro: falta })), '✅ Listo').catch(() => {});
   }
 
   /* ----- 🌐 Tu dominio (paso 6): la tienda en su propio dominio con un CNAME. Sin dominio la marca es CodeFix.cl. ----- */

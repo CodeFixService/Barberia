@@ -86,7 +86,8 @@ select public.guardar_barberia(jsonb_build_object('abono', 4000, 'datos_transfer
   '[{"e":"a","i":"08:00","f":"22:00"},{"e":"a","i":"08:00","f":"22:00"},{"e":"a","i":"08:00","f":"22:00"},{"e":"a","i":"08:00","f":"22:00"},{"e":"a","i":"08:00","f":"22:00"},{"e":"c","i":"08:00","f":"22:00"},{"e":"c","i":"08:00","f":"22:00"}]'::jsonb));
 select public.guardar_servicio('{"nombre":"Corte","precio":10000,"duracion":30}');
 select public.guardar_servicio('{"nombre":"Barba","precio":7000,"duracion":15}');
-select pg_temp.debe_fallar($$select public.guardar_barberia('{"color":"#ff0000"}')$$, 'Premium');
+select public.guardar_barberia('{"color":"#ff0000"}');  -- G185 c: los colores son gratis para todos
+select pg_temp.ok((public.mi_cuenta() -> 'barberia' ->> 'color') = '#ff0000', 'G185 c: el color propio ya no es Premium');
 select pg_temp.debe_fallar($$select public.guardar_barberia('{"horario":[1,2]}')$$, 'Horario no válido');
 reset role;
 
@@ -773,6 +774,39 @@ reset role;
 select pg_temp.como('spa@test.cl');
 select pg_temp.ok((public.guardar_dominio('') ->> 'dominio') is null, 'el dueño lo puede quitar');
 reset role;
+
+-- 🏪 bd 3.38: un correo, varios negocios (barbería + spa), plan compartido.
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok(jsonb_array_length(public.mi_cuenta() -> 'negocios') = 1, 'mi_cuenta trae los negocios del dueño');
+select pg_temp.debe_fallar($$select public.crear_negocio('Otro spa', 'spa')$$, 'Ya tienes un spa');
+select pg_temp.ok((public.crear_negocio('Barbería de Sofía', 'barberia') -> 'barberia' ->> 'rubro') = 'barberia', 'el dueño del spa crea su barbería con el mismo correo (queda activa)');
+select pg_temp.ok(jsonb_array_length(public.mi_cuenta() -> 'negocios') = 2, 'ahora tiene 2 negocios');
+select pg_temp.debe_fallar($$select public.crear_negocio('Otra', 'barberia')$$, 'Ya tienes una barbería');
+reset role;
+select pg_temp.ok(prueba.si($q$exists (select 1 from public.servicios s join public.barberias b on b.id = s.barberia_id where b.nombre = 'Barbería de Sofía' and s.nombre = 'Degradado (fade)')$q$), 'la barbería nueva trae sus servicios de fábrica');
+select pg_temp.ok(prueba.si($q$(select public.del_equipo(p, (select id from public.barberias where nombre = 'Spa Calma')) and public.del_equipo(p, (select id from public.barberias where nombre = 'Barbería de Sofía'))
+  from public.profiles p where p.email = 'spa@test.cl')$q$), 'el dueño es equipo de sus dos negocios');
+set role anon;
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(public.vista_publica(:'spa_cod') -> 'barberos') x where x ->> 'id' = prueba.id('spa@test.cl')::text), 'en el spa (inactivo) se sigue pudiendo reservar con la dueña');
+reset role;
+select id as calma_id from public.barberias where nombre = 'Spa Calma' \gset
+select pg_temp.ok(public.horario_de(prueba.id('spa@test.cl'), (select id from public.barberias where nombre = 'Spa Calma')) = (select horario from public.barberias where nombre = 'Spa Calma'), 'horario del negocio de la reserva, no del activo');
+select pg_temp.como('spa@test.cl');
+select pg_temp.ok((public.cambiar_negocio(:'calma_id') -> 'barberia' ->> 'rubro') = 'spa', 'cambiar_negocio vuelve al spa');
+reset role;
+select pg_temp.como('dueno@test.cl');
+select pg_temp.debe_fallar($$select public.cambiar_negocio('$$ || :'calma_id' || $$')$$, 'no es tuyo');
+reset role;
+select pg_temp.como('ana@test.cl');
+select pg_temp.debe_fallar($$select public.crear_negocio('X', 'spa')$$, 'Solo el dueño');
+reset role;
+select id as sofia_id from public.barberias where nombre = 'Barbería de Sofía' \gset
+select pg_temp.como('spa@test.cl');
+select public.cambiar_negocio(:'sofia_id') is not null;
+reset role;
+delete from public.barberias where nombre = 'Barbería de Sofía';
+select pg_temp.ok(prueba.si($q$exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.email = 'spa@test.cl' and b.nombre = 'Spa Calma')$q$),
+  'borrar el negocio activo no se lleva a la dueña ni su otro negocio');
 
 \o
 \echo '✅ TODAS LAS PRUEBAS PASARON'

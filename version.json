@@ -1,6 +1,6 @@
 {
-  "version": "4.01",
-  "bd": "3.37",
+  "version": "4.04",
+  "bd": "3.38",
   "funcion": "1.5",
-  "notas": "🗄️ Agendar: servicios en un cajón con categorías (eliges varios sin llenar la pantalla)."
+  "notas": "🗄️ Agendar: servicios en un cajón con categorías (eliges varios sin llenar la pantalla) · 🔀 un mismo correo para barbería y spa."
 }
