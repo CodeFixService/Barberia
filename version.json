@@ -1,6 +1,6 @@
 {
-  "version": "4.11",
+  "version": "4.12",
   "bd": "3.39",
   "funcion": "1.5",
-  "notas": "✓ Reservaki con su ícono ✓ también al cargar, en el pie y en el panel de socios."
+  "notas": "🔄 Las actualizaciones se instalan bien a la primera (ya no vuelve a la versión anterior)."
 }
