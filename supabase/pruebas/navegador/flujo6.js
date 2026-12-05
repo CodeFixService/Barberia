@@ -17,6 +17,7 @@ const ok = (c, msg) => { if (!c) throw new Error('FALLO: ' + msg); console.log('
 
 async function nuevaPagina(browser, quien) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block', locale: 'es-CL', timezoneId: 'America/Santiago' });
+  await ctx.addInitScript(() => { window.CFX_SIN_HOLA = true; });  // sin la ventana de términos del núcleo (aceptarlos no es parte de este flujo)
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errores.push(quien + ' pageerror: ' + e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
   p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|400|Failed to load resource/.test(m.text())) errores.push(quien + ' console: ' + m.text()); });
@@ -35,7 +36,15 @@ async function entrar(p, email, clave) {
   await esperar(900);
   await cerrarHojas(p); // recorrido inicial
 }
-async function cerrarHojas(p) { for (let i = 0; i < 4; i++) { const c = await p.$('.sheet .cerrar'); if (!c) break; await c.click(); await esperar(250); } }
+// Más ya no tiene filas [data-s] (G113: páginas que se deslizan): se abre cada sección por su ruta (#servicios, #links…).
+async function abrir(p, s) { await cerrarHojas(p); await p.evaluate((x) => { location.hash = '#' + x; }, s); await esperar(900); }
+async function cerrarHojas(p) {
+  for (let i = 0; i < 4; i++) { const c = await p.$('.sheet .cerrar'); if (!c) break; await c.click(); await esperar(250); }
+  // G113: las secciones de Más abren en hojas del núcleo (.cfx-hoja-m): ✕ / ← Volver hasta cerrarlas todas.
+  for (let i = 0; i < 4; i++) { const x = await p.$('.cfx-hoja-m:not(.cfx-hm-sale):not(.cfx-hm-tapada) .cfx-hm-x'); if (!x) break; await x.click(); await esperar(300); }
+  // La barra de abajo del núcleo se esconde al bajar (cfx-barra-oculta): arriba de nuevo para poder tocar las pestañas.
+  if (await p.evaluate(() => scrollY > 0)) { await p.evaluate(() => scrollTo(0, 0)); await esperar(400); }
+}
 const claveDeHoja = async (p) => /Clave: (\S+)/.exec(await p.inputValue('.sheet textarea'))[1];
 async function subirFoto(p, boton) {
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click(boton)]);
@@ -43,25 +52,39 @@ async function subirFoto(p, boton) {
   await esperar(600);
 }
 async function texto(p) { return p.evaluate(() => document.body.innerText); }
+// G34: el panel del admin vive en el Centro de Mando (otra app): admin/ redirige allí. La prueba comprueba la redirección
+// y hace lo que el admin hace en el CM con las MISMAS RPC/función, por HTTP contra el servidor simulado y con su sesión.
+const CM = /^https:\/\/saas\.[^/]+\/admin\//;
+async function adminApi(email, clave) {
+  const r = await fetch(BASE + 'sb/auth/v1/token?grant_type=password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: clave }) });
+  const tok = (await r.json()).access_token;
+  const post = async (ruta, body) => {
+    const x = await fetch(BASE + 'sb' + ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: 'x' }, body: JSON.stringify(body || {}) });
+    const j = await x.json().catch(() => null);
+    if (!x.ok) throw new Error(ruta + ': ' + (j && j.message));
+    return j;
+  };
+  return { rpc: (fn, args) => post('/rest/v1/rpc/' + fn, args), funcion: (body) => post('/functions/v1/enviar', body) };
+}
 
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox'] }).catch(() => chromium.launch());
   try {
-    // 1) Admin crea la barbería (G95: parte en Free)
+    // 1) Admin: al entrar va al Centro de Mando (admin/ ya no es su panel) → crea la barbería como lo hace el CM (G95: parte en Free)
     const adm = await nuevaPagina(browser, 'admin');
-    await entrar(adm, 'juanjosuecastilloloyola@gmail.com', 'admin123');
-    await adm.click('nav.tabs [data-v="barberias"]');
-    await adm.click('#bNuevaB');
-    ok((await adm.textContent('.sheet')).includes('Parte en Free'), 'G95: al crear la barbería se ve que parte en Free');
-    await adm.fill('.sheet [data-b]', 'Barbería El Bigote');
-    await adm.fill('.sheet [data-n]', 'Juan Dueño');
-    await adm.fill('.sheet [data-e]', 'dueno@bigote.cl');
-    await adm.fill('.sheet [data-t]', '+56922223333');
-    await adm.click('.sheet [data-ok]');
-    await adm.waitForSelector('.sheet textarea');
-    const claveDueno = await claveDeHoja(adm);
-    ok((await adm.inputValue('.sheet textarea')).includes('&entrar=1'), 'el acceso del dueño lleva directo a "Entrar"');
-    await cerrarHojas(adm);
+    await adm.context().route(CM, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Centro de Mando</title><p>CM simulado</p>' }));
+    await adm.goto(BASE + '?entrar=1');
+    await adm.waitForSelector('#cEntrar:not(.hidden)', { timeout: 15000 });
+    await adm.fill('#email', 'juanjosuecastilloloyola@gmail.com');
+    await adm.fill('#clave', 'admin123');
+    await adm.click('#bEntrar');
+    await adm.waitForURL(CM, { timeout: 15000 });
+    ok(true, 'el admin que entra va al Centro de Mando (' + new URL(adm.url()).host + ')');
+    const api = await adminApi('juanjosuecastilloloyola@gmail.com', 'admin123');
+    const claveDueno = 'Corte4321';
+    const nueva = await api.funcion({ accion: 'crear_usuario', email: 'dueno@bigote.cl', password: claveDueno, nombre: 'Juan Dueño', tipo: 'owner', telefono: '+56922223333', barberia: 'Barbería El Bigote' });
+    ok(nueva.ok && /^[a-z0-9]{6}$/.test(nueva.codigo), 'el admin crea la barbería (código ' + nueva.codigo + ')');
+    ok((await q("select public.is_premium(id) as p from profiles where email = 'dueno@bigote.cl'"))[0].p === false, 'G95: la barbería parte en Free');
 
     // 2) Dueño: Inicio con lo que falta, servicios, links de pago, barbero
     const own = await nuevaPagina(browser, 'dueño');
@@ -69,26 +92,27 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     await own.waitForSelector('.checklist');
     await foto(own, 'dueno-inicio-falta-configurar');
     ok((await texto(own)).includes('Lo que te falta configurar'), 'Inicio muestra lo que falta configurar');
-    await own.click('nav.tabs [data-v="mas"]');
-    await own.click('[data-s="servicios"]');
+    await abrir(own, 'servicios');
     await own.click('#bNuevoSer');
     await own.fill('.sheet [data-n]', 'Corte');
     await own.fill('.sheet [data-p]', '10000');
     await own.click('.sheet [data-dur="30"]');
     await own.click('.sheet [data-g]');
     await esperar(800);
-    await own.click('#bVolver');
-    await own.click('[data-s="links"]');
+    await abrir(own, 'links');
     await own.waitForSelector('[data-pago="1"]');
     await own.fill('[data-pago="1"] [data-pm]', '4000');
     await own.fill('[data-pago="1"] [data-pl]', 'https://mpago.la/bigote');
     await own.fill('[data-pago="1"] [data-px]', 'Abono normal');
-    await own.fill('#tTransf', 'Banco Estado · Cuenta RUT 12345678');
+    // G117: los datos de transferencia se escriben por campos (núcleo CodeFixVitrina.transferencia sobre #tTransf)
+    await own.selectOption('.fo-tr [data-t="banco"]', { index: 1 });
+    await own.selectOption('.fo-tr [data-t="tipo"]', 'CuentaRUT');
+    await own.fill('.fo-tr [data-t="rut"]', '12.345.678-5');
+    await own.fill('.fo-tr [data-t="titular"]', 'Juan Dueño');
     await own.click('#bGuardarL');
     await esperar(900);
     await foto(own, 'dueno-links-de-pago');
-    await own.click('#bVolver');
-    await own.click('[data-s="equipo"]');
+    await abrir(own, 'equipo');
     await own.click('#bNuevoBar');
     await own.fill('.sheet [data-n]', 'Pedro Barbero');
     await own.fill('.sheet [data-t]', '+56933334444');
@@ -98,6 +122,7 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     const clavePedro = await claveDeHoja(own);
     await cerrarHojas(own);
     // El dueño atiende (al crear el 1er barbero su agenda se cierra): la abrimos para tener 2 barberos reservables.
+    await cerrarHojas(own);
     await own.click('nav.tabs [data-v="hoy"]');
     await own.waitForSelector('#chkAgenda');
     if (!(await own.isChecked('#chkAgenda'))) { await own.click('#chkAgenda'); await esperar(700); }
@@ -136,6 +161,7 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     ok((await q('select estado from reservas where token = $1', [token]))[0].estado === 'en_revision', 'en la base queda "en revisión"');
 
     // 4) Dueño revisa el comprobante y aprueba desde Inicio
+    await cerrarHojas(own);
     await own.click('nav.tabs [data-v="agenda"]');
     await own.click('nav.tabs [data-v="hoy"]');
     await own.waitForSelector('[data-aprobar]', { timeout: 10000 });
@@ -189,7 +215,7 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     await foto(own, 'dueno-califica-cliente');
     await own.click('.sheet [data-ok]');
     await esperar(1000);
-    await own.click('nav.tabs [data-v="clientes"]');
+    await abrir(own, 'clientes');  // Clientes ya no es pestaña: vive en Más
     await own.waitForSelector('text=Lista negra (1)', { timeout: 10000 });
     await foto(own, 'dueno-clientes-lista-negra');
     ok((await texto(own)).includes('Carlos Invitado'), 'el cliente sin cuenta aparece en Clientes y en la lista negra');
@@ -219,37 +245,32 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     await foto(inv, 'cliente-nuevo-mis-horas');
     ok((await q("select count(*)::int as n from reservas r join profiles p on p.id = r.cliente_id where p.email = 'carlos@correo.cl'"))[0].n >= 1, 'su reserva sin cuenta pasó a su cuenta');
 
-    // 9) Cliente paga Premium con comprobante → admin lo aprueba en Pagos
+    // 9) G53: el cliente ya no compra Premium (no hay plan que pagar en su perfil). Los pagos Premium se revisan en el CM:
+    //    un comprobante de la barbería en revisión → el admin lo aprueba con la misma RPC que usa el CM (admin_pago_resolver).
+    await cerrarHojas(inv);
     await inv.click('nav.tabs [data-v="perfil"]');
-    await inv.waitForSelector('[data-plan] [data-foto]', { timeout: 10000 });
-    await subirFoto(inv, '[data-plan] [data-foto]');
-    await inv.click('[data-plan] [data-enviar]');
-    await inv.waitForSelector('text=Tu comprobante está en revisión', { timeout: 10000 });
-    await foto(inv, 'cliente-premium-en-revision');
-    await adm.click('nav.tabs [data-v="pagos"]');
-    await adm.waitForSelector('[data-ap]', { timeout: 10000 });
-    await foto(adm, 'admin-pagos-por-revisar');
-    await adm.click('[data-ver]');
-    await adm.waitForSelector('.sheet img.comp-img');
-    await cerrarHojas(adm);
-    await adm.click('[data-ap]');
-    await esperar(1200);
-    ok((await q("select plan from profiles where email = 'carlos@correo.cl'"))[0].plan === 'premium', 'aprobado: el cliente es Premium');
+    await esperar(1000);
+    ok(!(await inv.$('[data-plan] [data-foto]')), 'G53: el cliente no tiene Premium que pagar');
+    const [pg] = await q("insert into pagos (user_id, tipo, monto, dias, comprobante) select id, 'barberia', 5900, 30, 'data:image/png;base64,iVBORw0KGgo=' from profiles where email = 'dueno@bigote.cl' returning id");
+    ok((await api.rpc('admin_pagos', { p_estado: 'en_revision' })).some((x) => x.id === pg.id && x.tiene_comprobante), 'el pago por revisar le llega al admin con su comprobante');
+    await api.rpc('admin_pago_resolver', { p_id: pg.id, p_aprobar: true });
+    ok((await q("select public.is_premium(id) as p from profiles where email = 'dueno@bigote.cl'"))[0].p === true, 'aprobado: la barbería es Premium');
 
     // 10) Barbero: aprueba abonos, sin montos
     const ped = await nuevaPagina(browser, 'barbero');
     await entrar(ped, 'pedro@bigote.cl', clavePedro);
-    await ped.click('nav.tabs [data-v="mas"]');
-    await ped.click('[data-s="caja"]');
+    await abrir(ped, 'caja');
     await esperar(900);
     await foto(ped, 'barbero-caja-sin-montos');
     const tPed = await texto(ped);
     ok(!/\$\s?\d/.test(tPed), 'el barbero no ve montos en su caja');
-    ok(!(await ped.$('[data-s="links"]')), 'el barbero no tiene Links de pago');
+    await cerrarHojas(ped);
+    await ped.click('nav.tabs [data-v="mas"]');
+    await esperar(800);
+    ok(!(await texto(ped)).includes('Links de pago'), 'el barbero no tiene Links de pago');
 
     // 10b) Pedro ajusta sus tiempos: Corte 70 min + 20 de descanso, horas cada 30 → una reserva bloquea 1 h 30 y la siguiente parte justo al terminar
-    await ped.click('#bVolver');
-    await ped.click('[data-s="tiempos"]');
+    await abrir(ped, 'tiempos');
     await ped.waitForSelector('#tDesc');
     await ped.selectOption('#tDesc', '20');
     await ped.selectOption('#tPaso', '30');
@@ -290,39 +311,16 @@ async function texto(p) { return p.evaluate(() => document.body.innerText); }
     await foto(inv2, 'invitado-horas-con-tiempos');
     ok(libres2.includes(r2.fin) && libres2[0] === r2.fin, 'la siguiente hora libre parte justo cuando termina la anterior (' + r2.fin + '), sin huecos raros · antes: ' + libres1.slice(0, 3).join(', '));
 
-    // 11) Admin: servidor, filtros, planes, reglas y textos
-    await adm.click('nav.tabs [data-v="resumen"]');
-    await adm.waitForSelector('text=Servidor');
-    await foto(adm, 'admin-resumen-servidor');
-    await adm.click('nav.tabs [data-v="barberias"]');
-    await adm.click('[data-fl="premium"]');
-    await esperar(800);
-    ok((await texto(adm)).includes('Barbería El Bigote'), 'filtro Premium muestra la barbería (está en sus días de regalo)');
-    await adm.click('nav.tabs [data-v="ajustes"]');
-    await adm.click('[data-s="reglas"]');
-    await adm.fill('[data-r="minutos_pago"]', '12');
-    await adm.click('#bGuardar');
-    await esperar(800);
+    // 11) Admin (en el CM, mismas RPC): servidor, barberías, reglas, planes, precios y registro
+    ok(!!(await api.rpc('admin_resumen')), 'el resumen del servidor responde');
+    ok((await api.rpc('admin_barberias')).some((x) => x.nombre === 'Barbería El Bigote'), 'la lista de barberías muestra la barbería');
+    await api.rpc('admin_guardar_reglas', { p: { minutos_pago: 12 } });
     ok((await q("select value from app_settings where key = 'regla_minutos_pago'"))[0].value === '12', 'el admin cambió los minutos para pagar');
-    await adm.click('#bVolver');
-    await adm.click('[data-s="planes"]');
-    await adm.waitForSelector('[data-info="barberia.premium"]');
-    await adm.fill('[data-info="barberia.premium"] [data-i="beneficios"]', 'Más barberos\nEstadísticas');
-    await adm.click('#bGuardar');
-    await esperar(900);
-    await foto(adm, 'admin-planes');
-    await adm.click('#bVolver');
-    await adm.click('[data-s="links"]');
-    await adm.fill('[data-g="barberia"] [data-n="1"] [data-m]', '5900');
-    await adm.fill('[data-g="barberia"] [data-n="1"] [data-u]', 'https://mpago.la/premium');
-    await adm.click('#bGuardar');
-    await esperar(900);
+    await api.rpc('admin_guardar_planes', { p: { info: { barberia: { premium: { beneficios: ['Más barberos', 'Estadísticas'] } } } } });
+    ok(JSON.stringify((await q("select beneficios from planes_info where grupo = 'barberia' and nivel = 'premium'"))[0].beneficios) === '["Más barberos","Estadísticas"]', 'el admin cambió los beneficios de Premium');
+    await api.rpc('admin_guardar_links', { p: { barberia: { activo: 1, s1: { monto: 5900, url: 'https://mpago.la/premium' } }, cliente: { activo: 1, s1: { monto: 1990, url: '' } } } });
     ok((await q("select premium from planes where grupo = 'barberia' and clave = 'precio'"))[0].premium === 5900, 'el precio publicado sale del link activo');
-    await adm.click('#bVolver');
-    await adm.click('[data-s="registro"]');
-    await esperar(600);
-    await foto(adm, 'admin-registro');
-    ok((await texto(adm)).includes('Pago aprobado'), 'el registro de cambios muestra el pago aprobado');
+    ok((await api.rpc('admin_auditoria')).some((x) => /Pago aprobado/.test(JSON.stringify(x))), 'el registro de cambios muestra el pago aprobado');
 
     if (errores.length) throw new Error('Errores en la página:\n' + errores.join('\n'));
     console.log('✅ FLUJO v2.0 COMPLETO');
