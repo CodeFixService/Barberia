@@ -148,7 +148,8 @@
   }
 
   /* ---------- Barberías (y clientes / barberos) ---------- */
-  let modoLista = 'barberias', filtro = 'todas';
+  let modoLista = 'barberias';
+  const fxA = (a) => Object.keys(a).map((k) => ' data-cfx-' + k + '="' + esc(String(a[k] == null ? '' : a[k])) + '"').join('');
   const FILTROS = {
     todas: () => true, premium: (b) => b.premium, free: (b) => !b.premium,
     por_vencer: (b) => b.premium && b.premium_until && new Date(b.premium_until) - Date.now() < 7 * 864e5,
@@ -161,21 +162,20 @@
     $(us ? 'v-barberias' : 'v-usuarios').innerHTML = '';
     if (us === (modoLista === 'barberias')) modoLista = us ? 'clientes' : 'barberias';
     el.innerHTML = '<div class="card" style="padding:12px">' + (us ? '<div class="seg"><button data-m="clientes">👥 Clientes</button><button data-m="equipo">✂️ Barberos</button></div>' : '') +
-      '<div class="flex"' + (us ? ' style="margin-top:10px"' : '') + '><input id="fB" placeholder="🔎 Buscar…" class="grow">' + (us ? '' : permiso('crear') ? '<button id="bNuevaB">+ Barbería</button>' : '<button class="gris" id="bNuevaB">🔳 QR</button>') + '</div>' +
-      (modoLista === 'barberias' ? '<div class="chips" style="margin-top:10px">' + [['todas', 'Todas'], ['premium', '⭐ Premium'], ['free', 'Free'], ['por_vencer', '⏳ Por vencer'], ['inactivas', '😴 Inactivas'], ['suspendidas', '⛔ Suspendidas'],
-          ['solas', '✨ Se registraron solas']].concat(esAdmin ? [] : [['mias', '🤝 Mías']])
-        .map(([k, t]) => '<button class="chip' + (filtro === k ? ' on' : '') + '" data-fl="' + k + '">' + t + '</button>').join('') + '</div>' : '') +
+      '<div class="flex" style="align-items:flex-start' + (us ? ';margin-top:10px' : '') + '"><div id="fxB" class="grow" style="min-width:0"></div>' + (us ? '' : permiso('crear') ? '<button id="bNuevaB">+ Barbería</button>' : '<button class="gris" id="bNuevaB">🔳 QR</button>') + '</div>' +
       '</div><div id="lB"><p class="muted centro">Cargando…</p></div>';
     el.querySelectorAll('[data-m]').forEach((b) => { b.classList.toggle('on', b.dataset.m === modoLista); b.onclick = () => { modoLista = b.dataset.m; pintarBarberias(); }; });
-    el.querySelectorAll('[data-fl]').forEach((b) => b.onclick = () => { filtro = b.dataset.fl; pintarBarberias(); });
     if (!us) $('bNuevaB').onclick = permiso('crear') ? nuevaBarberia : qrRegistro;
     const z = $('lB');
     if (modoLista === 'barberias') {
       try { barberias = await K.rpc('admin_barberias'); } catch (e) { z.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
-      const lista = barberias.filter(FILTROS[filtro]);
+      const lista = barberias;
       z.innerHTML = lista.length ? lista.map((b) => {
         const rec = recomendaciones(b);
-        return '<div class="card barb-card ' + (b.premium ? 'oro-marco' : '') + '" data-b="' + b.id + '" data-n="' + esc((b.nombre + ' ' + b.dueno + ' ' + b.email).toLowerCase()) + '">' +
+        return '<div class="card barb-card ' + (b.premium ? 'oro-marco' : '') + '" data-b="' + b.id + '"' + fxA({ plan: [b.premium ? 'premium' : 'free', FILTROS.por_vencer(b) && 'vence'].filter(Boolean).join('|'),
+          act: [FILTROS.inactivas(b) ? 'inactiva' : 'activa', b.suspended && 'suspendida'].filter(Boolean).join('|'), origen: b.registro_solo ? 'sola' : b.referida ? 'referida' : 'admin',
+          abono: b.cobra_abono ? 'si' : 'no', socio: b.socio_id === yo.id ? 'mia' : b.socio_id ? 'otro' : 'nadie', fecha: b.created_at, reciente: Date.parse(b.created_at) || 0, nombre: b.nombre,
+          ventas: b.ventas || 0, reservas: b.reservas || 0, clientes: b.clientes || 0, buscar: [b.dueno, b.email, b.codigo].filter(Boolean).join(' ') }) + '>' +
           '<div class="flex"><span class="av" style="' + C.fondo(b.logo) + '">' + (b.logo ? '' : '💈') + '</span><div class="grow"><b>' + esc(b.nombre) + '</b> ' +
           (b.premium ? '<span class="pill oro">⭐ Premium</span>' : '<span class="pill">Free</span>') + (b.suspended ? ' <span class="pill bad">suspendida</span>' : '') + ' ' + nota(b.calificacion) +
           '<div class="sub muted">' + esc(b.dueno) + ' · ' + (b.ultima_actividad ? 'última conexión ' + C.hace(b.ultima_actividad) : 'nunca entró') + (b.premium && b.premium_until ? ' · vence ' + P.fechaCorta(b.premium_until) : '') +
@@ -183,19 +183,32 @@
           (rec.length ? '<span class="pill warn">💡 ' + rec.length + '</span>' : '') + '</div>' +
           '<div class="metricas"><div>Ventas mes<b>' + C.plata(b.ventas) + flecha(b.ventas, b.ventas_ant) + '</b></div><div>Reservas<b>' + b.reservas + flecha(b.reservas, b.reservas_ant) + '</b></div>' +
           '<div>Sin cuenta<b>' + b.invitados + '</b></div><div>No vino<b>' + b.no_vino + '</b></div><div>Clientes<b>' + b.clientes + ' <small class="muted">⭐' + b.clientes_premium + '</small></b></div><div>Barberos<b>' + b.barberos + '</b></div></div></div>';
-      }).join('') : '<div class="card empty"><span class="ico">💈</span>' + (barberias.length ? 'Ninguna barbería con este filtro.' : 'Crea tu primera barbería con <b>+ Barbería</b>.') + '</div>';
+      }).join('') : '<div class="card empty"><span class="ico">💈</span>Crea tu primera barbería con <b>+ Barbería</b>.</div>';
       z.querySelectorAll('[data-b]').forEach((c) => c.onclick = () => fichaBarberia(barberias.find((b) => b.id === c.dataset.b)));
+      // QA 1.8.20: barra universal (núcleo filtro.js) en vez de los chips + buscador.
+      if (window.CFX_FILTRO && lista.length) CFX_FILTRO.montar($('fxB'), { en: z, items: '[data-b]', buscar: 'Buscar barbería…', clave: 'bb-adm-barberias',
+        grupos: [{ k: 'plan', t: 'Plan', op: [['premium', '⭐ Premium'], ['vence', '⏳ Premium por vencer (7 días)'], ['free', 'Free']] },
+          { k: 'act', t: 'Actividad', op: [['activa', 'Activas'], ['inactiva', '😴 Inactivas (14 días)'], ['suspendida', '⛔ Suspendidas']] },
+          { k: 'origen', t: 'Origen', op: [['sola', '✨ Se registró sola'], ['referida', '🤝 Referida'], ['admin', 'Creada por CodeFix']] },
+          { k: 'abono', t: 'Cobra abono', op: [['si', 'Sí'], ['no', 'No']] }].concat(esAdmin ? [] : [{ k: 'socio', t: 'Socio', op: [['mia', '🤝 Mías'], ['otro', 'De otro socio'], ['nadie', 'Sin socio']] }]),
+        fecha: true, orden: [['', 'Más ventas'], ['reciente', 'Recientes'], ['antiguo', 'Antiguas'], ['az', 'A–Z'], ['reservas', 'Más reservas'], ['clientes', 'Más clientes']], vacio: 'Ninguna barbería coincide' });
     } else {
       let l = [];
       try { l = await K.rpc('admin_usuarios', { p_rol: modoLista === 'clientes' ? 'client' : null, p_barberia: null }); } catch (e) { z.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
       if (modoLista === 'equipo') l = l.filter((u) => u.rol !== 'client');
-      z.innerHTML = '<div class="card"><ul class="list">' + l.map((u) => '<li class="tap" data-u="' + u.id + '" data-n="' + esc((u.nombre + ' ' + u.email + ' ' + (u.barberia || '')).toLowerCase()) + '">' +
+      const opBar = barberias.map((b) => [b.id, b.nombre]);
+      z.innerHTML = '<div class="card"><ul class="list" id="lU">' + l.map((u) => '<li class="tap" data-u="' + u.id + '"' + fxA({ plan: u.premium ? 'premium' : 'free', rol: u.rol,
+        est: u.suspended ? 'suspendido' : 'activo', bar: u.barberia_id || '', fecha: u.created_at, nombre: u.nombre, buscar: [u.email, u.telefono, u.barberia].filter(Boolean).join(' ') }) + '>' +
         '<div class="grow"><b>' + esc(u.nombre) + '</b> ' + (u.premium ? '<span class="pill oro">⭐</span>' : '') + (u.suspended ? ' <span class="pill bad">suspendido</span>' : '') +
         '<div class="sub">' + esc(u.email) + ' · ' + esc(u.barberia || '') + ' · ' + ({ owner: 'Dueño', barber: 'Barbero', client: 'Cliente' }[u.rol]) +
         (u.premium_until && u.premium ? ' · hasta ' + P.fechaCorta(u.premium_until) : '') + ' · ' + C.conexion(u.last_seen).txt + '</div></div><span>›</span></li>').join('') + '</ul>' + (l.length ? '' : '<p class="muted">Nadie aún.</p>') + '</div>';
       z.querySelectorAll('[data-u]').forEach((li) => li.onclick = () => fichaUsuario(l.find((u) => u.id === li.dataset.u)));
+      const fxU = window.CFX_FILTRO && l.length && CFX_FILTRO.montar($('fxB'), { en: $('lU'), items: '[data-u]', buscar: 'Buscar usuario…', clave: 'bb-adm-' + modoLista,
+        grupos: [{ k: 'plan', t: 'Plan', op: [['premium', '⭐ Premium'], ['free', 'Free']] }].concat(modoLista === 'equipo' ? [{ k: 'rol', t: 'Rol', op: [['owner', 'Dueño'], ['barber', 'Barbero']] }] : [])
+          .concat([{ k: 'est', t: 'Cuenta', op: [['activo', 'Activa'], ['suspendido', '⛔ Suspendida']] }, { k: 'bar', t: 'Barbería', op: opBar, auto: true }]),
+        fecha: true, orden: true, vacio: 'Nadie coincide' });
+      if (!barberias.length) K.rpc('admin_barberias').then((b) => { barberias = b || []; opBar.push(...barberias.map((x) => [x.id, x.nombre])); if (fxU) fxU.refrescar(); }).catch(() => {});
     }
-    $('fB').oninput = () => z.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('hidden', !x.dataset.n.includes($('fB').value.toLowerCase())));
   }
 
   function nuevaBarberia() {
