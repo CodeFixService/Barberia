@@ -801,7 +801,7 @@
   const solos = () => d.querySelectorAll('input[data-cfx-calc]').forEach((i) => boton(i));
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', solos); else solos();
 
-  // ---------- G191 · 🧮 Botón FLOTANTE de la calculadora (solo en la pantalla de venta) ----------
+  // ---------- G192 · 🧮 Botón FLOTANTE de la calculadora (solo en la pantalla de venta) ----------
   // CFX_CALC.flotante({ en: elemento, id: 'venta', titulo, valor: () => n, alUsar(n) }) → { quitar() }
   // Se ve SOLO mientras `en` está en la pantalla (cambias de pestaña o de pantalla → desaparece; vuelves → aparece).
   // Se arrastra con el dedo y queda donde lo sueltes (se recuerda por app). Un toque abre la calculadora; "Usar" → alUsar(n).
