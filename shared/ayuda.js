@@ -2336,6 +2336,12 @@
   //   deg: undefined = sin opción de degradado · '' = degradado apagado · '#hex' = degradado con ese 2º color (se elige ABAJO).
   // Además, cualquier <input type="color"> de las apps abre esta rueda en vez del selector del navegador (data-cfx-nativo = el del navegador).
   const RD_REC = 'cfx-rueda-rec';
+  const RD_LISTOS = [
+    ['vivos', 'Vivos', ['#dc2626', '#ea580c', '#d97706', '#ca8a04', '#65a30d', '#16a34a', '#059669', '#0d9488', '#0891b2', '#0284c7', '#2563eb', '#4f46e5', '#7c3aed', '#9333ea', '#c026d3', '#db2777', '#e11d48', '#f43f5e']],
+    ['pastel', 'Pastel', ['#fca5a5', '#fdba74', '#fcd34d', '#fde68a', '#bef264', '#86efac', '#6ee7b7', '#5eead4', '#67e8f9', '#7dd3fc', '#93c5fd', '#a5b4fc', '#c4b5fd', '#d8b4fe', '#f0abfc', '#f9a8d4', '#fda4af', '#e9d5ff']],
+    ['oscuros', 'Oscuros', ['#7f1d1d', '#7c2d12', '#78350f', '#713f12', '#365314', '#14532d', '#064e3b', '#134e4a', '#164e63', '#0c4a6e', '#1e3a8a', '#312e81', '#4c1d95', '#581c87', '#701a75', '#831843', '#881337', '#0f172a']],
+    ['neutros', 'Neutros', ['#000000', '#111827', '#1f2937', '#374151', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#334155', '#475569', '#64748b', '#94a3b8', '#3f3f46', '#52525b', '#78716c', '#a8a29e', '#e5e7eb', '#ffffff']],
+    ['tierra', 'Tierra', ['#78350f', '#92400e', '#a16207', '#b45309', '#c2410c', '#9a3412', '#854d0e', '#a3a3a3', '#57534e', '#6b4f3a', '#8b5e3c', '#a0522d', '#c08457', '#d2b48c', '#556b2f', '#6b8e23', '#808000', '#2f4f4f']]];
   const hsvDe = (c) => { const [r, g, b] = rgbDe(c).map((x) => x / 255), M = Math.max(r, g, b), c2 = M - Math.min(r, g, b);
     let h = 0; if (c2) h = M === r ? ((g - b) / c2) % 6 : M === g ? (b - r) / c2 + 2 : (r - g) / c2 + 4;
     return [(h * 60 + 360) % 360, M ? c2 / M : 0, M]; };
@@ -2356,6 +2362,9 @@
       '.cfx-rd-v::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45)}' +
       '.cfx-rd-f{display:flex;align-items:center;gap:12px}.cfx-rd-mu{flex:none;width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 3px var(--cfx-tarjeta,#fff),0 0 0 4.5px var(--cfx-borde,#dce3ea)}' +
       '.cfx-rd-hex{flex:1;min-width:0;box-sizing:border-box;padding:12px;border-radius:12px;border:1.5px solid var(--cfx-borde,#dce3ea);background:var(--cfx-campo,#f7f9fb);color:inherit;font:600 16px ui-monospace,monospace;text-transform:uppercase}' +
+      '.cfx-rd-fil{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding:2px 0 4px;scrollbar-width:none}.cfx-rd-fil::-webkit-scrollbar{display:none}' +
+      '.cfx-rd-fil button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:99px;border:1.5px solid var(--cfx-borde,#dce3ea);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+      '.cfx-rd-fil button.on{background:var(--brand,var(--marca,#2563eb));border-color:transparent;color:#fff}.cfx-rd-lis{gap:8px}' +
       '.cfx-rd-rec{display:flex;flex-wrap:wrap;gap:10px}.cfx-rd-rec button{width:34px;height:34px;padding:0;border-radius:50%;border:3px solid var(--cfx-tarjeta,#fff);box-shadow:0 0 0 1.5px var(--cfx-borde,#dce3ea);cursor:pointer}' +
       '.cfx-rd-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cfx-rd-2 button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 8px;border-radius:14px;cursor:pointer;' +
       'background:var(--cfx-campo,#f1f4f7);color:var(--cfx-texto,#111827);border:1.5px solid var(--cfx-borde,#dce3ea);font:700 13.5px/1.2 inherit}' +
@@ -2396,7 +2405,7 @@
         '<div class="cfx-rd-w"><canvas aria-label="Rueda de colores: toca o arrastra"></canvas><span class="cfx-rd-osc"></span><span class="cfx-rd-pin"></span></div>' +
         '<label for="cfxRdV">Brillo</label><input id="cfxRdV" class="cfx-rd-v" type="range" min="0" max="100" step="1">' +
         '<div class="cfx-rd-f"><span class="cfx-rd-mu"></span><input class="cfx-rd-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Código del color (#RRGGBB)"></div>' +
-        '<div data-rd-rec></div>' +
+        '<div data-rd-rec></div><div data-rd-listos></div>' +
         (conDeg ? '<label>Degradado</label><div class="cfx-rd-2" data-rd-deg><button type="button" data-rd-d="0">▬ Sin degradado</button><button type="button" data-rd-d="1">🌈 Con degradado</button></div>' : '') +
         '<div class="cfx-rd-b"><button type="button" class="cfx-rd-no">Cancelar</button><button type="button" class="cfx-rd-si">✅ Usar este color</button></div></div>';
       const q = (s) => v.querySelector(s), cv = q('canvas'), pin = q('.cfx-rd-pin'), vr = q('.cfx-rd-v'), hx = q('.cfx-rd-hex'), mu = q('.cfx-rd-mu'), si = q('.cfx-rd-si');
@@ -2417,6 +2426,11 @@
         if (probar !== false) probarLuego(probar === true);
       }
       const rec = () => { const L = rdRecLeer(), c = q('[data-rd-rec]'); c.innerHTML = L.length ? '<label>Últimos que usaste</label><div class="cfx-rd-rec">' + L.map((x) => '<button type="button" data-rd-c="' + esc(x) + '" style="background:' + esc(x) + '" aria-label="' + esc(x) + '"></button>').join('') + '</div>' : ''; };
+      // G196 · BiciTaller #15 🎨 Colores listos con filtros (vivos, pastel, oscuros, neutros, tierra): un toque y queda puesto.
+      let fil = 'vivos';
+      const listos = () => { const c = q('[data-rd-listos]'); c.innerHTML = '<label>Colores listos</label><div class="cfx-rd-fil" role="group" aria-label="Filtrar colores">' +
+        RD_LISTOS.map(([k, t]) => '<button type="button" data-rd-f="' + k + '" aria-pressed="' + (k === fil) + '" class="' + (k === fil ? 'on' : '') + '">' + t + '</button>').join('') + '</div>' +
+        '<div class="cfx-rd-rec cfx-rd-lis">' + RD_LISTOS.find((x) => x[0] === fil)[2].map((x) => '<button type="button" data-rd-c="' + x + '" style="background:' + x + '" aria-label="' + x + '"></button>').join('') + '</div>'; };
       const tab = (k) => { idx = k; hsv = hsvDe(cols[k]); v.querySelectorAll('[data-rd-t]').forEach((b) => b.classList.toggle('on', +b.dataset.rdT === k)); pintar(false); };
       const degPoner = (on) => { degOn = on; const t = q('[data-rd-tabs]'); if (t) t.hidden = !on; v.querySelectorAll('[data-rd-d]').forEach((b) => b.classList.toggle('on', (b.dataset.rdD === '1') === on)); if (!on && idx) { tab(0); probarLuego(true); } else pintar(true); };
       // Al arrastrar se junta todo en un cuadro (requestAnimationFrame): nunca más de un repintado por cuadro.
@@ -2439,6 +2453,7 @@
         const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
         if (b === si) { rdRecSumar(cols[0]); if (degOn) rdRecSumar(cols[1]); return cerrar({ color: cols[0], deg: conDeg ? (degOn ? cols[1] : '') : undefined }); }
         if (b.classList.contains('cfx-rd-no')) return cerrar(null);
+        if (b.dataset.rdF) { fil = b.dataset.rdF; return listos(); }
         if (b.dataset.rdC) { hsv = hsvDe(b.dataset.rdC); return pintar(true); }
         if (b.dataset.rdT) return tab(+b.dataset.rdT);
         if (b.dataset.rdD) { degPoner(b.dataset.rdD === '1'); if (degOn) tab(1); }
@@ -2446,7 +2461,7 @@
       v.addEventListener('cancel', (e) => { e.preventDefault(); cerrar(null); });
       document.addEventListener('keydown', tecla, true);
       document.body.appendChild(v); try { v.showModal(); } catch (e) { v.setAttribute('open', ''); }
-      vivo(true); rec(); if (conDeg) degPoner(degOn); pintar(false);
+      vivo(true); rec(); listos(); if (conDeg) degPoner(degOn); pintar(false);
     });
   }
   // Toda caja de color de las apps (Perfil del taller, fichas, etc.) abre la rueda propia, no la de Google.
