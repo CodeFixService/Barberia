@@ -458,3 +458,5 @@ html.cfx-col-ico :is(nav.tabs, .seg, .segs, .tabs2) button:not(.on):not(.activo)
 /* G144 b · REGLA: insignia o botón redondo = círculo perfecto. .cfx-num: contador (1 cifra = círculo; más cifras = píldora). .cfx-redondo: botón de solo ícono. */
 .cfx-num { box-sizing: border-box; display: inline-flex !important; align-items: center; justify-content: center; padding: 0 !important; min-width: 0 !important; min-height: 1.75em; aspect-ratio: 1; border-radius: 99px !important; line-height: 1; }
 .cfx-redondo { aspect-ratio: 1; min-height: 0 !important; min-width: 0; flex: none; padding: 0 !important; display: inline-grid !important; place-items: center; border-radius: 50% !important; }
+/* G196 · casillas/radios nunca gigantes: si la app da min-height/padding a todo input, aquí se anulan (el ancho/alto lo pone cada app). */
+input[type=checkbox], input[type=radio] { min-height: 0; padding: 0; }
