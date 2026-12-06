@@ -157,3 +157,6 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 - Pruebas: prueba.sql (bloque 🔀 G188) ✅.
 
 - G189 (4.09 · núcleo 3.92): 🔎 buscador universal (CFX_BUSCAR) en el Inicio del equipo (equipo.js buscadorInicio, un solo nodo BUS): clientes → ficha, horas (ocupacion) → #agenda?r=, servicios; preparar = mas() para buscar el Más sin abrirlo. Prueba: SaaS/pruebas/g189.js barberia.
+
+## 🛒 G193 (4.15, núcleo 3.99)
+- Caja → 🛒 Nueva venta (equipo.js ventaNueva) = venta universal del núcleo (CFX_VENTA, igual a Despega): servicios por categoría + 🛍️ productos con stock en un cajón, Otro, − cantidad +, precio con 🧮, efectivo/transferencia, vuelto, cliente/propina/barbero/nota. Cada servicio = 1 corte (anotar_corte, comisiones igual); Otro = 1 fila con su total; producto = producto_vender. Si algo falla a medias, lo ya anotado sale de la venta (no se cobra 2 veces). El barbero la usa sin montos. "✏️ Anotar a mano (con dictado)" abre el formulario de antes; tocar un movimiento lo edita como siempre. Prueba g193.js.

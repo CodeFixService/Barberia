@@ -638,8 +638,9 @@
       else b.onclick = () => { cajaRango = b.dataset.r; caja(); };
     });
     el.querySelectorAll('[data-c]').forEach((b) => { b.classList.toggle('on', b.dataset.c === cajaQuien); b.onclick = () => { cajaQuien = b.dataset.c; caja(); }; });
-    $('bAnotar').onclick = () => anotar();
+    $('bAnotar').onclick = () => (window.CFX_VENTA && window.CFX_MENU ? ventaNueva() : anotar());
     if ($('bVenderProd')) $('bVenderProd').onclick = () => elegirProducto();
+    if (window.CFX_VENTA && window.CFX_MENU) { $('bAnotar').textContent = '🛒 Nueva venta'; if ($('bVenderProd')) $('bVenderProd').parentNode.remove(); }
     const [d1, d2] = rangos[cajaRango];
     let l = [];
     try { l = await K.rpc('ver_caja', { p_desde: d1, p_hasta: d2, p_barbero: cajaQuien === '*' ? null : cajaQuien }); }
@@ -684,6 +685,66 @@
       orden: [['', 'Recientes'], ['antiguo', 'Antiguos']].concat(plata ? [['monto', 'Mayor monto']] : []), vacio: 'Ningún movimiento coincide' });
     if ($('upCaja')) $('upCaja').onclick = () => P.upsell('Caja de todo el equipo');
     $('cajaZona').querySelectorAll('[data-k]').forEach((li) => li.onclick = () => anotar(l.find((k) => k.id === li.dataset.k)));
+  }
+
+  // G193 🛒 Nueva venta = la MISMA pantalla de venta de todas las apps (núcleo CFX_VENTA, modelo Caja de Despega):
+  // servicios por categoría y 🛍️ productos con stock en un cajón · Otro · − cantidad + · precio con 🧮 · efectivo/transferencia · vuelto · cliente y propina.
+  // Cada servicio queda como un corte en la caja (comisiones igual que siempre); cada producto baja su stock (producto_vender).
+  async function ventaNueva() {
+    try { await cargarClientes(); } catch (e) { clientes = []; }
+    let prods = [];
+    if (tiene('productos')) { try { prods = (await K.rpc('productos_lista')).filter((x) => x.activo); } catch (e) { prods = []; } }
+    const plata = dueno(), varios = dueno() && B.barberos.length > 1;
+    const h = CFX_MENU.hoja('🛒 Nueva venta');
+    const V = CFX_VENTA.montar(h.zona, { titulo: 'Servicios' + (prods.length ? ' y productos' : ''), ico: 'tijeras', buscar: 'Buscar servicio o producto…', vacio: 'Agrega servicios en Más → Servicios y precios',
+      montos: plata, propina: plata, calcId: 'barberia',
+      items: () => B.servicios.map((x) => ({ id: 's:' + x.id, t: x.nombre, cat: x.categoria || 'Servicios', precio: plata ? +x.precio || 0 : 0, sub: x.duracion ? x.duracion + ' min' : '' }))
+        .concat(prods.map((x) => ({ id: 'p:' + x.id, t: x.nombre, cat: '🛍️ Productos', precio: plata ? +x.precio || 0 : 0, stock: +x.stock || 0, off: !(x.stock > 0) }))),
+      medios: [['efectivo', 'Efectivo', 'billete'], ['transferencia', 'Transferencia', 'banco']],
+      cliente: { etiqueta: 'Cliente', lista: (clientes || []).filter((c) => c.id).map((c) => c.nombre) },
+      extra: varios ? '<div class="cfx-vt-campo"><label>' + K.t('Barbero') + '</label><select data-vt-bar>' + B.barberos.map((b) => '<option value="' + b.id + '"' + (b.id === yo.id ? ' selected' : '') + '>' + esc(b.nombre) + '</option>').join('') + '</select></div>' +
+        '<div class="cfx-vt-campo"><label>Nota</label><input data-vt-nota maxlength="200"></div>' : '<div class="cfx-vt-campo"><label>Nota</label><input data-vt-nota maxlength="200"></div>',
+      cobrar: async (v) => {
+        const cli = (clientes || []).find((c) => c.id && c.nombre.toLowerCase() === v.cliente.toLowerCase());
+        const barId = V.q('[data-vt-bar]') ? V.q('[data-vt-bar]').value : '', nota = V.q('[data-vt-nota]').value;
+        let propina = v.propina, algo = false;
+        const pend = v.items.map((it) => Object.assign({}, it));
+        try {
+          while (pend.length) {
+            const it = pend[0];
+            if (it.id.startsWith('p:')) { await K.rpc('producto_vender', { p_id: it.id.slice(2), p_cant: it.cant, p_medio: v.medio }); algo = true; }
+            else {
+              // Un servicio = un corte (2 cortes = 2 filas, así cuentan bien las comisiones). Lo "Otro" va en una sola fila con su total.
+              const serv = it.id.startsWith('s:') ? it.id.slice(2) : '';
+              const veces = serv ? it.cant : 1;
+              for (let i = 0; i < veces; i++) {
+                const p = { id: '', servicio: serv ? it.nombre : it.nombre + (it.cant > 1 ? ' x' + it.cant : ''), servicio_id: serv, medio: v.medio,
+                  cliente_id: cli ? cli.id : '', cliente_nombre: v.cliente, nota, barbero_id: barId };
+                if (plata) { p.monto = serv ? it.precio : it.precio * it.cant; p.propina = propina; }
+                await K.rpc('anotar_corte', { p }); propina = 0; algo = true;
+                if (serv) it.cant--;
+              }
+            }
+            pend.shift();
+          }
+          if (plata && propina > 0) await K.rpc('anotar_corte', { p: { id: '', servicio: '🙌 Propina', servicio_id: '', medio: v.medio, monto: 0, propina, cliente_id: cli ? cli.id : '', cliente_nombre: v.cliente, nota, barbero_id: barId } });
+        } catch (e) {
+          // Lo que alcanzó a quedar anotado sale de la venta: así no se cobra dos veces.
+          if (algo) { V.vaciar(); pend.filter((it) => it.cant > 0).forEach((it) => V.agregar({ id: it.id, t: it.nombre, precio: it.precio, stock: it.item && it.item.stock, otro: it.otro }, it.cant)); }
+          throw new Error((e.message || e) + (algo ? ' · Lo demás ya quedó anotado en la caja.' : ''));
+        }
+        return true;
+      },
+      alCobrar: (v) => {
+        C.toast('💵 Venta anotada' + (plata ? ' · ' + C.plata(v.total + v.propina) : '') + (v.vuelto ? ' · vuelto ' + C.plata(v.vuelto) : ''));
+        if (V.q('[data-vt-nota]')) V.q('[data-vt-nota]').value = '';
+        if (prods.length) K.rpc('productos_lista').then((l) => { prods = (l || []).filter((x) => x.activo); V.pintar(); const b = prods.filter((x) => x.stock <= 2); if (b.length) C.toast('⚠️ Repón stock: ' + b.map((x) => x.nombre + ' (' + x.stock + ')').join(', '), 4500); }).catch(() => {});
+        caja();
+      } });
+    // El formulario de antes (con 🎤 dictado) sigue a un toque.
+    const a = document.createElement('button'); a.type = 'button'; a.className = 'cfx-vt-s'; a.style.cssText = 'width:100%;min-height:44px;margin-top:10px;border-radius:12px;font-weight:600;cursor:pointer';
+    a.textContent = '✏️ Anotar a mano (con dictado)'; a.onclick = () => anotar(); h.zona.appendChild(a);
+    return V;
   }
 
   async function anotar(k) {

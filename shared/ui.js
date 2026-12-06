@@ -1041,3 +1041,228 @@
   }
   window.CFX_CAJON = { montar, envolver };
 })();
+
+/* G193 🛒 CFX_VENTA: la MISMA pantalla de venta en todas las apps (modelo: Caja → Vender de Despega Pyme).
+   Arriba: aviso de stock bajo · cajón de productos y servicios (CFX_CAJON: categorías plegables, buscador, tocar = uno más) · "Otro" sin registrar.
+   Abajo: tarjeta "Venta actual" con el total grande, cada línea con − cantidad + (tocar el número o el precio abre la 🧮), stock de cada línea,
+   cómo pagó, recibido → vuelto, cliente/propina opcionales y el botón Cobrar con el total. 🧮 flotante (CFX_CALC.flotante): "Usar" suma el monto.
+   CFX_VENTA.montar(cont, {
+     items: () => [{ id, t, cat?, precio (número), sub?, stock? (número o null = sin control), img?, off? }],
+     titulo: 'Productos y servicios', ico: 'carro', buscar, vacio,
+     medios: [['efectivo', 'Efectivo', 'billete'], …], medio: 'efectivo',     // [clave, texto, ícono]
+     montos: true (false = sin precios: el equipo que no ve plata), editarPrecio: true, otro: true, recibido: true, flotante: true, calcId: 'venta',
+     cliente: { lista: [nombres], etiqueta } | false, propina: false, extra: html (va antes de Cobrar; se lee con api.q()),
+     elegir: async (item) → { opcion, nombre, precio } | null   (opciones: talla, color…),
+     boton: 'Cobrar', cobrar: async (venta) → lo que sea (error = no se borra la venta), alCobrar(venta, r)
+   }) → { agregar(item, cant), vaciar(), pintar(), lineas(), total(), medio(), q(sel), raiz }
+   venta = { items: [{ id, nombre, cant, precio, opcion?, item }], total, medio, recibido, vuelto, cliente, propina } */
+(function () {
+  'use strict';
+  if (window.CFX_VENTA) return;
+  const d = document;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ic = (n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c || 'solo') : '');
+  const plata = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL', { maximumFractionDigits: 0 });
+  // "1.500" = mil quinientos · "2,5" = dos coma cinco · "$ 15.000" = quince mil.
+  const num = (v) => {
+    let t = String(v == null ? '' : v).trim().replace(/[$\s]/g, '');
+    t = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.');
+    const n = parseFloat(t); return isNaN(n) ? NaN : n;
+  };
+  const aviso = (t) => (window.CFX_AVISO ? window.CFX_AVISO(t) : console.log(t));
+  const M = 'var(--brand,var(--marca,#2563eb))';
+  const css = d.createElement('style');
+  css.textContent =
+    '.cfx-vt{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;max-width:100%}.cfx-vt>*{min-width:0}@media(min-width:900px){.cfx-vt.ancho{grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr)}}' +
+    '.cfx-vt button{font:inherit;-webkit-tap-highlight-color:transparent}.cfx-vt [hidden]{display:none!important}' +
+    '.cfx-vt-bajo{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.35;background:color-mix(in srgb,#f59e0b 14%,transparent);color:inherit}.cfx-vt-bajo[hidden]{display:none}' +
+    '.cfx-vt-otro{border:1.5px dashed var(--cfx-borde,#dce3ea);border-radius:16px;padding:12px;display:grid;gap:8px;background:var(--cfx-tarjeta,#fff)}.cfx-vt-otro[hidden]{display:none}' +
+    '.cfx-vt-otro .fila{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}.cfx-vt-otro label{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--cfx-texto-2,#6b7280)}' +
+    '.cfx-vt-otro input{width:100%;box-sizing:border-box;margin:0!important}' +
+    '.cfx-vt-bt{display:flex;gap:8px;flex-wrap:wrap}.cfx-vt-bt>button{flex:1;min-height:46px;margin:0!important;border-radius:12px!important;font-weight:700!important;cursor:pointer}' +
+    '.cfx-vt-s{border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;box-shadow:none!important}' +
+    '.cfx-vt-p{border:0!important;background:' + M + '!important;color:var(--cfx-mas-ink,#fff)!important}' +
+    '.cfx-vt-tk{border:1.5px solid var(--cfx-borde,#dce3ea);border-radius:18px;background:var(--cfx-tarjeta,#fff);padding:14px;box-shadow:0 10px 28px -18px rgba(15,23,42,.35)}' +
+    '.cfx-vt-cab{display:flex;align-items:center;gap:10px}.cfx-vt-cab>div{flex:1;min-width:0}.cfx-vt-cab small{display:block;font-size:13px;color:var(--cfx-texto-2,#6b7280)}' +
+    '.cfx-vt-tot{font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--cfx-texto,#111827)}' +
+    '.cfx-vt-vac{flex:none!important;min-height:36px!important;padding:0 14px!important;margin:0!important;border-radius:10px!important;font-size:14px!important;font-weight:600!important;cursor:pointer}' +
+    '.cfx-vt-lis{margin:10px 0 4px}.cfx-vt-nada{margin:10px 0;color:var(--cfx-texto-2,#6b7280);font-size:14px}' +
+    '.cfx-vt-l{display:grid;gap:6px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--cfx-borde,#dce3ea) 80%,transparent)}.cfx-vt-l:first-child{border-top:0}' +
+    '.cfx-vt-r1{display:flex;align-items:baseline;gap:10px}.cfx-vt-r1>b:first-child{flex:1;min-width:0;font-size:15px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}' +
+    '.cfx-vt-r2{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}' +
+    '.cfx-vt-pu{display:inline-flex!important;align-items:center;gap:4px;white-space:nowrap;min-height:30px!important;margin:0!important;padding:0 8px!important;border-radius:8px!important;border:1px dashed var(--cfx-borde,#c3cbd5)!important;background:transparent!important;color:var(--cfx-texto-2,#6b7280)!important;font-size:13px!important;font-weight:600!important;box-shadow:none!important;cursor:pointer}' +
+    '.cfx-vt-pu svg{width:13px;height:13px}.cfx-vt-pu[disabled]{border-style:solid!important;cursor:default;opacity:1}' +
+    '.cfx-vt-st{font-size:12.5px;font-weight:600;color:var(--cfx-texto-2,#6b7280)}.cfx-vt-st.ojo{color:#b45309}.cfx-vt-st.mal{color:#dc2626}' +
+    '.cfx-vt-q{flex:none;margin-left:auto;display:flex;align-items:center;gap:4px}.cfx-vt-q button{width:36px!important;height:36px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border-radius:50%!important;display:grid!important;place-items:center;font-size:19px!important;font-weight:800!important;line-height:1;cursor:pointer;box-shadow:none!important}' +
+    '.cfx-vt-q .cfx-vt-c{width:auto!important;min-width:36px!important;border-radius:10px!important;padding:0 6px!important;border:0!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;font-size:16px!important;font-variant-numeric:tabular-nums}' +
+    '.cfx-vt-lt{flex:none;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}' +
+    '.cfx-vt-tit{display:block;font-size:13px;font-weight:700;color:var(--cfx-texto-2,#6b7280);margin:12px 0 6px}' +
+    '.cfx-vt-pago{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}' +
+    '.cfx-vt-pago button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px!important;margin:0!important;padding:6px 4px!important;border-radius:12px!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;font-size:13px!important;font-weight:600!important;line-height:1.15;box-shadow:none!important;cursor:pointer}' +
+    '.cfx-vt-pago button svg{width:20px;height:20px}.cfx-vt-pago button.on{border-color:' + M + '!important;background:color-mix(in srgb,' + M + ' 12%,transparent)!important;color:' + M + '!important}' +
+    '.cfx-vt-campo{margin-top:10px}.cfx-vt-campo label{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--cfx-texto-2,#6b7280)}.cfx-vt-campo input,.cfx-vt-campo select{width:100%;box-sizing:border-box;margin:0!important}.cfx-vt-campo[hidden]{display:none}' +
+    '.cfx-vt-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
+    '.cfx-vt-vu{min-height:22px;margin-top:6px;font-weight:800;font-size:16px;color:#16a34a}.cfx-vt-vu.falta{color:#dc2626}' +
+    '.cfx-vt-mas{margin-top:10px}.cfx-vt-mas>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--cfx-texto-2,#6b7280);padding:6px 0}' +
+    '.cfx-vt-ok{width:100%;min-height:56px!important;margin:14px 0 0!important;border:0!important;border-radius:14px!important;background:#16a34a!important;color:#fff!important;font-size:18px!important;font-weight:800!important;cursor:pointer;box-shadow:0 10px 22px -12px rgba(22,163,74,.8)!important}' +
+    '.cfx-vt-ok:disabled{opacity:.55;cursor:default}.cfx-vt-pie{margin-top:8px;display:grid;gap:6px}.cfx-vt-pie:empty{display:none}';
+  (d.head || d.documentElement).appendChild(css);
+  const MEDIOS = [['efectivo', 'Efectivo', 'billete'], ['transferencia', 'Transferencia', 'banco'], ['tarjeta', 'Tarjeta', 'tarjeta']];
+
+  function montar(cont, o) {
+    o = Object.assign({ titulo: 'Productos y servicios', ico: 'carro', montos: true, editarPrecio: true, otro: true, recibido: true, flotante: true, boton: 'Cobrar', medios: MEDIOS }, o || {});
+    let lineas = [], medio = o.medio || o.medios[0][0], cj = null, ocupado = false;
+    const conPlata = o.montos !== false;
+    cont.innerHTML = '<div class="cfx-vt' + (o.ancho ? ' ancho' : '') + '"><div class="cfx-vt-izq"><div class="cfx-vt-bajo" hidden></div><div class="cfx-vt-cj"></div>' +
+      (o.otro ? '<div class="cfx-vt-otro" hidden><div class="fila"><div><label>Qué vendiste</label><input data-vt-on maxlength="80" placeholder="Ej: Ajuste, accesorio…" autocomplete="off"></div>' +
+        (conPlata ? '<div><label>Precio</label><input data-vt-op inputmode="decimal" placeholder="0"></div>' : '') + '</div>' +
+        '<div class="cfx-vt-bt"><button type="button" class="cfx-vt-s" data-vt-oc>Cancelar</button><button type="button" class="cfx-vt-p" data-vt-oa>Agregar a la venta</button></div></div>' : '') +
+      '</div><div class="cfx-vt-tk"><div class="cfx-vt-cab"><div><small>Venta actual</small><div class="cfx-vt-tot">' + (conPlata ? '$0' : '0') + '</div></div>' +
+      '<button type="button" class="cfx-vt-vac cfx-vt-s" data-vt-vac>Vaciar</button></div><div class="cfx-vt-lis"></div>' +
+      (o.medios.length > 1 ? '<span class="cfx-vt-tit">¿Cómo pagó?</span><div class="cfx-vt-pago">' + o.medios.map((m) => '<button type="button" data-vt-m="' + esc(m[0]) + '">' + (m[2] ? ic(m[2]) : '') + '<span>' + esc(m[1]) + '</span></button>').join('') + '</div>' : '') +
+      (conPlata && o.recibido ? '<div class="cfx-vt-campo" data-vt-rec><label>Recibido (para calcular el vuelto)</label><input data-vt-r inputmode="decimal" placeholder="0"><div class="cfx-vt-vu" aria-live="polite"></div></div>' : '') +
+      (o.cliente || (conPlata && o.propina) || o.extra ? '<details class="cfx-vt-mas"' + (o.extraAbierto ? ' open' : '') + '><summary>Opcional: ' + [o.cliente ? 'cliente' : '', conPlata && o.propina ? 'propina' : '', o.extraTxt || (o.extra ? 'más datos' : '')].filter(Boolean).join(', ') + '</summary>' +
+        (o.cliente ? '<div class="cfx-vt-campo"><label>' + esc(o.cliente.etiqueta || 'Cliente') + '</label><input data-vt-cli maxlength="80" autocomplete="off"' + (o.cliente.lista && o.cliente.lista.length ? ' list="cfx-vt-cl"' : '') + '>' +
+          (o.cliente.lista && o.cliente.lista.length ? '<datalist id="cfx-vt-cl">' + o.cliente.lista.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>' : '') + '</div>' : '') +
+        (conPlata && o.propina ? '<div class="cfx-vt-campo"><label>Propina</label><input data-vt-pr inputmode="numeric" placeholder="0"></div>' : '') + (o.extra || '') + '</details>' : '') +
+      '<button type="button" class="cfx-vt-ok" data-vt-ok>' + esc(o.boton) + '</button><div class="cfx-vt-pie"></div></div></div>';
+    const R = cont.firstChild, q = (s) => R.querySelector(s);
+    const items = () => ((typeof o.items === 'function' ? o.items() : o.items) || []).map((x) => Object.assign({}, x, { id: String(x.id) }));
+    const total = () => lineas.reduce((s, l) => s + l.precio * l.cant, 0);
+    const unidades = () => lineas.reduce((s, l) => s + l.cant, 0);
+    const enVenta = (id) => lineas.reduce((s, l) => s + (l.id === id ? l.cant : 0), 0);
+    const stockTxt = (l) => {
+      if (l.stock == null) return '';
+      const n = enVenta(l.id);
+      if (n > l.stock) return '<span class="cfx-vt-st mal">' + ic('alerta', 'en') + ' No alcanza: quedan ' + l.stock + '</span>';
+      return '<span class="cfx-vt-st' + (l.stock - n <= 3 ? ' ojo' : '') + '">Quedan ' + l.stock + ' en stock</span>';
+    };
+    function pintarBajo() {
+      const B = items().filter((x) => x.stock != null && x.stock <= 3).map((x) => x.t + ' (' + x.stock + ')');
+      const z = q('.cfx-vt-bajo'); z.hidden = !B.length || o.stockBajo === false;
+      z.innerHTML = ic('alerta', 'en') + '<span><b>Stock bajo:</b> ' + esc(B.slice(0, 8).join(', ')) + (B.length > 8 ? '…' : '') + '</span>';
+    }
+    function pintarCajon() {
+      if (!window.CFX_CAJON) return;
+      if (!cj) cj = window.CFX_CAJON.montar(q('.cfx-vt-cj'), { titulo: o.titulo, ico: o.ico, sumar: true, buscar: o.buscar || 'Buscar…', vacio: o.vacio || 'Aún no tienes productos ni servicios',
+        antes: o.otro ? '<button type="button" class="cfx-vt-s" data-vt-otro style="min-height:40px;padding:0 14px;border-radius:12px;font-weight:700;cursor:pointer">' + ic('mas', 'en') + ' ' + esc(o.otroTxt || 'Otro (sin registrar)') + '</button>' : '',
+        items: () => items().map((x) => ({ id: x.id, t: x.t, cat: x.cat || '', img: x.img, off: x.off, precio: conPlata && x.precio != null ? plata(x.precio) : '',
+          sub: [x.sub, x.stock == null ? '' : x.stock <= 0 ? 'Agotado' : 'Stock: ' + x.stock].filter(Boolean).join(' · ') })),
+        cuenta: enVenta,
+        resumen: (els, L) => els.length ? els.length + (els.length === 1 ? ' en la venta' : ' distintos en la venta') + ' · toca para agregar más' : L.length ? 'Toca para elegir (' + L.length + ')' : (o.otro ? 'Usa "Otro" para vender algo al tiro' : (o.vacio || 'Sin elementos')),
+        alTocar: (id) => tocar(id) });
+      cj.pintar();
+    }
+    async function tocar(id) {
+      const x = items().find((y) => y.id === id); if (!x) return;
+      if (x.stock != null && enVenta(id) >= x.stock && x.stock >= 0) aviso('⚠️ ' + x.t + ': ' + (x.stock > 0 ? 'quedan solo ' + x.stock : 'sin stock'));
+      if (o.elegir) {
+        const r = await o.elegir(x); if (r === undefined) return agregar(x); if (!r) return;
+        return agregar(Object.assign({}, x, { t: r.nombre || x.t, precio: r.precio != null ? r.precio : x.precio, opcion: r.opcion, stock: r.stock !== undefined ? r.stock : x.stock }));
+      }
+      agregar(x);
+    }
+    function agregar(x, cant) {
+      cant = Math.max(1, Math.round(+cant || 1));
+      const it = { id: String(x.id), nombre: x.t || x.nombre || 'Varios', precio: Math.max(0, Math.round(+x.precio || 0)), opcion: x.opcion || '', stock: x.stock == null ? null : +x.stock, item: x };
+      const l = lineas.find((y) => y.id === it.id && y.precio === it.precio && (y.opcion || '') === it.opcion && y.nombre === it.nombre);
+      if (l) l.cant += cant; else lineas.push(Object.assign({ cant }, it));
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* sin vibración */ }
+      q('.cfx-vt-pie').innerHTML = '';
+      pintar();
+    }
+    function pintarTicket() {
+      const t = total();
+      q('.cfx-vt-tot').textContent = conPlata ? plata(t) : unidades() + (unidades() === 1 ? ' ítem' : ' ítems');
+      q('.cfx-vt-lis').innerHTML = lineas.length ? lineas.map((l, i) => '<div class="cfx-vt-l"><div class="cfx-vt-r1"><b>' + esc(l.nombre) + '</b>' +
+          (conPlata ? '<b class="cfx-vt-lt">' + plata(l.precio * l.cant) + '</b>' : '') + '</div><div class="cfx-vt-r2">' +
+          (conPlata ? '<button type="button" class="cfx-vt-pu" data-vt-pu="' + i + '"' + (o.editarPrecio ? ' aria-label="Cambiar el precio de ' + esc(l.nombre) + '"' : ' disabled') + '>' + plata(l.precio) + ' c/u' + (o.editarPrecio ? ' ' + ic('calculadora') : '') + '</button>' : '') +
+          stockTxt(l) + '<div class="cfx-vt-q"><button type="button" class="cfx-vt-s" data-vt-i="' + i + '" data-vt-d="-1" aria-label="Quitar uno">−</button>' +
+          '<button type="button" class="cfx-vt-c" data-vt-cn="' + i + '" aria-label="Cantidad: ' + l.cant + '. Toca para escribirla">' + l.cant + '</button>' +
+          '<button type="button" class="cfx-vt-s" data-vt-i="' + i + '" data-vt-d="1" aria-label="Agregar uno">+</button></div></div></div>').join('')
+        : '<p class="cfx-vt-nada">Toca un producto o servicio de arriba para agregarlo' + (o.otro ? ', o usa "Otro"' : '') + '.</p>';
+      q('[data-vt-vac]').hidden = !lineas.length;
+      const ok = q('[data-vt-ok]'); ok.textContent = o.boton + (conPlata && t > 0 ? ' ' + plata(t) : ''); ok.disabled = ocupado;
+      vuelto();
+    }
+    function vuelto() {
+      const z = q('[data-vt-rec]'); if (!z) return;
+      z.hidden = medio !== 'efectivo';
+      const r = num(q('[data-vt-r]').value), t = total(), v = q('.cfx-vt-vu');
+      v.classList.toggle('falta', r > 0 && r < t);
+      v.textContent = !isNaN(r) && r > 0 && t > 0 ? (r >= t ? 'Vuelto: ' + plata(r - t) : 'Faltan ' + plata(t - r)) : '';
+    }
+    function pintarMedios() { R.querySelectorAll('[data-vt-m]').forEach((b) => { const on = b.dataset.vtM === medio; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); vuelto(); }
+    function pintar() { pintarBajo(); pintarCajon(); pintarTicket(); }
+    function abrirOtro(sinFoco) {
+      const f = q('.cfx-vt-otro'); if (!f) return;
+      f.hidden = false; if (cj) cj.cerrar();
+      q('[data-vt-on]').value = ''; if (q('[data-vt-op]')) q('[data-vt-op]').value = '';
+      if (sinFoco !== true) q('[data-vt-on]').focus();
+    }
+    function agregarOtro() {
+      const n = q('[data-vt-on]').value.trim() || 'Varios', ip = q('[data-vt-op]'), p = ip ? num(ip.value) : 0;
+      if (ip && (isNaN(p) || p < 0)) { aviso('Escribe el precio'); ip.focus(); return; }
+      agregar({ id: 'otro-' + Date.now().toString(36), t: n, precio: p, otro: true });
+      q('.cfx-vt-otro').hidden = true;
+    }
+    function vaciar() { lineas = []; const r = q('[data-vt-r]'); if (r) r.value = ''; const pr = q('[data-vt-pr]'); if (pr) pr.value = ''; pintar(); }
+    R.addEventListener('click', async (ev) => {
+      const t = ev.target;
+      if (t.closest('[data-vt-otro]')) return abrirOtro();
+      if (t.closest('[data-vt-oc]')) { q('.cfx-vt-otro').hidden = true; return; }
+      if (t.closest('[data-vt-oa]')) return agregarOtro();
+      if (t.closest('[data-vt-vac]')) return vaciar();
+      const m = t.closest('[data-vt-m]'); if (m) { medio = m.dataset.vtM; return pintarMedios(); }
+      const b = t.closest('[data-vt-i]');
+      if (b) { const l = lineas[+b.dataset.vtI]; if (!l) return; l.cant += +b.dataset.vtD; if (l.cant <= 0) lineas.splice(+b.dataset.vtI, 1); return pintar(); }
+      const c = t.closest('[data-vt-cn]');
+      if (c && window.CFX_CALC) { const l = lineas[+c.dataset.vtCn]; if (!l) return;
+        return window.CFX_CALC.abrir({ valor: l.cant, titulo: 'Cantidad · ' + l.nombre, alUsar: (n) => { n = Math.round(n); if (n <= 0) lineas.splice(lineas.indexOf(l), 1); else l.cant = Math.min(n, 9999); pintar(); } }); }
+      const pu = t.closest('[data-vt-pu]');
+      if (pu && o.editarPrecio && window.CFX_CALC) { const l = lineas[+pu.dataset.vtPu]; if (!l) return;
+        return window.CFX_CALC.abrir({ valor: l.precio, titulo: 'Precio · ' + l.nombre, alUsar: (n) => { if (n < 0) return aviso('El precio no puede ser negativo'); l.precio = Math.round(n); pintar(); } }); }
+      if (t.closest('[data-vt-ok]')) return cobrar();
+    });
+    R.addEventListener('input', (ev) => { if (ev.target.matches('[data-vt-r]')) vuelto(); });
+    R.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('[data-vt-op],[data-vt-on]')) { ev.preventDefault(); if (ev.target.matches('[data-vt-on]') && q('[data-vt-op]')) q('[data-vt-op]').focus(); else agregarOtro(); } });
+    async function cobrar() {
+      if (ocupado) return;
+      if (!lineas.length) { aviso('La venta está vacía: toca un producto o usa "Otro"'); return; }
+      const falta = lineas.find((l) => l.stock != null && enVenta(l.id) > l.stock);
+      if (falta && o.stockEstricto) { aviso('⚠️ No alcanza el stock de ' + falta.nombre + ' (quedan ' + falta.stock + ')'); return; }
+      const rIn = q('[data-vt-r]'), r = rIn ? num(rIn.value) : NaN, t = total();
+      const v = { items: lineas.map((l) => ({ id: l.id, nombre: l.nombre, cant: l.cant, precio: l.precio, opcion: l.opcion || undefined, otro: !!(l.item && l.item.otro), item: l.item })),
+        total: t, medio, recibido: !isNaN(r) && r > 0 ? r : null, vuelto: !isNaN(r) && r >= t ? r - t : null,
+        cliente: q('[data-vt-cli]') ? q('[data-vt-cli]').value.trim() : '', propina: q('[data-vt-pr]') ? Math.max(0, Math.round(num(q('[data-vt-pr]').value) || 0)) : 0 };
+      ocupado = true; pintarTicket();
+      let res;
+      try { res = await o.cobrar(v); }
+      catch (e) { ocupado = false; pintarTicket(); aviso('⚠️ ' + ((e && e.message) || e || 'No se pudo cobrar')); return; }
+      ocupado = false;
+      if (res === false) { pintarTicket(); return; }  // la app canceló (ej.: cerró el cobro con tarjeta)
+      vaciar();
+      if (typeof o.alCobrar === 'function') o.alCobrar(v, res, api);
+      else aviso('✅ Venta registrada' + (conPlata ? ': ' + plata(t) : '') + (v.vuelto ? ' · vuelto ' + plata(v.vuelto) : ''));
+    }
+    if (window.CFX_CALC) {
+      if (q('[data-vt-r]')) window.CFX_CALC.boton(q('[data-vt-r]'), { titulo: 'Recibido' });
+      if (q('[data-vt-op]')) window.CFX_CALC.boton(q('[data-vt-op]'), { titulo: 'Precio' });
+      if (q('[data-vt-pr]')) window.CFX_CALC.boton(q('[data-vt-pr]'), { titulo: 'Propina' });
+      // 🧮 flotante: solo mientras esta venta está en la pantalla; "Usar" = una línea "Monto calculado".
+      if (o.flotante && conPlata && window.CFX_CALC.flotante) {
+        const fl = window.CFX_CALC.flotante({ en: R, id: o.calcId || 'venta', titulo: 'Calculadora', valor: () => 0, alUsar: (n) => {
+          const p = Math.round(n); if (!(p > 0)) return aviso('El monto debe ser mayor a $0');
+          agregar({ id: 'calc-' + Date.now().toString(36), t: 'Monto calculado', precio: p, otro: true }); aviso('🧮 ' + plata(p) + ' agregado a la venta'); } });
+        // Dentro de una hoja (Más → …) el botón va encima de ella.
+        const h = R.closest('.cfx-hoja-m, .sheet, .cfx-mv'); if (h && fl && fl.b) { const z = parseInt(getComputedStyle(h).zIndex, 10); if (z > 0) fl.b.style.zIndex = String(z + 1); }
+      }
+    }
+    const api = { agregar: (x, c) => agregar(x, c), vaciar, pintar, lineas: () => lineas.slice(), total, medio: () => medio, q, raiz: R,
+      pie: (html) => { q('.cfx-vt-pie').innerHTML = html || ''; return q('.cfx-vt-pie'); }, abrirOtro };
+    pintarMedios(); pintar();
+    if (o.otro && !items().length) abrirOtro(true);  // sin catálogo: directo a escribir qué vendió
+    return api;
+  }
+  window.CFX_VENTA = { montar, plata };
+})();
