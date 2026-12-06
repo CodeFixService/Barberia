@@ -800,7 +800,93 @@
   }
   const solos = () => d.querySelectorAll('input[data-cfx-calc]').forEach((i) => boton(i));
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', solos); else solos();
-  window.CFX_CALC = { abrir: calc, boton, calcular };
+
+  // ---------- G191 · 🧮 Botón FLOTANTE de la calculadora (solo en la pantalla de venta) ----------
+  // CFX_CALC.flotante({ en: elemento, id: 'venta', titulo, valor: () => n, alUsar(n) }) → { quitar() }
+  // Se ve SOLO mientras `en` está en la pantalla (cambias de pestaña o de pantalla → desaparece; vuelves → aparece).
+  // Se arrastra con el dedo y queda donde lo sueltes (se recuerda por app). Un toque abre la calculadora; "Usar" → alUsar(n).
+  const cs3 = d.createElement('style');
+  cs3.textContent =
+    '.cfx-calc-f{position:fixed;left:0;top:0;z-index:45;width:56px!important;height:56px!important;aspect-ratio:1;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;' +
+    'border-radius:50%!important;display:grid!important;place-items:center;border:0!important;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;' +
+    'background:var(--brand,var(--marca,#2563eb))!important;color:var(--cfx-mas-ink,#fff)!important;box-shadow:0 10px 24px -8px rgba(15,23,42,.55)!important;transition:transform .15s,opacity .2s}' +
+    '.cfx-calc-f[hidden]{display:none!important}.cfx-calc-f svg{width:26px;height:26px}.cfx-calc-f *{pointer-events:none}.cfx-calc-f.mueve{cursor:grabbing;transform:scale(1.08);transition:none}' +
+    'html.cfx-teclado .cfx-calc-f{display:none!important}';
+  (d.head || d.documentElement).appendChild(cs3);
+  let FL = null;  // un solo botón flotante a la vez
+  function flotante(o) {
+    o = o || {};
+    if (FL) FL.quitar();
+    const T = 56, M = 8, clave = 'cfx-calc-flot-' + (o.id || 'venta');
+    const b = d.createElement('button'); b.type = 'button'; b.className = 'cfx-calc-f'; b.hidden = true;
+    b.setAttribute('aria-label', 'Calculadora (puedes moverla)'); b.title = 'Calculadora · arrástrala para moverla';
+    b.innerHTML = window.CodeFixIconos ? window.CodeFixIconos.ic('calculadora', 'solo') : '🧮';
+    (d.body || d.documentElement).appendChild(b);
+    // Posición guardada como fracción de la pantalla (así sirve al girar el teléfono).
+    let pos = null; try { pos = JSON.parse(localStorage.getItem(clave) || 'null'); } catch (e) { pos = null; }
+    const limites = () => {
+      const arr = Math.max(M, window.CFX_FIJO ? (window.CFX_FIJO.arriba() || 0) + M : M);
+      const abajo = parseInt(getComputedStyle(d.documentElement).getPropertyValue('--cfx-carro-b'), 10) || 16;
+      return { x0: M, x1: Math.max(M, innerWidth - T - M), y0: arr, y1: Math.max(arr, innerHeight - abajo - T) };
+    };
+    const poner = () => {
+      const L = limites();
+      let x = pos ? pos.x * innerWidth : L.x1, y = pos ? pos.y * innerHeight : Math.round(innerHeight * 0.42);
+      x = Math.min(Math.max(x, L.x0), L.x1); y = Math.min(Math.max(y, L.y0), L.y1);
+      b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; b._x = x; b._y = y;
+    };
+    const visible = () => !!(o.en && o.en.isConnected && o.en.getClientRects().length) && !d.querySelector('dialog[open]');
+    const revisar = () => {
+      if (!FL || FL.b !== b) return;
+      if (o.en && !o.en.isConnected) return api.quitar();  // la pantalla se fue para siempre (se repintó otra)
+      const v = visible(); if (b.hidden === !v) return;
+      b.hidden = !v; if (v) poner();
+    };
+    // Arrastrar: si el dedo se mueve más de 6 px es mover; si no, es un toque (abre la calculadora).
+    let ini = null, movio = false;
+    b.addEventListener('pointerdown', (ev) => {
+      if (ev.button > 0) return;
+      ini = { px: ev.clientX, py: ev.clientY, x: b._x, y: b._y }; movio = false;
+      try { b.setPointerCapture(ev.pointerId); } catch (e) { /* sin captura */ }
+      addEventListener('pointermove', mover, true); addEventListener('pointerup', soltar, true); addEventListener('pointercancel', soltar, true);
+    });
+    // Se escucha en toda la ventana mientras se arrastra: así el dedo nunca "se le escapa" al botón.
+    function mover(ev) {
+      if (!ini) return;
+      const dx = ev.clientX - ini.px, dy = ev.clientY - ini.py;
+      if (!movio && Math.hypot(dx, dy) < 6) return;
+      movio = true; b.classList.add('mueve');
+      const L = limites();
+      const x = Math.min(Math.max(ini.x + dx, L.x0), L.x1), y = Math.min(Math.max(ini.y + dy, L.y0), L.y1);
+      b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) scale(1.08)'; b._x = x; b._y = y;
+      ev.preventDefault();
+    }
+    function soltar() {
+      removeEventListener('pointermove', mover, true); removeEventListener('pointerup', soltar, true); removeEventListener('pointercancel', soltar, true);
+      if (!ini) return; ini = null; b.classList.remove('mueve');
+      if (!movio) return;
+      pos = { x: b._x / innerWidth, y: b._y / innerHeight };
+      try { localStorage.setItem(clave, JSON.stringify(pos)); } catch (e) { /* sin almacenamiento */ }
+      poner();
+    }
+    b.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      if (movio) { movio = false; return; }  // fue un arrastre, no un toque
+      const v = typeof o.valor === 'function' ? o.valor() : o.valor;
+      calc({ valor: Number(v) || 0, titulo: o.titulo || 'Calculadora', alUsar: o.alUsar });
+      setTimeout(revisar, 0);
+    });
+    const t = setInterval(revisar, 300);
+    const alCambiar = () => setTimeout(revisar, 0);
+    addEventListener('hashchange', alCambiar); addEventListener('popstate', alCambiar); addEventListener('resize', alCambiar);
+    const api = { b, quitar() {
+      ini = null; soltar(); clearInterval(t); removeEventListener('hashchange', alCambiar); removeEventListener('popstate', alCambiar); removeEventListener('resize', alCambiar);
+      b.remove(); if (FL === api) FL = null;
+    }, revisar };
+    FL = api; revisar();
+    return api;
+  }
+  window.CFX_CALC = { abrir: calc, boton, calcular, flotante };
 })();
 
 /* G186 a · 🗄️ CFX_CAJON: listas largas SIEMPRE en un cajón (nunca todo hacia abajo en la pantalla).
