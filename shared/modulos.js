@@ -7,14 +7,17 @@
    G95: 🎁 Probar N días gratis (cfx_modulo_probar) en cada módulo/pack sin activar: tarjeta, hoja de demo y candado. Una vez por correo; al
         usarla el botón desaparece para siempre. Al vencer se apaga solo (los datos quedan) y queda Comprar.
    G164 b: arriba, la tarjeta 📱 Más equipos conectados (CFX_EQUIPOS.tienda, núcleo equipos.js).
-   G74 b: 🎁 Campaña del Centro de Mando → los módulos en campaña dicen "🎁 GRATIS N meses" y 🎁 Activar (cfx_modulo_campana) los deja activos al tiro. */
+   G74 b: 🎁 Campaña del Centro de Mando → los módulos en campaña dicen "🎁 GRATIS N meses" y 🎁 Activar (cfx_modulo_campana) los deja activos al tiro.
+   G195: tienda en 3 partes: ✅ Incluidos (Premium o gratis para todos) · 🧩 Tuyos (hasta cuándo y por qué: pago, prueba, regalo, oferta, cupón,
+        bienvenida, referido; "para siempre") · 🛒 Disponibles (precio de ESTE negocio con lanzamiento/oferta/cantidad, ⭐ Más vendido,
+        💡 Recomendado, ✨ Nuevo). 🏷️ Tengo un cupón (meses gratis se activan aquí; los de % se pegan al pagar). */
 (function () {
   'use strict';
   const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
   if (window.CFX_MODULOS_TIENDA) return;
   const esc = (s) => window.CFX_ESC(s);
   const pesos = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL');
-  const fecha = (d) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00' : d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
+  const fecha = (d) => /^infinity$/i.test(String(d)) ? 'siempre' : new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00' : d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' });
   const aviso = (t) => { if (window.CFX_AVISO) window.CFX_AVISO(t, { tipo: 'ok' }); else if (window.Core && Core.toast) Core.toast(t); };
   // G74 b: activar el regalo de la campaña (gratis, sin pagar). Devuelve true si quedó activo.
   async function activarRegalo(rpc, clave, b) {
@@ -28,7 +31,8 @@
     try { const r = await rpc('cfx_modulo_probar', { p_item: clave }); aviso('🎁 ¡Listo! Gratis hasta el ' + fecha(r.hasta)); return true; }
     catch (x) { if (b) b.disabled = false; if (window.CFX_DIALOGO) window.CFX_DIALOGO.avisar((x && x.message) || String(x)); return false; }
   }
-  const puedePrueba = (D, x, pack) => !!(D && D.dueno && D.prueba_dias > 0 && !(x && x.nota) && (pack ? !D.prueba_pack : !x.prueba_usada && !x.plan && !(x.regalo && D.campana)));
+  const diasDe = (D, x) => (x && x.prueba_dias != null ? x.prueba_dias : D.prueba_dias);  // G195: días de prueba de la ficha (o el general)
+  const puedePrueba = (D, x, pack) => !!(D && D.dueno && diasDe(D, pack ? null : x) > 0 && !(x && x.nota) && (pack ? !D.prueba_pack : !x.prueba_usada && !x.plan && !x.regalo));
   // G163 🔜 módulo que todavía no funciona en esta app: se ve deshabilitado con su nota (no se compra ni se prueba).
   const PRONTO = (x) => '<p class="cfxm-pronto">' + IC('🔜 ', 'reloj') + 'Todavía no disponible: ' + esc(x.nota) + '</p>';
   const USADA = IC('⌛ ', 'arena') + 'Ya usaste tu prueba gratis de este módulo con este correo (es 1 vez por correo). Tus datos quedan guardados: cómpralo y sigues.';
@@ -40,12 +44,12 @@
     const m = D && D.activo && (D.modulos || []).find((x) => x.clave === clave && x.vende);
     if (!el || !m || m.activo || !D.dueno || m.nota) return false;
     if (!puedePrueba(D, m)) { if (!m.prueba_usada) return false; el.innerHTML = '<p class="cfxd-usada">' + USADA + '</p>'; return true; }
-    el.innerHTML = '<button type="button" class="si" data-gratis style="width:100%">' + IC('🎁 ', 'regalo') + 'Probar ' + esc(m.nombre) + ' ' + D.prueba_dias + ' días gratis</button>';
+    el.innerHTML = '<button type="button" class="si" data-gratis style="width:100%">' + IC('🎁 ', 'regalo') + 'Probar ' + esc(m.nombre) + ' ' + diasDe(D, m) + ' días gratis</button>';
     const g = el.querySelector('[data-gratis]');
     g.onclick = async () => { if (await activarPrueba(o.rpc, clave, g)) { if (o.alCambiar) o.alCambiar(); else location.reload(); } };
     return true;
   }
-  const btnPrueba = (D, clave) => '<button type="button" class="si" data-gratis="' + esc(clave) + '">' + IC('🎁 ', 'regalo') + 'Probar ' + D.prueba_dias + ' días</button>';
+  const btnPrueba = (D, clave, x) => '<button type="button" class="si" data-gratis="' + esc(clave) + '">' + IC('🎁 ', 'regalo') + 'Probar ' + diasDe(D, x) + ' días</button>';
   const css = document.createElement('style');
   css.textContent =
     '.cfxm{display:grid;gap:12px}.cfxm *{box-sizing:border-box}.cfxm p{margin:4px 0}.cfxm .cfxm-sub{color:var(--cfx-texto-2,#5b6472);font-size:13px}' +
@@ -68,6 +72,10 @@
     '.cfxm-aviso{border-radius:12px;padding:10px 12px;background:rgba(217,162,27,.14);font-size:14px}.cfxm-camp{background:rgba(22,163,74,.14);font-weight:600}' +
     '.cfxm-pronto{border-radius:10px;padding:8px 10px;margin:8px 0 0;background:var(--cfx-fondo-2,rgba(100,116,139,.12));color:var(--cfx-texto-2,#5b6472);font-size:13px;font-weight:600}' +
     '.cfxm-chips span.cfxm-chip-pronto{opacity:.65}' +
+    '.cfxm-sec{margin:6px 0 0;font-size:17px}.cfxm-tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.cfxm-tags span{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--cfx-fondo-2,rgba(100,116,139,.14))}' +
+    '.cfxm-tags .cfxm-t-top{background:rgba(217,162,27,.22)}.cfxm-tags .cfxm-t-rec{background:rgba(37,99,235,.16)}.cfxm-tags .cfxm-t-of{background:rgba(22,163,74,.18)}' +
+    '.cfxm-inc{display:flex;flex-wrap:wrap;gap:6px}.cfxm-inc span{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(22,163,74,.12)}.cfxm-por{font-size:12px;color:var(--cfx-texto-2,#5b6472)}' +
+    '.cfxm-warn{color:#b45309;font-weight:700;font-size:13px}.cfxm-cup select{width:100%;margin-top:8px}' +
     '.cfxm-gratis{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#15803d;color:#fff;margin:4px 0}.cfxm-err{color:#b91c1c;font-size:13px;min-height:1em}';
   document.head.appendChild(css);
 
@@ -76,10 +84,19 @@
     let D = null, anual = false;
     const precio = (x) => anual ? x.precio * D.anual_meses : x.precio;
     const per = () => anual ? '/año' : '/mes';
-    const estado = (m) => m.plan ? '<span class="cfxm-ok">' + IC('✅ ', 'ok', 'verde') + 'Incluido en tu Premium</span>' : !m.vende ? '<span class="cfxm-ok">' + IC('✓ ', 'check') + 'Incluido</span>'
-      : !m.activo ? (m.prueba_usada ? '<span class="cfxm-sub">' + IC('⌛ ', 'arena') + 'Tu prueba gratis terminó. Tus datos siguen guardados: cómpralo y sigues.</span>' : '') : m.origen === 'prueba'
-      ? '<span class="cfxm-prueba">' + IC('🎁 ', 'regalo') + 'Prueba gratis hasta el ' + fecha(m.hasta) + '</span>' : m.origen === 'regalo' ? '<span class="cfxm-ok">' + IC('🎁 ', 'regalo') + 'Regalo hasta el ' + fecha(m.hasta) + '</span>'
-      : '<span class="cfxm-ok">' + IC('✅ ', 'ok', 'verde') + 'Activo hasta el ' + fecha(m.hasta) + '</span>';
+    // G195: por qué lo tiene y hasta cuándo.
+    const ORIGEN = { pago: ['✅', 'ok', 'Pagado'], prueba: ['🎁', 'regalo', 'Prueba gratis'], regalo: ['🎁', 'regalo', 'Regalo'], campana: ['📢', 'megafono', 'Oferta gratis'],
+      cupon: ['🏷️', 'etiqueta', 'Cupón'], transicion: ['🎁', 'regalo', 'Regalo de bienvenida'], referido: ['🤝', 'mano', 'Por invitar'] };
+    const estado = (m) => {
+      if (m.plan) return '<span class="cfxm-ok">' + IC('✅ ', 'ok', 'verde') + 'Incluido en tu Premium</span>';
+      if (!m.vende) return '<span class="cfxm-ok">' + IC('✓ ', 'check') + 'Incluido gratis</span>';
+      if (!m.activo) return m.prueba_usada ? '<span class="cfxm-sub">' + IC('⌛ ', 'arena') + 'Tu prueba gratis terminó. Tus datos siguen guardados: cómpralo y sigues.</span>' : '';
+      const o = ORIGEN[m.origen] || ORIGEN.pago;
+      return (m.gracia ? '<p class="cfxm-warn">' + IC('⚠️ ', 'alerta') + 'No pudimos cobrar tu renovación: revisa tu tarjeta en Mercado Pago (unos días de gracia).</p>' : '') +
+        '<span class="' + (m.origen === 'prueba' ? 'cfxm-prueba' : 'cfxm-ok') + '">' + IC(o[0] + ' ', o[1]) + o[2] + (m.siempre ? ' · para siempre' : ' hasta el ' + fecha(m.hasta)) + '</span>' +
+        (m.renovacion ? '<br><span class="cfxm-por">' + IC('🔁 ', 'repetir') + 'Se renueva solo' + (m.congelado ? ' · conservas tu precio de ' + pesos(m.congelado) + '/mes' : '') + '</span>' : '') +
+        (m.por_que && m.origen !== 'pago' ? '<br><span class="cfxm-por">' + esc(m.por_que) + '</span>' : '');
+    };
     const nombreDe = (k) => ((D.modulos.find((m) => m.clave === k) || {}).nombre || k);
     function producto(x) {
       // Con descuento Premium el monto no calza con el link fijo: paga con el link general o transferencia.
@@ -87,14 +104,14 @@
     }
     function pintar() {
       if (!D.activo) { zona.innerHTML = '<p class="cfxm-sub">Todos los módulos vienen incluidos en tu plan.</p>'; return; }
-      const mods = D.modulos.filter((m) => m.vende).sort((a, b) => (b.regalo && D.campana ? 1 : 0) - (a.regalo && D.campana ? 1 : 0));  // G74 b: los de regalo primero
+      const mods = D.modulos.filter((m) => m.vende && !m.plan);
       const enPlan = (k) => (D.modulos.find((m) => m.clave === k) || {}).plan;
       const packs = D.packs.filter((p) => !(p.modulos.length && p.modulos.every(enPlan))).map((p) => {  // G53: sin packs que el plan ya trae
         const activo = p.modulos.length && p.modulos.every((k) => (D.modulos.find((m) => m.clave === k) || {}).activo);
         const ahorro = p.suelto > p.lista ? Math.round(100 - p.lista * 100 / p.suelto) : 0;
         return '<div class="cfxm-pack' + (p.destacado ? ' cfxm-top' : '')  /* G129: 'top' chocaba con el encabezado fijo de Estaciona */ + '">' + (p.destacado ? '<span class="cfxm-tag">' + IC('⭐ ', 'estrella', 'oro') + 'Más elegido</span>' : '') +
           '<h3>' + esc(p.nombre) + '</h3><p class="cfxm-sub">' + esc(p.detalle) + '</p>' +
-          '<p class="cfxm-precio">' + pesos(precio(p)) + '<small>' + per() + '</small>' + (D.descuento ? '<span class="cfxm-antes">' + pesos(anual ? p.lista * D.anual_meses : p.lista) + '</span>' : '') + '</p>' +
+          '<p class="cfxm-precio">' + pesos(precio(p)) + '<small>' + per() + '</small>' + (p.precio < p.lista ? '<span class="cfxm-antes">' + pesos(anual ? p.lista * D.anual_meses : p.lista) + '</span>' : '') + '</p>' +
           (ahorro ? '<p class="cfxm-sub">Sueltos costarían ' + pesos(anual ? p.suelto * D.anual_meses : p.suelto) + ': ahorras ' + ahorro + '%</p>' : '') +
           '<div class="cfxm-chips">' + p.modulos.map((k) => (p.pronto || []).includes(k) ? '<span class="cfxm-chip-pronto">' + IC('🔜 ', 'reloj') + esc(nombreDe(k)) + '</span>' : '<span>' + esc(nombreDe(k)) + '</span>').join('') + '</div>' +
           ((p.pronto || []).length && !p.nota ? '<p class="cfxm-sub">' + IC('🔜 ', 'reloj') + '= todavía no disponible; se activa solo cuando esté listo.</p>' : '') + (p.nota && !activo ? PRONTO(p) : '') +
@@ -102,26 +119,50 @@
           (D.dueno ? '<div class="cfxm-btns">' + (!activo ? '<button type="button" data-probar="' + esc(p.clave) + '">' + IC('▶️ ', 'play') + 'Ver demo</button>' + (puedePrueba(D, p, true) ? btnPrueba(D, p.clave) : '') : '') +
             (p.nota ? '<button type="button" class="si" disabled>' + IC('🔜 ', 'reloj') + 'Pronto</button>' : '<button type="button" class="si" data-comprar="' + esc(p.clave) + '">' + (activo ? IC('🔁 ', 'repetir') + 'Renovar' : 'Comprar') + '</button>') + '</div>' : '') + '</div>';
       }).join('');
-      const sueltos = mods.map((m) => '<div class="cfxm-mod"><div class="cfxm-fila"><h3>' + esc(m.nombre) + '</h3><b>' + pesos(precio(m)) + per() + '</b></div>' +
-        (m.regalo && D.campana && !m.nota ? '<span class="cfxm-gratis">' + IC('🎁 ', 'regalo') + 'GRATIS ' + D.campana.meses + (D.campana.meses === 1 ? ' mes' : ' meses') + '</span>' : '') +
+      const tags = (m) => {
+        const t = [];
+        if (m.regalo && m.regalo_meses && !m.nota) t.push('<span class="cfxm-t-of">' + IC('🎁 ', 'regalo') + 'GRATIS ' + m.regalo_meses + (m.regalo_meses === 1 ? ' mes' : ' meses') + '</span>');
+        if (m.oferta && m.oferta.pct) t.push('<span class="cfxm-t-of">' + IC('📢 ', 'megafono') + '−' + m.oferta.pct + '% · ' + esc(m.oferta.nombre || 'oferta') + ' hasta el ' + fecha(m.oferta.hasta) + '</span>');
+        else if (m.cantidad_pct) t.push('<span class="cfxm-t-of">' + IC('🧺 ', 'bolsa') + '−' + m.cantidad_pct + '% por llevar varios</span>');
+        if (m.lanzamiento) t.push('<span class="cfxm-t-of">' + IC('🚀 ', 'cohete') + 'Precio de lanzamiento' + (m.lanzamiento.hasta ? ' hasta el ' + fecha(m.lanzamiento.hasta) : '') + '</span>');
+        if (m.top) t.push('<span class="cfxm-t-top">' + IC('⭐ ', 'estrella', 'oro') + 'Más vendido</span>');
+        if (m.recomendado) t.push('<span class="cfxm-t-rec">' + IC('💡 ', 'ampolleta') + 'Recomendado para ti</span>');
+        if (m.nuevo) t.push('<span>' + IC('✨ ', 'chispa') + 'Nuevo</span>');
+        return t.length ? '<div class="cfxm-tags">' + t.join('') + '</div>' : '';
+      };
+      const tarjeta = (m) => '<div class="cfxm-mod" data-mod="' + esc(m.clave) + '"><div class="cfxm-fila"><h3>' + esc(m.nombre) + '</h3><b>' + pesos(precio(m)) + per() +
+        (m.precio < m.lista ? '<span class="cfxm-antes">' + pesos(anual ? m.lista * D.anual_meses : m.lista) + '</span>' : '') + '</b></div>' + tags(m) +
         '<p class="cfxm-sub">' + esc(m.detalle) + '</p>' + estado(m) + (m.nota ? PRONTO(m) : '') +
-        (D.dueno && !m.plan ? '<div class="cfxm-btns">' + (!m.activo ? '<button type="button" data-probar="' + esc(m.clave) + '">' + IC('▶️ ', 'play') + 'Ver demo</button>' + (puedePrueba(D, m) ? btnPrueba(D, m.clave) : '') : '') +
-          (m.nota ? '<button type="button" class="si" disabled>' + IC('🔜 ', 'reloj') + 'Pronto</button>' : m.regalo && D.campana ? '<button type="button" class="si" data-regalo="' + esc(m.clave) + '">' + IC('🎁 ', 'regalo') + 'Activar gratis</button>'
-            : '<button type="button" class="si" data-comprar="' + esc(m.clave) + '">' + (m.activo && m.origen !== 'prueba' ? IC('🔁 ', 'repetir') + 'Renovar' : 'Comprar') + '</button>') + '</div>' : '') + '</div>').join('');
-      const incluidos = D.modulos.filter((m) => !m.vende);
-      const nReg = mods.filter((m) => m.regalo && !m.nota).length;
+        (D.dueno && !m.plan ? '<div class="cfxm-btns">' + (!m.activo ? '<button type="button" data-probar="' + esc(m.clave) + '">' + IC('▶️ ', 'play') + 'Ver demo</button>' + (puedePrueba(D, m) ? btnPrueba(D, m.clave, m) : '') : '') +
+          (m.nota ? '<button type="button" class="si" disabled>' + IC('🔜 ', 'reloj') + 'Pronto</button>' : m.regalo && !m.activo ? '<button type="button" class="si" data-regalo="' + esc(m.clave) + '">' + IC('🎁 ', 'regalo') + 'Activar gratis</button>'
+            : m.siempre || m.renovacion ? '' : '<button type="button" class="si" data-comprar="' + esc(m.clave) + '">' + (m.activo && m.origen === 'pago' ? IC('🔁 ', 'repetir') + 'Renovar' : 'Comprar') + '</button>') + '</div>' : '') + '</div>';
+      const peso = (m) => (m.regalo ? 8 : 0) + (m.recomendado ? 4 : 0) + (m.top ? 2 : 0) + (m.oferta ? 1 : 0);
+      const tuyos = D.modulos.filter((m) => m.grupo === 'tuyo'), dispo = mods.filter((m) => m.grupo !== 'tuyo').sort((a, b) => peso(b) - peso(a));
+      const sueltos = (tuyos.length ? '<h3 class="cfxm-sec">' + IC('🧩 ', 'apps') + 'Tuyos</h3><div class="cfxm-mods">' + tuyos.map(tarjeta).join('') + '</div>' : '') +
+        (dispo.length ? '<h3 class="cfxm-sec">' + IC('🛒 ', 'carro') + 'Disponibles</h3><div class="cfxm-mods">' + dispo.map(tarjeta).join('') + '</div>' : '');
+      const incluidos = D.modulos.filter((m) => m.grupo === 'incluido' || !m.vende);
+      const nReg = mods.filter((m) => m.regalo && !m.nota && !m.activo).length;
       zona.innerHTML = '<div class="cfxm">' +
-        (D.campana && nReg ? '<div class="cfxm-aviso cfxm-camp">' + IC('🎁 ', 'regalo') + 'Lanzamiento: ' + (nReg === 1 ? '1 módulo GRATIS' : nReg + ' módulos GRATIS') + ' por ' + D.campana.meses + (D.campana.meses === 1 ? ' mes' : ' meses') +
-          '. Toca ' + IC('🎁', 'regalo', 'en') + ' Activar gratis y lo tienes al tiro. Solo hasta el ' + fecha(D.campana.hasta) + '.</div>' : '') +
+        (nReg ? '<div class="cfxm-aviso cfxm-camp">' + IC('🎁 ', 'regalo') + (nReg === 1 ? '1 módulo GRATIS' : nReg + ' módulos GRATIS') + ' para ti. Toca ' + IC('🎁', 'regalo', 'en') + ' Activar gratis y lo tienes al tiro' +
+          (D.campana ? '. Solo hasta el ' + fecha(D.campana.hasta) : '') + '.</div>' : '') +
+        (D.ofertas || []).filter((x) => x.tipo === 'pct').map((x) => '<div class="cfxm-aviso cfxm-camp">' + IC('📢 ', 'megafono') + esc(x.nombre) + ': −' + x.valor + '% hasta el ' + fecha(x.hasta) + ' (ya descontado abajo).</div>').join('') +
+        ((D.cantidad || []).length ? '<div class="cfxm-aviso">' + IC('🧺 ', 'bolsa') + D.cantidad.map((c) => c.n + ' módulos: −' + c.pct + '%').join(' · ') + '</div>' : '') +
         (D.premium && D.descuento ? '<div class="cfxm-aviso">' + IC('⭐ ', 'estrella', 'oro') + 'Eres Premium: pagas ' + D.descuento + '% menos en los módulos' + (D.modulos.some((m) => m.plan) ? ' y algunos ya vienen incluidos' : '') + '.</div>'
           : D.descuento_pro ? '<div class="cfxm-aviso">' + IC('⭐ ', 'estrella', 'oro') + 'Con Premium pagas ' + D.descuento_pro + '% menos en todos los módulos.</div>' : '') +
         (D.dueno ? '' : '<p class="cfxm-sub">Solo el dueño del negocio puede comprar módulos.</p>') +
         '<div class="cfxm-per" role="group" aria-label="Forma de pago"><button type="button" data-per="m" class="' + (anual ? '' : 'on') + '">Mensual</button>' +
         '<button type="button" data-per="a" class="' + (anual ? 'on' : '') + '">Anual · ' + (12 - D.anual_meses) + ' meses gratis</button></div>' +
         (packs ? '<h3 style="margin:4px 0 0">Packs</h3><div class="cfxm-packs">' + packs + '</div>' : '') +
-        (sueltos ? '<h3 style="margin:4px 0 0">Módulos sueltos</h3><div class="cfxm-mods">' + sueltos + '</div>' : '') +
-        (incluidos.length ? '<p class="cfxm-sub">' + IC('✓ ', 'check') + 'Incluidos sin costo: ' + incluidos.map((m) => esc(m.nombre)).join(', ') + '</p>' : '') +
+        sueltos +
+        (incluidos.length ? '<h3 class="cfxm-sec">' + IC('✅ ', 'ok', 'verde') + 'Incluidos</h3><div class="cfxm-inc">' + incluidos.map((m) => '<span title="' + (m.plan ? 'Incluido en tu Premium' : 'Gratis para todos') + '">' + esc(m.nombre) +
+          (m.plan ? ' · ⭐' : '') + '</span>').join('') + '</div>' : '') +
+        // G195: a quien no es Premium se le dice qué trae Premium (siguen en Disponibles para comprarlos sueltos).
+        (!D.premium && D.modulos.some((m) => m.con_premium && m.vende) ? (incluidos.length ? '' : '<h3 class="cfxm-sec">' + IC('✅ ', 'ok', 'verde') + 'Incluidos</h3>') +
+          '<p class="cfxm-sub">' + IC('⭐ ', 'estrella', 'oro') + 'Con Premium vienen incluidos: ' + D.modulos.filter((m) => m.con_premium && m.vende).map((m) => esc(m.nombre)).join(', ') + '.</p>' : '') +
         '<p class="cfxm-sub">Se activan apenas revisamos tu pago. Si no renuevas, el módulo se apaga y tus datos quedan guardados: al volver a activarlo está todo.</p>' +
+        // G195 🏷️ cupón de módulos (meses gratis se activan aquí; los de % se pegan al pagar).
+        (D.dueno && D.cupones ? '<details class="cfxm-key cfxm-cup"><summary>' + IC('🏷️ ', 'etiqueta') + 'Tengo un cupón</summary><div class="cfxm-fila"><input id="cfxmCup" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" maxlength="20">' +
+          '<button type="button" class="si" data-cup>Usar</button></div><div id="cfxmCupX"></div></details>' : '') +
         // G81 d: key de módulo o pack (1 uso, la crea el CM en Control → 🔑 Keys).
         (D.dueno ? '<details class="cfxm-key"><summary>' + IC('🔑 ', 'llave') + 'Tengo una key</summary><div class="cfxm-fila"><input id="cfxmKey" placeholder="CFX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="20">' +
           '<button type="button" class="si" data-key>Activar</button></div></details>' : '') +
@@ -132,7 +173,26 @@
       return D;
     }
     el.onclick = async (ev) => {
-      const b = ev.target.closest('[data-per],[data-probar],[data-comprar],[data-regalo],[data-key],[data-gratis]'); if (!b || !D) return;
+      const b = ev.target.closest('[data-per],[data-probar],[data-comprar],[data-regalo],[data-key],[data-gratis],[data-cup],[data-cupok]'); if (!b || !D) return;
+      if (b.dataset.cup !== undefined || b.dataset.cupok !== undefined) {  // G195 🏷️
+        const err = el.querySelector('#cfxmErr'), cod = (el.querySelector('#cfxmCup').value || '').trim().toUpperCase(), X = el.querySelector('#cfxmCupX'); err.textContent = '';
+        if (!cod) return;
+        try {
+          if (b.dataset.cup !== undefined) {
+            const c = await o.rpc('cfx_modulo_cupon_ver', { p_codigo: cod, p_item: null });
+            if (c.tipo === 'pct') { X.innerHTML = '<p class="cfxm-sub">' + IC('🏷️ ', 'etiqueta') + '−' + c.valor + '%: toca Comprar en el módulo y pega el código en 🏷️ Cupón al pagar.</p>'; return; }
+            const ops = D.modulos.filter((m) => m.vende && !m.activo && !m.nota && !m.plan);
+            X.innerHTML = '<p class="cfxm-sub">' + IC('🎁 ', 'regalo') + c.valor + (c.valor === 1 ? ' mes' : ' meses') + ' gratis. Elige el módulo:</p><select id="cfxmCupM">' +
+              ops.map((m) => '<option value="' + esc(m.clave) + '">' + esc(m.nombre) + '</option>').join('') + '</select><div class="cfxm-btns"><button type="button" class="si" data-cupok>Activar gratis</button></div>';
+            return;
+          }
+          b.disabled = true;
+          const r = await o.rpc('cfx_modulo_cupon_usar', { p_codigo: cod, p_item: el.querySelector('#cfxmCupM').value });
+          if (!r.ok) throw new Error('Este cupón es de descuento: úsalo al pagar.');
+          aviso('🏷️ ¡Listo! Gratis hasta el ' + fecha(r.hasta)); await cargar(); if (o.alCambiar) o.alCambiar(D);
+        } catch (x) { err.textContent = (x && x.message) || String(x); b.disabled = false; }
+        return;
+      }
       if (b.dataset.gratis) { if (await activarPrueba(o.rpc, b.dataset.gratis, b)) { await cargar(); if (o.alCambiar) o.alCambiar(D); } return; }
       if (b.dataset.key !== undefined) {
         const err = el.querySelector('#cfxmErr'); err.textContent = ''; b.disabled = true;
@@ -237,7 +297,7 @@
     mercadolibre: { tit: 'Mercado Libre', pasos: [['fila', IC('🛒 ', 'carro') + 'Vendiste 2 × Polera en Mercado Libre'], ['aviso', IC('📦 ', 'caja') + 'Tu stock baja solo: 10 → 8'], ['der', IC('✏️ ', 'lapiz') + 'Cambias el stock en la Caja'], ['aviso', IC('✅ ', 'ok', 'verde') + 'Mercado Libre se actualiza solo']] },
     proveedores: { tit: 'Stock mínimo y proveedores', pasos: [['fila', IC('📦 ', 'caja') + 'Harina: mínimo 10 · quedan 4'], ['aviso', IC('⚠️ ', 'alerta', 'ambar') + 'Bajó de su mínimo'], ['der', IC('💬 ', 'chat') + '“Hola Don Juan, necesito: 16 × Harina, 12 × Azúcar”'], ['aviso', IC('✅ ', 'ok', 'verde') + 'Pedido al proveedor en 1 toque']] },
     sucursales: { tit: 'Sucursales y bodegas', pasos: [['fila', IC('🏬 ', 'tienda') + 'Centro: 12 · Mall: 5 · Bodega: 30'], ['izq', IC('🛒 ', 'carro') + 'Venta en la Caja del Mall → baja solo ahí'], ['fila', '⇄ Mover 10 de Bodega a Mall'], ['aviso', IC('✅ ', 'ok', 'verde') + 'Sabes qué hay en cada local']] },
-    otro_negocio: { tit: 'Barbería + Spa', pasos: [['fila', IC('💈 ', 'tijera') + 'Barbería El Filo · tu Premium y tus módulos'], ['izq', IC('🌿 ', 'hoja') + 'Abres Spa Armonía con el mismo correo'], ['fila', IC('🔀 ', 'repetir') + 'Cambias entre los dos con un toque'], ['aviso', IC('🧩 ', 'pieza') + 'Los módulos sirven para los dos: pagas una sola vez']] },
+    otro_negocio: { tit: 'Barbería + Spa', pasos: [['fila', IC('💈 ', 'tijera') + 'Barbería El Filo · tu Premium y tus módulos'], ['izq', IC('🌿 ', 'hoja') + 'Abres Spa Armonía con el mismo correo'], ['fila', IC('🔀 ', 'repetir') + 'Cambias entre los dos con un toque'], ['aviso', IC('🧩 ', 'apps') + 'Los módulos sirven para los dos: pagas una sola vez']] },
     estudio: { tit: 'Estudio de contenido', pasos: [['fila', IC('🎯 ', 'diana') + 'Objetivo: ' + IC('💰', 'billete', 'en') + ' Vender · Instagram'], ['der', IC('🎣 ', 'anzuelo') + '“Estás perdiendo plata por esto: el freno chilla”'], ['fila', IC('🎬 ', 'video') + 'Guión por segundos · copy · #hashtags · ' + IC('📋', 'portapapeles', 'en') + ' Copiar'], ['aviso', IC('📊 ', 'grafico') + 'Tus reels de los viernes 19:00 rinden ▲ 140 %']] },
     promos: { tit: 'Promo destacada', pasos: [['fila', IC('📣 ', 'megafono') + '“2x1 en cortes este jueves” + foto'], ['izq', IC('📱 ', 'celular') + 'Tus clientes la ven al abrir la app'], ['barras', [['Vieron', 80], ['Tocaron', 35]]], ['aviso', IC('✅ ', 'ok', 'verde') + '28 la vieron · 12 la tocaron']] },
     ganancias: { tit: 'Ganancias y ocupación', pasos: [['fila', IC('📊 ', 'grafico') + 'Noviembre: $186.000 · 42 reservas'], ['fila', IC('📈 ', 'tendencia') + 'Ocupación: Lugar centro 78 % · Lugar casa 35 %'], ['fila', IC('📅 ', 'calendario') + 'Tu mejor día: viernes'], ['aviso', IC('⬇️ ', 'bajar') + 'Planilla para Excel con un toque']] },
@@ -282,12 +342,12 @@
     d.innerHTML = '<div><button type="button" class="cfxd-x" data-x aria-label="Cerrar">' + IC('✕', 'cerrar', 'solo') + '</button><h2>' + esc(x.nombre) + '</h2><p class="cfxd-sub">' + esc(x.detalle) + '</p>' +
       (pack ? '<div class="cfxd-chips">' + lista.map((m, i) => '<button type="button" data-i="' + i + '">' + esc(m.nombre) + '</button>').join('') + '</div>' : '') +
       // G142 a: 🎁 arriba (a la vista sin desplazar) y, si ese correo ya lo probó, se DICE (no desaparece en silencio).
-      (puedeProbar ? '<div class="cfxd-btns cfxd-top"><button type="button" class="si" data-gratis>' + IC('🎁 ', 'regalo') + 'Probar ' + D.prueba_dias + ' días gratis</button></div>' : '') +
+      (puedeProbar ? '<div class="cfxd-btns cfxd-top"><button type="button" class="si" data-gratis>' + IC('🎁 ', 'regalo') + 'Probar ' + diasDe(D, pack ? null : mod) + ' días gratis</button></div>' : '') +
       (usada ? '<p class="cfxd-usada">' + USADA + '</p>' : '') +
       '<div class="cfxd-esc" aria-live="polite"></div><p class="cfxd-ej">' + IC('▶️ ', 'play') + 'Ejemplo con datos inventados: no usa ni cambia nada de tu negocio. <a href="#" data-otra>Ver otra vez</a></p>' +
       (x.precio ? '<p class="cfxd-precio">' + pesos(x.precio) + '<small>/mes</small></p>' : '') +
       '<div class="cfxd-btns">' +
-      (x.nota && !activo ? PRONTO(x) + '<button type="button" class="si" disabled>' + IC('🔜 ', 'reloj') + 'Pronto</button>' : activo ? '' : D.dueno && !pack && mod.regalo && D.campana ? '<button type="button" class="si" data-regalo>' + IC('🎁 ', 'regalo') + 'Activar gratis ' + D.campana.meses + (D.campana.meses === 1 ? ' mes' : ' meses') + '</button>'
+      (x.nota && !activo ? PRONTO(x) + '<button type="button" class="si" disabled>' + IC('🔜 ', 'reloj') + 'Pronto</button>' : activo ? '' : D.dueno && !pack && mod.regalo && mod.regalo_meses ? '<button type="button" class="si" data-regalo>' + IC('🎁 ', 'regalo') + 'Activar gratis ' + mod.regalo_meses + (mod.regalo_meses === 1 ? ' mes' : ' meses') + '</button>'
         : D.dueno ? '<button type="button" class="' + (puedeProbar ? '' : 'si') + '" data-comprar>Comprar</button>' : '<p class="cfxd-sub" style="text-align:center">Pídele al dueño del negocio que lo active en ' + IC('🧩', 'apps', 'en') + ' Módulos.</p>') +
       '<button type="button" class="cerrar" data-x>Cerrar</button></div><p class="cfxd-err"></p></div>';
     document.body.appendChild(d);
@@ -333,7 +393,7 @@
     if (!m || m.activo) return false;
     el.innerHTML = '<div class="cfxk"><div class="ico">' + IC('🧩', 'apps', 'solo') + '</div><h2>' + esc(m.nombre) + '</h2><p>' + esc(m.detalle) + '</p>' +
       '<p><b>Este módulo no está activo en tu negocio.</b></p>' + (m.nota ? PRONTO(m) : '') + (m.prueba_usada && D.dueno ? '<p class="cfxd-usada">' + USADA + '</p>' : '') +
-      (puedePrueba(D, m) ? '<button type="button" data-gratis>' + IC('🎁 ', 'regalo') + 'Probar ' + D.prueba_dias + ' días gratis</button> ' : '') + '<button type="button" data-demo>' + IC('▶️ ', 'play') + (m.prueba_usada && !m.nota ? 'Ver y comprar' : 'Ver demo') + '</button></div>';
+      (puedePrueba(D, m) ? '<button type="button" data-gratis>' + IC('🎁 ', 'regalo') + 'Probar ' + diasDe(D, m) + ' días gratis</button> ' : '') + '<button type="button" data-demo>' + IC('▶️ ', 'play') + (m.prueba_usada && !m.nota ? 'Ver y comprar' : 'Ver demo') + '</button></div>';
     el.querySelector('[data-demo]').onclick = () => probar(clave, Object.assign({}, o, { datos: D }));
     const g = el.querySelector('[data-gratis]');
     if (g) g.onclick = async () => { if (await activarPrueba(o.rpc, clave, g)) { if (o.alCambiar) o.alCambiar(); else location.reload(); } };

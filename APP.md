@@ -160,3 +160,6 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 
 ## 🛒 G194 (4.15, núcleo 3.99)
 - Caja → 🛒 Nueva venta (equipo.js ventaNueva) = venta universal del núcleo (CFX_VENTA, igual a Despega): servicios por categoría + 🛍️ productos con stock en un cajón, Otro, − cantidad +, precio con 🧮, efectivo/transferencia, vuelto, cliente/propina/barbero/nota. Cada servicio = 1 corte (anotar_corte, comisiones igual); Otro = 1 fila con su total; producto = producto_vender. Si algo falla a medias, lo ya anotado sale de la venta (no se cobra 2 veces). El barbero la usa sin montos. "✏️ Anotar a mano (con dictado)" abre el formulario de antes; tocar un movimiento lo edita como siempre. Prueba g194.js.
+
+## 🧩 G195 (núcleo 4.00) módulos = derechos de uso
+Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulos_fichas(lista, premium) + cfx_modulos_app lee el registro). Módulo nuevo → agregarlo a esa lista (llega APAGADO al precio general). Acceso SOLO con cfx_modulo_de. Precios/ofertas/cupones/regalos: CM → Control → 🧩 Módulos. ⭐ Premium de fábrica: recordatorios, sellos, campanas (15 fichas). cfx_modulo_plan_app → false (Premium sale de la ficha; bar_tiene sigue para planes).

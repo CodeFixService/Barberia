@@ -198,8 +198,8 @@
         const ren = medio === 'mp' && (plan.k === 'mensual' || plan.k === 'anual') && !obligatorio && !miSub;
         if (!ren) o._renovar = false;
         const precio = (x) => x.k === 'meses' ? x.p * x.m : x.p;
-        // 🏷️ Cupón bien a la vista (Premium; los módulos traen su propio descuento Premium).
-        const cajaCupon = pr ? '' : cupon
+        // 🏷️ Cupón bien a la vista (Premium; G195: también módulos, con sus cupones de módulos del CM; equipos no).
+        const cajaCupon = pr && /^equipos_/.test(pr.clave || '') ? '' : cupon
           ? '<div class="cp-cupon on"><span>' + IC('🏷️', 'etiqueta', 'solo') + '</span><b>Cupón ' + esc(cupon.codigo) + ' · −' + cupon.pct + '%<small>Ya está descontado del total</small></b><button type="button" data-sincupon>Quitar</button></div>'
           : '<div class="cp-cupon"><span>' + IC('🏷️', 'etiqueta', 'solo') + '</span><input id="cpCupon" placeholder="¿Tienes cupón?" autocapitalize="characters" autocomplete="off" aria-label="Cupón de descuento"><button type="button" data-cupon>Aplicar</button></div>';
         caja.innerHTML = '<h2>' + (obligatorio ? IC('🚀 ', 'cohete') + 'Activa tu cuenta' : pr ? esc(pr.nombre) : IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium') + '</h2>' + lib + subHtml() + prueba() +
@@ -254,12 +254,39 @@
         try { foto = await achicar(ev.target.files[0]); pintar(); } catch (x) { caja.querySelector('#cpErr').textContent = x.message; }
       });
       caja.addEventListener('click', async (ev) => {
-        const b = ev.target.closest('[data-p],[data-m],[data-copiar],[data-d],[data-enviar],[data-cupon],[data-sincupon],[data-key],[data-mp],[data-subq],[data-subrev]'); if (!b) return;
+        const b = ev.target.closest('[data-p],[data-m],[data-copiar],[data-d],[data-enviar],[data-cupon],[data-sincupon],[data-key],[data-mp],[data-subq],[data-subrev],[data-motivo]'); if (!b) return;
+        // G195 💔 quitar la renovación de un módulo: motivo breve (1 toque) + oferta para quedarse (si el CM la tiene prendida).
+        if ('subq' in b.dataset && pr && miSub && miSub.estado !== 'pendiente' && !b.dataset.listo) {
+          const z = b.closest('.cp-sub'); if (!z || z.querySelector('[data-motivo]')) return;
+          b.insertAdjacentHTML('afterend', '<p style="margin:8px 0 4px;font-size:13px"><b>¿Por qué lo quitas?</b></p><div class="cp-fila" style="flex-wrap:wrap">' +
+            ['Muy caro', 'No lo uso', 'Le falta algo', 'Solo quería probar', 'Otro motivo'].map((t) => '<button type="button" data-motivo="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>');
+          return;
+        }
+        if (b.dataset.motivo) {
+          const err = caja.querySelector('#cpSubErr'); b.disabled = true;
+          try {
+            const r = await o.rpc('cfx_modulo_baja', { p_item: pr.clave, p_motivo: b.dataset.motivo });
+            if (r && r.oferta_meses && window.CFX_DIALOGO && await window.CFX_DIALOGO.confirmar('🎁 Quédate y te regalamos ' + r.oferta_meses + (r.oferta_meses === 1 ? ' mes' : ' meses') + ' gratis de ' + pr.nombre + '. Tu renovación sigue igual.', { si: 'Me quedo' })) {
+              const q = await o.rpc('cfx_modulo_quedarse', { p_item: pr.clave });
+              if (window.CFX_DIALOGO) window.CFX_DIALOGO.avisar('🎉 ¡Gracias por quedarte! ' + pr.nombre + ' activo hasta el ' + fechaL(q.hasta) + '.');
+              if (o.alPagar) o.alPagar(); return abrir(o);
+            }
+            const q = caja.querySelector('[data-subq]'); if (q) { q.dataset.listo = '1'; q.click(); }
+          } catch (x) { if (err) err.textContent = (x && x.message) || String(x); b.disabled = false; }
+          return;
+        }
         if (b.dataset.p) { plan = L[+b.dataset.p]; o._pagado = ''; pintar(); }
         else if ('cupon' in b.dataset) {
           const cod = caja.querySelector('#cpCupon').value.trim().toUpperCase();
           if (!cod) { caja.querySelector('#cpCupon').focus(); return; }
-          try { cupon = { codigo: cod, pct: await o.rpc('cfx_cupon_ver', { p_codigo: cod }) }; o._pagado = ''; pintar(); }
+          try {
+            if (pr) {  // G195: cupón de módulos (de % se descuenta aquí; el de meses gratis se activa en 🧩 Módulos)
+              const c = await o.rpc('cfx_modulo_cupon_ver', { p_codigo: cod, p_item: pr.clave });
+              if (c.tipo !== 'pct') throw new Error('Este cupón regala meses: actívalo en 🧩 Módulos → 🏷️ Tengo un cupón.');
+              cupon = { codigo: cod, pct: c.pct };
+            } else cupon = { codigo: cod, pct: await o.rpc('cfx_cupon_ver', { p_codigo: cod }) };
+            o._pagado = ''; pintar();
+          }
           catch (x) { caja.querySelector('#cpErr').textContent = (x && x.message) || String(x); }
         } else if ('sincupon' in b.dataset) { cupon = null; o._pagado = ''; pintar(); }
         else if ('key' in b.dataset) return;

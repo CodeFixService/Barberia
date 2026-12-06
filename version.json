@@ -1,6 +1,6 @@
 {
-  "version": "4.15",
-  "bd": "3.40",
+  "version": "4.16",
+  "bd": "3.41",
   "funcion": "1.5",
-  "notas": "🧾 Tu boleta aparece en Mis comprobantes y los términos son más claros (IVA incluido, retracto de 10 días)."
+  "notas": "🧩 Módulos: ahora ves ✅ Incluidos, 🧩 Tuyos (con fecha y origen) y 🛒 Disponibles, con ofertas y 🏷️ cupones."
 }
