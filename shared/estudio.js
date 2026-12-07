@@ -224,8 +224,22 @@
         return { tipo: 'idea', estado: 'publicada', titulo: tx, fecha: fh ? fh.slice(0, 10) : null,
           datos: { gancho: tx.slice(0, 300), red: REDES.some((x) => x[0] === red) ? red : 'instagram', formato: String(ex.formato || f.tipo || 'reel').slice(0, 60), hora: fh.slice(11, 13) ? fh.slice(11, 13) + ':00' : '', fecha_plan: fh.slice(0, 10) || null, tema: String(ex.tema || 'Importado').slice(0, 60), estructura: 'importado', m } };
       });
-      await guardar(rows); toast('✅ ' + rows.length + ' publicaciones con métricas');
+      // G196 CM #1: subir el MISMO export cada mes SUMA lo nuevo y ACTUALIZA lo que ya estaba (misma red + fecha + texto), nunca duplica.
+      const clave = (red, f, t) => (red + '|' + (f || '') + '|' + String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80));
+      const ya = {}; publicadas().forEach((i) => { ya[clave((i.datos || {}).red, i.fecha, i.titulo)] = i; });
+      let nu = 0, ac = 0; const vistos = {};
+      const fin = rows.filter((r) => { const k = clave(r.datos.red, r.fecha, r.titulo); if (vistos[k]) return false; vistos[k] = 1; const v = ya[k]; if (v) { r.id = v.id; r.datos = Object.assign({}, v.datos, { m: r.datos.m }); ac++; } else nu++; return true; });
+      await guardar(fin); toast('✅ ' + nu + ' nuevas · ' + ac + ' actualizadas (no se duplica nada)');
     });
+    // G196 CM #1: balance mes a mes (lo que se va sumando) + bajar reporte + limpiar
+    const porMes = () => { const g = {}; publicadas().forEach((i) => { const k = (i.fecha || '').slice(0, 7) || 'sin fecha', m = i.datos.m, x = (g[k] = g[k] || { n: 0, v: 0, s: 0, c: 0, g: 0, co: 0 }); x.n++; x.v += +m.vistas || 0; x.s += +m.seguidores || 0; x.c += +m.clientes || 0; x.g += +m.guardados || 0; x.co += +m.compartidos || 0; }); return Object.keys(g).sort().reverse().map((k) => [k, g[k]]); };
+    const bajarReporte = () => bajarCsv('reporte-redes-' + hoy() + '.csv', [['mes', 'publicaciones', 'vistas', 'seguidores nuevos', 'clientes', 'guardados', 'compartidos']].concat(porMes().map((r) => [r[0], r[1].n, r[1].v, r[1].s, r[1].c, r[1].g, r[1].co])).concat([[], ['fecha', 'red', 'formato', 'descripcion', 'vistas', 'guardados', 'compartidos', 'comentarios', 'seguidores nuevos', 'clientes']]).concat(publicadas().slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).map((i) => { const m = i.datos.m; return [i.fecha || '', i.datos.red || '', i.datos.formato || '', i.titulo || '', +m.vistas || 0, +m.guardados || 0, +m.compartidos || 0, +m.comentarios || 0, +m.seguidores || 0, +m.clientes || 0]; })));
+    async function limpiarHist() {
+      const P = publicadas(); if (!P.length) return toast('No hay historial que limpiar.');
+      if (!(await (window.CFX_DIALOGO ? CFX_DIALOGO.confirmar('¿Limpiar las ' + P.length + ' publicaciones con métricas? Baja antes el reporte si lo quieres guardar. Tus ideas por publicar y tu base NO se tocan.', { si: 'Limpiar' }) : Promise.resolve(false)))) return;
+      const ids = P.map((i) => i.id); for (let k = 0; k < ids.length; k += 500) await borrar(ids.slice(k, k + 500));
+      toast('🧹 Historial limpio'); pintar();
+    }
 
     /* ---------- pantallas ---------- */
     const sinMod = () => D.puede ? '' : '<div class="e-card"><p>' + IC('🧩 ', 'apps') + '<b>Estudio de contenido</b> es un módulo: ideas para tus redes con gancho, guión, copy y hashtags listos para copiar. Pruébalo gratis 7 días o actívalo.</p>' +
@@ -295,6 +309,9 @@
       const porT = {}; P.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).forEach((i) => { const t = i.datos.tema; if (t) (porT[t] = porT[t] || []).push(puntos(i.datos.m) / media); });
       const cans = Object.keys(porT).filter((t) => porT[t].length >= 3 && porT[t].slice(0, 3).every((v) => v < 0.8));
       if (cans.length) x += '<div class="e-card"><b>' + IC('😴 ', 'sueno') + 'Temas cansados</b><p class="e-sub">' + cans.map(esc).join(', ') + ': sus últimas 3 rindieron bajo el promedio. Descánsalos 2 semanas.</p></div>';
+      const PM = porMes();
+      x += '<div class="e-card" id="cfxEstMes"><b>' + IC('📅 ', 'calendario') + 'Mes a mes</b>' + PM.slice(0, 12).map((r) => '<p class="e-sub"><b>' + esc(r[0]) + '</b> · ' + r[1].n + ' publ. · ' + IC('👁️', 'ojo', 'en') + ' ' + r[1].v.toLocaleString('es-CL') + ' · +' + r[1].s + ' seg. · ' + r[1].c + ' clientes</p>').join('') +
+        '<p class="e-sub">Sube el export de cada mes: lo nuevo se suma y lo repetido se actualiza.</p><div class="e-b"><button type="button" class="small alt" data-e="reporte">' + IC('⬇️ ', 'bajar') + 'Bajar reporte</button>' + (D.puede ? '<button type="button" class="small alt" data-e="limpiarHist">' + IC('🧹 ', 'escoba') + 'Limpiar historial</button>' : '') + '</div></div>';
       const mes = hoy().slice(0, 7), delMes = P.filter((i) => (i.fecha || '').slice(0, 7) === mes);
       if (delMes.length) { const b = delMes.sort((a, c) => puntos(c.datos.m) - puntos(a.datos.m))[0]; x += '<div class="e-card"><b>' + IC('📈 ', 'tendencia') + 'Lo mejor del mes</b><p class="e-sub">' + esc(b.titulo) + ' · ' + IC('👁️', 'ojo', 'en') + ' ' + (+b.datos.m.vistas || 0) + '</p>' + (D.puede ? '<button type="button" class="small ok" data-e="masAsi" data-id="' + esc(b.id) + '">' + IC('✨ ', 'chispa') + 'Más como esta</button>' : '') + '</div>'; }
       return x;
@@ -387,6 +404,8 @@
         if (a === 'volverLista') { ui.det = null; ui.v = 'semana'; return pintar(); }
         if (a === 'subirBase') return subirBase();
         if (a === 'subirHist') return subirHistorial();
+        if (a === 'reporte') return bajarReporte();
+        if (a === 'limpiarHist') return limpiarHist();
         if (a === 'plant') return bajarCsv('plantilla-' + b.dataset.p + '.csv', PLANT[b.dataset.p]());
         if (a === 'agregar' || a === 'tema') { ui.tema = b.dataset.t || ''; pintar(); const t = z.querySelector('#cfxEstTema'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' }); return; }
         if (a === 'cerrarTema') { ui.tema = null; return pintar(); }

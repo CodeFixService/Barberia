@@ -727,8 +727,26 @@
     '.cfx-calc-k .op{color:var(--brand,var(--marca,#2563eb));background:color-mix(in srgb,var(--brand,var(--marca,#2563eb)) 9%,transparent)}.cfx-calc-k .ig{background:var(--brand,var(--marca,#2563eb));border-color:transparent;color:var(--cfx-mas-ink,#fff)}' +
     '.cfx-calc-k button:active{transform:scale(.96)}.cfx-calc-w{display:flex;gap:6px;align-items:stretch}.cfx-calc-w>input{flex:1;min-width:0}' +
     '.cfx-calc-b{flex:none;width:46px;min-width:46px!important;min-height:44px;margin:0!important;padding:0!important;display:grid!important;place-items:center;border-radius:12px!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:var(--cfx-tarjeta,#fff)!important;color:var(--brand,var(--marca,#2563eb))!important;box-shadow:none!important;cursor:pointer}' +
-    '.cfx-calc-b svg{width:22px;height:22px}';
+    '.cfx-calc-b svg{width:22px;height:22px}' +
+    '.cfx-calc-mas{margin-top:10px;border:1px solid var(--cfx-borde,#d0d5dd);border-radius:14px;padding:4px 10px}.cfx-calc-mas>summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:32px}' +
+    '.cfx-calc-ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.cfx-calc-ch button{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--cfx-borde,#d0d5dd);background:transparent;font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.cfx-calc-ch button.on{background:var(--brand,var(--marca,#2563eb));color:var(--cfx-mas-ink,#fff);border-color:transparent}' +
+    '.cfx-calc-fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}.cfx-calc-fm label{display:flex;flex-direction:column;font-size:12px;gap:2px;min-width:0}.cfx-calc-fm input{min-width:0;width:100%}' +
+    '.cfx-calc-rs{margin:8px 0 6px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.cfx-calc-rs b{font-size:17px}.cfx-calc-h>div{overflow-y:auto;overscroll-behavior:contain}';
   (d.head || d.documentElement).appendChild(cs2);
+  // G196 Billetera #13 · 🧰 Más cálculos de negocio (dentro de la misma calculadora). Cada uno: campos → resultado → "Pasar" lo deja en la calculadora.
+  const N2 = (n) => (!isFinite(n) ? '—' : (Math.round(n * 100) / 100).toLocaleString('es-CL', { maximumFractionDigits: 2 }));
+  const HERR = [
+    ['prom', 'Promedio', [['l', 'Números (separa con espacio)', 'text']], (v) => { const L = String(v.l || '').split(/[\s;+]+/).filter(Boolean).map(leerNum); if (!L.length) return null; const t = L.reduce((a, b) => a + b, 0); return [t / L.length, 'Promedio <b>' + N2(t / L.length) + '</b><br>Suma ' + N2(t) + ' · ' + L.length + ' números · mín ' + N2(Math.min.apply(0, L)) + ' · máx ' + N2(Math.max.apply(0, L))]; }],
+    ['pct', '% de un monto', [['a', 'Monto'], ['p', '%']], (v) => [v.a * v.p / 100, v.p + '% de ' + N2(v.a) + ' = <b>' + N2(v.a * v.p / 100) + '</b><br>Monto + ' + v.p + '% = ' + N2(v.a * (1 + v.p / 100))]],
+    ['desc', 'Descuento', [['a', 'Precio'], ['p', '% dcto.']], (v) => [v.a * (1 - v.p / 100), 'Queda en <b>' + N2(v.a * (1 - v.p / 100)) + '</b><br>Ahorro ' + N2(v.a * v.p / 100)]],
+    ['margen', 'Margen', [['c', 'Costo'], ['a', 'Precio venta']], (v) => v.a ? [v.a - v.c, 'Ganas <b>' + N2(v.a - v.c) + '</b> por unidad<br>Margen ' + N2((v.a - v.c) / v.a * 100) + '% de la venta' + (v.c ? ' · recargo ' + N2((v.a - v.c) / v.c * 100) + '% sobre el costo' : '')] : null],
+    ['precio', 'Precio con ganancia', [['c', 'Costo'], ['p', '% ganancia']], (v) => [v.c * (1 + v.p / 100), 'Véndelo a <b>' + N2(v.c * (1 + v.p / 100)) + '</b><br>Ganas ' + N2(v.c * v.p / 100) + ' por unidad']],
+    ['iva', 'IVA 19%', [['a', 'Monto']], (v) => [v.a * 1.19, 'Si es neto: + IVA ' + N2(v.a * 0.19) + ' = <b>' + N2(v.a * 1.19) + '</b><br>Si ya trae IVA: neto ' + N2(v.a / 1.19) + ' · IVA ' + N2(v.a - v.a / 1.19)]],
+    ['var', 'Subió / bajó %', [['c', 'Antes'], ['a', 'Ahora']], (v) => v.c ? [(v.a - v.c) / v.c * 100, (v.a >= v.c ? 'Subió ' : 'Bajó ') + '<b>' + N2(Math.abs((v.a - v.c) / v.c * 100)) + '%</b><br>Diferencia ' + N2(v.a - v.c)] : null],
+    ['div', 'Dividir / cuotas', [['a', 'Monto'], ['n', 'Entre (personas o cuotas)']], (v) => v.n ? [v.a / v.n, 'Cada uno <b>' + N2(v.a / v.n) + '</b>'] : null],
+    ['r3', 'Regla de 3', [['c', 'Si'], ['a', 'vale'], ['n', 'entonces']], (v) => v.c ? [v.n * v.a / v.c, 'Vale <b>' + N2(v.n * v.a / v.c) + '</b>'] : null]
+  ];
   const fmtN = (n) => { if (!isFinite(n)) return 'Error'; const r = Math.round(n * 100) / 100; return r.toLocaleString('es-CL', { maximumFractionDigits: 2 }); };
   const fmtEx = (s) => s.replace(/\d+(\.\d*)?/g, (m) => { const [e, dec] = m.split('.'); return (+e).toLocaleString('es-CL') + (dec != null ? ',' + dec : ''); }).replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
   // Calcula "12+3*4%": números, + - * / y % al final de un número. Devuelve NaN si está incompleto.
@@ -750,11 +768,35 @@
     o = o || {};
     let ex = o.valor != null && +o.valor ? String(+o.valor) : '';
     const IC2 = (n) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, 'solo') : '');
+    // G196: productos que la app registra (CFX_CALC.productos = () => [{ nombre, precio }]) u o.productos → tocar = sumar su precio.
+    let PROD = []; try { PROD = (o.productos || (typeof window.CFX_CALC.productos === 'function' ? window.CFX_CALC.productos() : []) || []).filter((p) => p && p.nombre && +p.precio > 0).slice(0, 60); } catch (e) { PROD = []; }
     const g = hoja(o.titulo || 'Calculadora', '<div class="cfx-calc-ex" aria-live="polite"></div><div class="cfx-calc-pan"></div>' +
       '<div class="cfx-calc-k">' + [['C', 'C', 'op'], ['%', '%', 'op'], ['⌫', 'b', 'op'], ['÷', '/', 'op'], ['7'], ['8'], ['9'], ['×', '*', 'op'], ['4'], ['5'], ['6'], ['−', '-', 'op'], ['1'], ['2'], ['3'], ['+', '+', 'op'], ['00'], ['0'], [',', '.'], ['=', '=', 'ig']]
         .map((k) => '<button type="button" data-k="' + (k[1] || k[0]) + '" class="' + (k[2] || '') + '" aria-label="' + ({ b: 'Borrar', C: 'Limpiar', '/': 'Dividir', '*': 'Multiplicar', '-': 'Restar', '+': 'Sumar', '=': 'Igual' }[k[1]] || k[0]) + '">' + k[0] + '</button>').join('') + '</div>' +
+      '<details class="cfx-calc-mas" data-cfx-calc-herr><summary>🧰 Más cálculos</summary><div class="cfx-calc-ch">' + HERR.map((h) => '<button type="button" data-herr="' + h[0] + '">' + h[1] + '</button>').join('') + '</div><div data-herr-f></div></details>' +
+      (PROD.length ? '<details class="cfx-calc-mas"><summary>🏷️ Mis productos (' + PROD.length + ')</summary><p style="font-size:12px;opacity:.7;margin:0 0 4px">Toca uno para sumarlo.</p><div class="cfx-calc-ch">' + PROD.map((p, k) => '<button type="button" data-prod="' + k + '">' + esc(p.nombre) + ' · ' + fmtN(p.precio) + '</button>').join('') + '</div></details>' : '') +
       '<div class="cfx-el-pie"><button type="button" data-x>Cerrar</button><button type="button" class="si" data-usar>' + (o.alUsar ? 'Usar' : 'Copiar') + '</button></div>');
+    g.classList.add('cfx-calc-h');  // G196: con 🧰 abierto la hoja se desliza
     const pan = g.querySelector('.cfx-calc-pan'), exE = g.querySelector('.cfx-calc-ex');
+    // G196 Billetera #13: herramientas y productos
+    const fH = g.querySelector('[data-herr-f]'); let herr = null, resH = null;
+    const pintarH = () => {
+      if (!herr) { fH.innerHTML = ''; return; }
+      const vals = {}; fH.querySelectorAll('[data-hc]').forEach((i) => { vals[i.dataset.hc] = i.type === 'text' ? i.value : leerNum(i.value); });
+      let r = null; try { r = herr[3](vals); } catch (e) { r = null; }
+      resH = r && isFinite(r[0]) ? r[0] : null;
+      fH.querySelector('.cfx-calc-rs').innerHTML = r ? r[1] : '<span style="opacity:.6">Llena los datos.</span>';
+      fH.querySelector('[data-herr-usar]').disabled = resH == null;
+    };
+    const abrirH = (k) => {
+      herr = HERR.find((h) => h[0] === k) || null;
+      g.querySelectorAll('[data-herr]').forEach((b) => b.classList.toggle('on', !!herr && b.dataset.herr === herr[0]));
+      if (!herr) return pintarH();
+      fH.innerHTML = '<div class="cfx-calc-fm">' + herr[2].map((c) => '<label>' + esc(c[1]) + '<input data-hc="' + c[0] + '" type="text" inputmode="' + (c[2] ? 'text' : 'decimal') + '" autocomplete="off"' + (c[2] ? ' data-txt' : '') + '></label>').join('') + '</div><div class="cfx-calc-rs" aria-live="polite"></div><button type="button" data-herr-usar style="width:100%">Pasar a la calculadora</button>';
+      fH.querySelectorAll('[data-hc]').forEach((i) => { i.oninput = pintarH; });
+      const ex1 = calcular(ex), pri = fH.querySelector('[data-hc]'); if (pri && !pri.hasAttribute('data-txt') && ex && isFinite(ex1)) pri.value = String(Math.round(ex1 * 100) / 100).replace('.', ',');
+      pintarH(); if (pri) pri.focus();
+    };
     const pintar = () => { const r = calcular(ex); exE.textContent = fmtEx(ex); pan.textContent = ex ? (isNaN(r) ? '…' : '= ' + fmtN(r)) : '0'; };
     const tecla = (k) => {
       const ult = ex.slice(-1), esOp = (c) => /[-+*/]/.test(c);
@@ -770,6 +812,10 @@
       pintar();
     };
     g.addEventListener('click', (ev) => {
+      const h = ev.target.closest('[data-herr],[data-herr-usar],[data-prod]');
+      if (h && h.dataset.herr) return abrirH(herr && herr[0] === h.dataset.herr ? null : h.dataset.herr);
+      if (h && h.hasAttribute('data-herr-usar')) { if (resH == null) return; ex = String(Math.round(resH * 100) / 100); if (ex.startsWith('-')) ex = '0' + ex; pintar(); return; }
+      if (h && h.dataset.prod != null) { const p = PROD[+h.dataset.prod]; if (!p) return; const pr = String(Math.round(+p.precio * 100) / 100); ex = ex && !/[-+*/]$/.test(ex) ? ex + '+' + pr : ex + pr; if (ex.length > 60) ex = ex.slice(0, 60); pintar(); return; }
       const b = ev.target.closest('[data-k],[data-usar]'); if (!b) return;
       if (b.dataset.k) return tecla(b.dataset.k);
       const r = calcular(ex); if (isNaN(r) || !isFinite(r)) return;
@@ -778,6 +824,7 @@
       else if (navigator.clipboard) navigator.clipboard.writeText(String(n)).then(() => window.CFX_AVISO && window.CFX_AVISO('Copiado: ' + fmtN(n)), () => {});
     });
     g.addEventListener('keydown', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('input,textarea')) return;  // G196: escribir en 🧰 Más cálculos
       const m = { Enter: '=', Backspace: 'b', Escape: null, Delete: 'C', ',': '.', x: '*', X: '*' }; let k = ev.key in m ? m[ev.key] : ev.key;
       if (k == null) return;
       if (/^[\d.%+\-*/=Cb]$/.test(k) || k === '00') { ev.preventDefault(); tecla(k); }
