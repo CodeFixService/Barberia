@@ -42,11 +42,13 @@
     const h = C.hoja('<h2>✏️ Nuevo mensaje</h2><div data-l><p class="muted">Cargando…</p></div>');
     let l = [];
     try { l = await K.rpc('mis_contactos'); } catch (e) { h.q('[data-l]').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; return; }
-    h.q('[data-l]').innerHTML = l.length ? '<input data-f placeholder="🔎 Buscar…" style="margin-bottom:8px"><ul class="list">' + l.map((c) =>
-      '<li class="tap" data-id="' + c.id + '" data-n="' + esc(c.nombre.toLowerCase()) + '">' + C.avatar(c) + '<div class="grow"><b>' + esc(c.nombre) + '</b><div class="sub">' +
+    h.q('[data-l]').innerHTML = l.length ? '<div data-fx></div><input data-f placeholder="🔎 Buscar…" style="margin-bottom:8px"><ul class="list">' + l.map((c) =>
+      '<li class="tap" data-id="' + c.id + '" data-n="' + esc(c.nombre.toLowerCase()) + '" data-cfx-rol="' + esc(c.rol || '') + '" data-cfx-rol-t="' + esc(ROL[c.rol] || c.rol || '') + '" data-cfx-nombre="' + esc(c.nombre) + '">' + C.avatar(c) + '<div class="grow"><b>' + esc(c.nombre) + '</b><div class="sub">' +
       (ROL[c.rol] || '') + '</div></div></li>').join('') + '</ul>' : '<p class="muted">No hay contactos.</p>';
     const f = h.q('[data-f]');
-    if (f) f.oninput = () => h.qa('li').forEach((li) => li.classList.toggle('hidden', !li.dataset.n.includes(f.value.toLowerCase())));
+    // G196 CM #4 🔎: el buscador del núcleo (CFX_FILTRO) con filtro por rol y A–Z; sin núcleo, el campo de antes.
+    if (f && window.CFX_FILTRO) { f.remove(); CFX_FILTRO.montar(h.q('[data-fx]'), { en: h.q('ul.list'), items: 'li', buscar: 'Buscar contacto…', grupos: [{ k: 'rol', t: 'Rol' }], orden: [['', 'Como vienen'], ['az', 'A–Z']], min: 6 }); }
+    else if (f) f.oninput = () => h.qa('li').forEach((li) => li.classList.toggle('hidden', !li.dataset.n.includes(f.value.toLowerCase())));
     h.qa('li').forEach((li) => li.onclick = () => { h.cerrar(); abrir(li.dataset.id, l.find((x) => x.id === li.dataset.id)); });
   }
 
