@@ -1,6 +1,6 @@
 {
-  "version": "4.17",
-  "bd": "3.41",
+  "version": "4.18",
+  "bd": "3.42",
   "funcion": "1.5",
-  "notas": "🔎 Filtro en Nuevo mensaje · 🧮 calculadora con promedio, %, margen e IVA · 🎨 colores listos."
+  "notas": "🛠️ Arreglos: los avisos de módulos por vencer ya no fallan si una cuenta fue borrada · el estado del servidor responde rápido."
 }
