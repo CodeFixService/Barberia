@@ -122,11 +122,24 @@
     if (!o.rpc) throw new Error('CFX_PAGOS necesita rpc');
     cerrar();
     const capa = document.createElement('dialog'); capa.className = 'cfx-pago'; capa.style.setProperty('--cp-color', color());
-    capa.innerHTML = '<div><p>Cargando…</p></div>';
+    // G202 BiciTaller #22: mientras carga ya se puede cerrar, y si la base no responde en 15 s sale un error claro (antes quedaba pegada en "Cargando…").
+    capa.innerHTML = '<div><p>Cargando…</p><button type="button" data-x style="width:100%;margin-top:10px">Cerrar</button></div>';
     document.body.appendChild(capa); abierta = capa; capa.showModal();
     const caja = capa.firstChild;
-    let e;
-    try { e = await o.rpc('cfx_pago_estado'); } catch (x) { caja.innerHTML = '<p class="cp-err">' + esc(x.message || x) + '</p><button type="button" data-x>Cerrar</button>'; caja.querySelector('[data-x]').onclick = cerrar; return; }
+    caja.querySelector('[data-x]').onclick = cerrar;
+    let e, cargando = true;
+    const alCancelar = (ev) => { ev.preventDefault(); if (cargando) cerrar(); };  // solo mientras carga; después manda el de abajo (respeta obligatorio)
+    capa.addEventListener('cancel', alCancelar);
+    try {
+      e = await Promise.race([o.rpc('cfx_pago_estado'), new Promise((_, no) => setTimeout(() => no(new Error('No pudimos cargar los planes (sin respuesta). Revisa tu conexión e inténtalo de nuevo.')), 15000))]);
+      if (!e || typeof e !== 'object') throw new Error('No pudimos cargar los planes. Inténtalo de nuevo en un rato.');
+    } catch (x) {
+      if (abierta !== capa) return;  // ya la cerraron
+      caja.innerHTML = '<p class="cp-err">' + esc(x.message || x) + '</p><div class="cp-fila"><button type="button" class="cp-si" data-re>Reintentar</button><button type="button" data-x>Cerrar</button></div>';
+      caja.querySelector('[data-x]').onclick = cerrar; caja.querySelector('[data-re]').onclick = () => abrir(o); return;
+    }
+    if (abierta !== capa) return;  // la cerró mientras cargaba
+    cargando = false; capa.removeEventListener('cancel', alCancelar);
     // comoNegocio: la app pide el pago de negocio aunque la cuenta aún no lo sea (Estaciona: al publicar el primer estacionamiento).
     if (o.comoNegocio && e.yo && e.yo.rol === 'cliente') e.yo.rol = 'negocio';
     const pr = o.producto || null;  // G19: módulo o pack (nunca obligatorio)

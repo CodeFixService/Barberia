@@ -968,7 +968,7 @@
     '.cj-pan{border-top:1px solid var(--cfx-borde,#dce3ea)}.cj-pan[hidden]{display:none}' +
     '.cj-bus{padding:10px 12px 4px}.cj-bus input{width:100%;box-sizing:border-box;min-height:44px;margin:0!important;padding:8px 12px!important;border-radius:12px!important;border:1.5px solid var(--cfx-borde,#dce3ea)!important;background:var(--cfx-campo,#f7f9fb)!important;color:inherit;font:inherit}' +
     '.cj-antes{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px 2px}.cj-antes:empty{display:none}' +
-    '.cj-cuerpo{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:4px 0}' +
+    '.cj-cuerpo{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior-y:auto;padding:4px 0}' +  // G202 BiciTaller #20: al llegar al final del cajón el scroll sigue en la página (contain lo dejaba pegado)
     '.cj-cat{display:flex!important;align-items:center;gap:10px;width:100%;min-height:50px;margin:0!important;padding:6px 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--cfx-texto,#111827)!important;text-align:left;cursor:pointer;font-weight:700!important}' +
     '.cj-cat+.cj-cat,.cj-grupo+.cj-cat{border-top:1px solid color-mix(in srgb,var(--cfx-borde,#dce3ea) 70%,transparent)!important}' +
     '.cj-cat span:first-child{flex:1;min-width:0}.cj-cat small{font-weight:600;color:var(--cfx-texto-2,#6b7280)}.cj-cat .cj-fl{width:8px;height:8px;transform:rotate(-45deg)}.cj-cat[aria-expanded=true] .cj-fl{transform:rotate(45deg)}' +
