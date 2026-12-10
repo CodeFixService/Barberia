@@ -42,6 +42,7 @@
     '.cfxp-btn button{width:100%;min-height:46px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer;border:0;white-space:normal;line-height:1.2;padding:6px 12px;background:linear-gradient(135deg,#f7d774,#d9a21b);color:#3b2a00}' +
     '.cfxp-btn button:disabled{opacity:.6}.cfxp-comp{width:100%;border-collapse:collapse;font-size:13px}.cfxp-comp th,.cfxp-comp td{padding:6px 4px;border-bottom:1px solid var(--cfx-borde,rgba(100,116,139,.2));text-align:center;vertical-align:top}' +
     '.cfxp-comp th:first-child,.cfxp-comp td:first-child{text-align:left;width:55%}.cfxp-comp summary{cursor:pointer;font-weight:700}' +
+    '.cfxp-como{margin:4px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.4}' +
     '.cfxp-aviso{border-radius:12px;padding:10px 12px;background:rgba(217,162,27,.14);font-size:14px}.cfxp-aviso.cfxp-mal{background:rgba(220,38,38,.12)}';
   document.head.appendChild(css);
   const esc = (s) => window.CFX_ESC(s);  // seguro.js (núcleo)
@@ -83,6 +84,25 @@
       return '<div class="cfxp-uso"><div class="cfxp-f"><span>' + esc(u.t) + '</span><b>' + esc(sin ? (u.n == null ? '' : u.n + ' · ') + 'sin límite' : (Number(u.n) || 0) + ' de ' + u.de) + '</b></div>' +
         (sin ? '' : '<div class="cfxp-barra' + (pct >= 100 ? ' cfxp-b-lleno' : pct >= 80 ? ' cfxp-b-alto' : '') + '"><i style="width:' + pct + '%"></i></div>') + '</div>';
     };
+    let T = null, cxU = null;  // G198 #6: T = cfx_modulos_tienda (qué módulos usa y paga) · cxU = último cfx_pago_estado
+    const conMods = !!(o.modulos && dueno && window.CFX_MODULOS_TIENDA && o.rpc);
+    function resMods() {  // 🧩 lo que usa y lo que paga (debajo de "Tu plan")
+      if (!T || !(T.modulos || []).length) return '';
+      const L = T.modulos;
+      if (!T.activo) return '<p class="cfxp-sub" data-cfxp-modres>' + IC('🧩 ', 'apps') + '<b>Módulos:</b> ' + L.length + ' en tu app, gratis por ahora.</p>';
+      const uso = L.filter((m) => m.activo), pag = uso.filter((m) => m.origen === 'pago' && !m.plan), inc = uso.filter((m) => m.plan || !m.vende), otro = uso.length - pag.length - inc.length;
+      return '<p class="cfxp-sub" data-cfxp-modres>' + IC('🧩 ', 'apps') + '<b>Módulos:</b> ' + uso.length + ' en uso' +
+        (uso.length ? ' (' + [pag.length ? pag.length + ' pagado' + (pag.length === 1 ? '' : 's') : '', inc.length ? inc.length + ' incluido' + (inc.length === 1 ? '' : 's') : '', otro > 0 ? otro + ' de regalo o prueba' : ''].filter(Boolean).join(' · ') + ')' : '') + '.</p>';
+    }
+    function como() {  // ℹ️ Cómo funciona: todos parten Free · Premium · módulos (gratis por ahora o al mes) · pack con todo = Premium gratis
+      if (!conMods) return '';
+      const d = T ? (T.premium ? T.descuento : T.descuento_pro) : 0, pk = T && (T.packs || []).some((p) => p.premium);
+      const l = [IC('🌱 ', 'planta') + 'Todos parten en <b>' + esc(fr.nombre || 'Gratis') + '</b>: la app funciona completa, sin plazo.',
+        IC('⭐ ', 'estrella', 'oro') + '<b>' + esc(pr.nombre || nom) + '</b>: suma lo avanzado' + (d ? ' y pagas ' + d + '% menos en módulos' : '') + '.',
+        IC('🧩 ', 'apps') + '<b>Módulos</b>: ' + (T && T.activo ? 'pagas solo los que usas, al mes o al año (cada uno o en pack).' : 'por ahora son gratis. Más adelante se pagarán al mes; te avisamos antes.')];
+      if (pk) l.push(IC('💎 ', 'diamante') + 'El <b>pack con todos los módulos</b> trae ' + esc(pr.nombre || nom) + ' gratis.');
+      return '<section class="cfxp-caja" data-cfxp-como><h4 style="margin-top:0">' + IC('ℹ️ ', 'info') + 'Cómo funciona</h4><ul class="cfxp-como">' + l.map((x) => '<li>' + x + '</li>').join('') + '</ul></section>';
+    }
     function html(cx) {
       const n = (cx && cx.config && cx.config.negocio) || {}, u = cx && cx.ultimo;
       const mensual = pr.mensual != null ? pr.mensual : n.mensual, anual = pr.anual != null ? pr.anual : n.anual;
@@ -98,7 +118,7 @@
       return '<section class="cfxp-caja' + (plan === 'free' ? '' : ' cfxp-oro') + '" data-cfxp-yo><p class="cfxp-sub" style="margin:0">Tu plan</p><h3>' + titulo + (pend ? ' <span class="cfxp-tag cfxp-t-rev">' + IC('⏳ ', 'arena') + 'Pago en revisión</span>' : '') + '</h3>' +
           (hasta ? '<p class="cfxp-sub">' + esc(hasta) + '</p>' : '') +
           (u && u.estado === 'rechazado' && !u.producto ? '<p class="cfxp-aviso cfxp-mal">Tu último comprobante fue rechazado' + (u.motivo ? ': ' + esc(u.motivo) : '') + '.</p>' : '') +
-          (uso.length ? '<h4>' + IC('📊 ', 'grafico') + 'Tu uso</h4>' + uso.map(barra).join('') : '') + (o.usoNota ? '<p class="cfxp-sub">' + esc(o.usoNota) + '</p>' : '') + '</section>' +
+          (uso.length ? '<h4>' + IC('📊 ', 'grafico') + 'Tu uso</h4>' + uso.map(barra).join('') : '') + (o.usoNota ? '<p class="cfxp-sub">' + esc(o.usoNota) + '</p>' : '') + resMods() + '</section>' + como() +
         '<h3 class="cfxp-sec">Planes</h3><div class="cfxp-planes">' +
           '<div class="cfxp-caja cfxp-plan' + (plan === 'free' ? ' cfxp-on' : '') + '">' + (plan === 'free' ? '<span class="cfxp-tag" style="align-self:flex-start">' + IC('✓ ', 'check') + 'Tu plan</span>' : '') +
             '<h3>' + esc(fr.nombre || 'Gratis') + '</h3><p class="cfxp-precio">Gratis <small>para siempre</small></p>' + (fr.descripcion ? '<p class="cfxp-sub">' + esc(fr.descripcion) + '</p>' : '') + lista(fr.beneficios) + '</div>' +
@@ -113,6 +133,7 @@
     arriba.style.cssText = 'display:grid;gap:12px;min-width:0';
     caja.appendChild(arriba);
     function montar(cx) {
+      if (cx) cxU = cx; else cx = cxU;
       arriba.innerHTML = html(cx);
       const b = arriba.querySelector('[data-cfxp-pagar]'), pagar = o.pagar || (window.CFX_PAGOS && o.rpc ? () => window.CFX_PAGOS.abrir({ rpc: o.rpc, alPagar: o.alPagar }) : null);
       if (b && pagar) b.onclick = () => pagar();
@@ -123,13 +144,13 @@
     el.appendChild(caja);
     montar(null);
     // 🧩 Módulos: packs + cada módulo suelto, una sola vez (solo el dueño).
-    if (o.modulos && dueno && window.CFX_MODULOS_TIENDA && o.rpc) {
+    if (conMods) {
       const m = document.createElement('section');
       m.setAttribute('data-cfxp-mods', '');
       m.innerHTML = '<h3 class="cfxp-sec">' + IC('🧩 ', 'apps') + 'Módulos</h3><p class="cfxp-sub">Packs y módulos sueltos: sumas solo lo que tu negocio usa.</p><div></div>';
       caja.appendChild(m);
       const t = window.CFX_MODULOS_TIENDA.montar(m.lastChild, { rpc: o.rpc, alCambiar: (o.modulos && o.modulos.alCambiar) || (() => setTimeout(() => location.reload(), 1500)) });
-      if (t && t.cargar) t.cargar();
+      if (t && t.cargar) Promise.resolve(t.cargar()).then((D) => { if (D && caja.isConnected) { T = D; montar(null); } }).catch(() => { /* sin tienda: queda igual */ });
     }
     if (o.rpc) Promise.resolve().then(() => o.rpc('cfx_pago_estado')).then((cx) => { if (cx && caja.isConnected) montar(cx); }).catch(() => { /* sin precios: queda igual */ });
     return caja;

@@ -80,6 +80,8 @@
     '.cfxm-chips span.cfxm-chip-pronto{opacity:.65}' +
     '.cfxm-sec{margin:6px 0 0;font-size:17px}.cfxm-tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.cfxm-tags span{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--cfx-fondo-2,rgba(100,116,139,.14))}' +
     '.cfxm-tags .cfxm-t-top{background:rgba(217,162,27,.22)}.cfxm-tags .cfxm-t-rec{background:rgba(37,99,235,.16)}.cfxm-tags .cfxm-t-of{background:rgba(22,163,74,.18)}' +
+    '.cfxm-chipb{font:inherit;font-size:13px;padding:6px 12px;border-radius:99px;border:0;background:rgba(22,163,74,.12);color:inherit;cursor:pointer;text-align:left;line-height:1.3}' +
+    '.cfxm-prem{font-weight:700;font-size:14px;border-radius:10px;padding:6px 10px;background:linear-gradient(135deg,rgba(247,215,116,.35),rgba(217,162,27,.25))}' +
     '.cfxm-inc{display:flex;flex-wrap:wrap;gap:6px}.cfxm-inc span{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(22,163,74,.12)}.cfxm-por{font-size:12px;color:var(--cfx-texto-2,#5b6472)}' +
     '.cfxm-warn{color:#b45309;font-weight:700;font-size:13px}.cfxm-cup select{width:100%;margin-top:8px}' +
     '.cfxm-gratis{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:#15803d;color:#fff;margin:4px 0}.cfxm-err{color:#b91c1c;font-size:13px;min-height:1em}';
@@ -109,7 +111,14 @@
       return { clave: x.clave, nombre: x.nombre, mensual: x.precio, anual: x.precio * D.anual_meses, links: D.descuento ? null : x.links };
     }
     function pintar() {
-      if (!D.activo) { zona.innerHTML = '<p class="cfxm-sub">Todos los módulos vienen incluidos en tu plan.</p>'; return; }
+      if (!D.activo) {  // G198 #6: venta apagada → claro qué usa y qué viene (sin precios: nunca $0)
+        const L = D.modulos || [], pk = (D.packs || []).some((p) => p.premium);
+        zona.innerHTML = '<div class="cfxm"><div class="cfxm-aviso cfxm-camp">' + IC('🎁 ', 'regalo') + '<b>Por ahora todos los módulos son gratis</b> y ya vienen prendidos en tu app.' +
+          ' Más adelante se pagarán al mes, cada uno o en pack; te avisamos antes.' + (pk ? ' El pack con todos los módulos traerá ' + IC('⭐ ', 'estrella', 'oro') + 'Premium gratis.' : '') + '</div>' +
+          (L.length ? '<h3 class="cfxm-sec">' + IC('✅ ', 'ok', 'verde') + 'En tu app (' + L.length + ')</h3><p class="cfxm-sub">Toca uno para ver cómo funciona.</p><div class="cfxm-inc">' +
+            L.map((m) => '<button type="button" class="cfxm-chipb" data-probar="' + esc(m.clave) + '">' + esc(m.nombre) + (m.nota ? ' · ' + IC('🔜', 'reloj', 'en') : '') + '</button>').join('') + '</div>' : '') + '</div>';
+        return;
+      }
       const mods = D.modulos.filter((m) => m.vende && !m.plan);
       const enPlan = (k) => (D.modulos.find((m) => m.clave === k) || {}).plan;
       const packs = D.packs.filter((p) => !(p.modulos.length && p.modulos.every(enPlan))).map((p) => {  // G53: sin packs que el plan ya trae
@@ -117,6 +126,7 @@
         const ahorro = p.suelto > p.lista ? Math.round(100 - p.lista * 100 / p.suelto) : 0;
         return '<div class="cfxm-pack' + (p.destacado ? ' cfxm-top' : '')  /* G129: 'top' chocaba con el encabezado fijo de Estaciona */ + '">' + (p.destacado ? '<span class="cfxm-tag">' + IC('⭐ ', 'estrella', 'oro') + 'Más elegido</span>' : '') +
           '<h3>' + esc(p.nombre) + '</h3><p class="cfxm-sub">' + esc(p.detalle) + '</p>' +
+          (p.premium && !D.premium ? '<p class="cfxm-prem">' + IC('⭐ ', 'estrella', 'oro') + 'Incluye Premium gratis mientras lo tengas pagado</p>' : '') +  // G198 #6
           '<p class="cfxm-precio">' + pesos(precio(p)) + '<small>' + per() + '</small>' + (p.precio < p.lista ? '<span class="cfxm-antes">' + pesos(anual ? p.lista * D.anual_meses : p.lista) + '</span>' : '') + '</p>' +
           (ahorro ? '<p class="cfxm-sub">Sueltos costarían ' + pesos(anual ? p.suelto * D.anual_meses : p.suelto) + ': ahorras ' + ahorro + '%</p>' : '') +
           (() => {  // G196 #19: pack con muchos módulos (Completo) → 6 a la vista + "+N más" que despliega el resto (nada se oculta para siempre)
@@ -335,14 +345,27 @@
     }).join('');
     return { html: '<div class="cfxd-tit"><span>' + esc(g.tit) + '</span><span>Ejemplo</span></div>' + html, ms: ms + 1400 };
   }
+  // G198 #12: el módulo no llegó a la tienda (apagado en CM → Control → 🧩 Módulos): se DICE, nunca un toque que no hace nada.
+  function noPrendido(clave) {
+    const d = document.createElement('dialog'); d.className = 'cfxd'; d.setAttribute('data-cfx-no-prendido', clave);
+    d.innerHTML = '<div><button type="button" class="cfxd-x" data-x aria-label="Cerrar">' + IC('✕', 'cerrar', 'solo') + '</button><h2>' + IC('🔜 ', 'reloj') + 'Este módulo aún no está prendido</h2>' +
+      '<p class="cfxd-sub">Todavía no está activo para tu app. Cuando CodeFix lo prenda, aparece aquí solo y lo puedes usar al tiro. ¿Lo necesitas ya? Escríbenos por ' + IC('💬 ', 'chat') + 'Chat con soporte.</p>' +
+      '<div class="cfxd-btns"><button type="button" class="cerrar" data-x>Cerrar</button></div></div>';
+    document.body.appendChild(d);
+    const cerrar = () => { try { d.close(); } catch (e) { /* ya cerrado */ } d.remove(); };
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); cerrar(); });
+    d.addEventListener('click', (ev) => { if (ev.target === d || ev.target.closest('[data-x]')) cerrar(); });
+    try { d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+    return d;
+  }
   async function probar(clave, o) {
     o = o || {};
     let D = o.datos;
     if (!D) try { D = await o.rpc('cfx_modulos_tienda'); } catch (x) { D = null; }
-    if (!D) return;
+    if (!D) return noPrendido(clave);
     const pack = (D.packs || []).find((p) => p.clave === clave);
     const mod = (D.modulos || []).find((m) => m.clave === clave);
-    const x = pack || mod; if (!x) return;
+    const x = pack || mod; if (!x) return noPrendido(clave);
     const lista = pack ? pack.modulos.map((k) => D.modulos.find((m) => m.clave === k) || { clave: k, nombre: k, detalle: '' }) : [mod];
     const activo = pack ? lista.every((m) => m.activo) : mod.activo;
     const puedeProbar = !activo && puedePrueba(D, pack || mod, !!pack);  // G95: vuelve 🎁 (G25 lo había quitado), una vez por correo

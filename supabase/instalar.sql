@@ -8146,6 +8146,12 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Activa (o alarga) los módulos de un item por N días; N <= 0 los quita. Devuelve hasta cuándo.
+-- G198 #6 💎 ¿Este pack trae ⭐ Premium gratis? El de todos los módulos ('*') sí, salvo "premium": false en su config; otro pack solo con "premium": true.
+create or replace function public.cfx_pack_premium(p_item text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((p ->> 'premium')::boolean, p ->> 'modulos' = '*', false) from (select public.cfx_venta() #> array['packs', p_item] p) x
+$$;
+revoke all on function public.cfx_pack_premium(text) from public, anon, authenticated;
 create or replace function public.cfx_modulos_dar(p_negocio uuid, p_item text, p_dias int, p_origen text default 'pago') returns timestamptz
 language plpgsql security definer set search_path = '' as $$
 declare k text; h timestamptz; mx timestamptz;
@@ -8170,6 +8176,14 @@ begin
     returning hasta into h;
     mx := greatest(mx, h);
   end loop;
+  -- G198 #6 💎 El pack con TODOS los módulos (o con "premium": true) PAGADO trae ⭐ Premium gratis por los mismos días (gancho cfx_dar_premium de la app).
+  if p_origen = 'pago' and coalesce(p_dias, 0) > 0 and public.cfx_pack_premium(p_item) and to_regprocedure('public.cfx_dar_premium(uuid,text,integer)') is not null then
+    begin
+      perform public.cfx_dar_premium(public.cfx_negocio_dueno(p_negocio), 'negocio', least(p_dias, 3660));
+      perform public.cfx_anotar('premium', '💎 pack ' || p_item || ' → Premium ' || least(p_dias, 3660) || ' días · ' || p_negocio);
+    exception when others then raise notice 'Pack con Premium: no se pudo dar Premium (%)', sqlerrm;
+    end;
+  end if;
   return mx;
 end $$;
 
@@ -8234,7 +8248,7 @@ begin
         'destacado', coalesce((p.value ->> 'destacado')::boolean, false), 'modulos', to_jsonb(public.cfx_venta_modulos(p.key)),
         'precio', (public.cfx_modulo_precio_neg(p.key, n, null) ->> 'precio')::int, 'lista', coalesce((p.value ->> 'precio')::int, 0), 'oferta', public.cfx_modulo_precio_neg(p.key, n, null) -> 'oferta',
         'suelto', (select coalesce(sum(public.cfx_venta_precio(x)), 0) from unnest(public.cfx_venta_modulos(p.key)) x),
-        'links', v #> array['links', p.key], 'nota', public.cfx_modulo_pronto(p.key),
+        'links', v #> array['links', p.key], 'nota', public.cfx_modulo_pronto(p.key), 'premium', public.cfx_pack_premium(p.key),  -- G198 #6 💎 trae ⭐ Premium
         'pronto', (select coalesce(jsonb_agg(x), '[]') from unnest(public.cfx_venta_modulos(p.key)) x where public.cfx_modulo_nota(x) is not null)) order by coalesce((p.value ->> 'precio')::int, 0))
       from jsonb_each(coalesce(v -> 'packs', '{}')) p where cardinality(public.cfx_venta_modulos(p.key)) > 0), '[]'));
 end $$;
