@@ -1800,6 +1800,16 @@
     };
     window.CFX_RECURRENTE = { montar: usar('montar'), mias: usar('mias'), cargador: true };
   }
+  // G198 #20 💵 Caja: abrir y cerrar (módulo 'cierre_caja'): cierre.js se carga recién al abrirlo (misma carpeta que ayuda.js).
+  // Uso: CFX_CIERRE.montar(zona, { rpc, efectivo?(desde, hasta), verDia?(dia), alCambiar?(estado) }).
+  if (!window.CFX_CIERRE) {
+    let cargaCie = null;
+    window.CFX_CIERRE = { montar(z, o) {
+      cargaCie = cargaCie || new Promise((ok, no) => { const s = document.createElement('script'); s.src = String(yo || '').replace(/[^/]*$/, '') + 'cierre.js';
+        s.onload = () => (window.CFX_CIERRE.cargador ? no(new Error('Actualiza la app')) : ok()); s.onerror = () => { cargaCie = null; no(new Error('No se pudo cargar la caja. Revisa tu conexión.')); }; document.head.appendChild(s); });
+      return cargaCie.then(() => window.CFX_CIERRE.montar(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
+    }, cargador: true };
+  }
 
   // ---------- Flechas siempre al centro de su cuadro ----------
   // Los botones que solo tienen una flecha de texto (‹ › ← →) pasan a un dibujo: así queda centrada en todas las letras y celulares.

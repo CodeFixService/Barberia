@@ -631,7 +631,9 @@
       (verTodos && B.barberos.length > 1 ? '<div class="chips" style="margin-top:8px"><button class="chip" data-c="*">👥 Todos</button>' + B.barberos.map((b) => '<button class="chip" data-c="' + b.id + '">' + esc(b.id === yo.id ? 'Yo' : b.nombre.split(' ')[0]) + '</button>').join('') + '</div>' : '') +
       '</div><div id="cajaZona"><p class="muted centro">Cargando…</p></div>' +
       '<div class="btns"><button class="grande full" id="bAnotar">+ Anotar ' + K.t('corte') + '</button></div>' +
-      (tiene('productos') ? '<div class="btns"><button class="gris full" id="bVenderProd">🛍️ Vender producto</button></div>' : '');
+      (tiene('productos') ? '<div class="btns"><button class="gris full" id="bVenderProd">🛍️ Vender producto</button></div>' : '') +
+      (plata && window.CFX_CIERRE ? '<div class="card" id="cajaCaja"><h3 style="margin-top:0">💵 Abrir y cerrar caja</h3><div id="cajaCierre"></div></div>' : '');  // G198 #20 (núcleo)
+    if ($('cajaCierre')) CFX_CIERRE.montar($('cajaCierre'), { rpc: K.rpc });
     el.querySelectorAll('[data-r]').forEach((b) => {
       b.classList.toggle('on', b.dataset.r === cajaRango);
       if (!reportes && b.dataset.r !== 'hoy') P.bloquear(b, 'Reportes de caja');
