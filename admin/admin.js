@@ -400,7 +400,7 @@
     ['dias_prioridad', '🔥 Días de anticipación para viernes y sábados sin Premium', 'Más allá de estos días, viernes y sábados son solo para clientes Premium. 0 = sin prioridad.'],
     ['dias_sin_volver', '👋 Días sin venir para "clientes que no vuelven"', ''],
     ['descuento_3meses', '📦 Descuento (%) por pagar 3 meses por adelantado', '0 = no se ofrece.'],
-    ['dias_referido', '🤝 Días de Premium que gana una barbería por cada barbería que trae', 'Se dan cuando la invitada paga su primer mes. 0 = sin premio.'],
+    // G198: dias_referido se cambia SOLO en el Centro de Mando → Control → 🎁 Referidos.
     ['registro_barberias', '💈 Registro abierto de barberías (1 = abierto, 0 = cerrado)', 'Con el link o QR de registro cualquiera crea su barbería.']
   ];
   function secReglas() {

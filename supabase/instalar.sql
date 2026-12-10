@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.43'::text $$;
+language sql immutable as $$ select '3.44'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -7422,9 +7422,15 @@ end $$;
 -- Panel: quién invitó a quién (con correo de ambos), si el invitado ya pagó y lo que se le ha dado a quien invitó.
 create or replace function public.cfx_ref_lista() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare c jsonb := coalesce((select valor from public.cfx_config where clave = 'referidos'), '{}'); d int;
 begin
   perform public.cfx_es_admin();
-  return jsonb_build_object('config', (select valor from public.cfx_config where clave = 'referidos'), 'filas', coalesce((select jsonb_agg(x order by x.creado desc) from (
+  -- G198: apps con invitación propia (Barbería, BiciTaller, Billetera): los días son los de la app (gancho cfx_ref_dias_app) → un solo número.
+  if to_regprocedure('public.cfx_ref_dias_app(integer)') is not null then
+    execute 'select public.cfx_ref_dias_app(null)' into d;
+    c := c || jsonb_build_object('dias_auto', coalesce(d, 0), 'propio', true);
+  end if;
+  return jsonb_build_object('config', c, 'modulo_dias', case when to_regprocedure('public.cfx_venta()') is not null then (public.cfx_venta() ->> 'referido_dias')::int end, 'filas', coalesce((select jsonb_agg(x order by x.creado desc) from (
     select r.invitado, r.email, r.nombre, r.creado, r.codigo, r.invito, u.email invito_email, r.premiado, r.dias_dados, r.stickers,
       exists (select 1 from public.cfx_pagos g where g.cuenta = r.invitado and g.estado = 'aprobado') pago
     from public.cfx_referidos r left join auth.users u on u.id = r.invito limit 1000) x), '[]'));
@@ -7455,6 +7461,10 @@ begin
   perform public.cfx_es_admin();
   insert into public.cfx_config (clave, valor) values ('referidos', jsonb_build_object('dias_auto', greatest(0, least(coalesce(p_dias_auto, 0), 365))))
     on conflict (clave) do update set valor = excluded.valor;
+  -- G198: un solo lugar → también lo usa la invitación propia de la app (si la tiene).
+  if to_regprocedure('public.cfx_ref_dias_app(integer)') is not null then
+    execute 'select public.cfx_ref_dias_app($1)' using greatest(0, least(coalesce(p_dias_auto, 0), 365));
+  end if;
   return (select valor from public.cfx_config where clave = 'referidos');
 end $$;
 -- Premio automático: al aprobarse el primer pago del invitado, quien lo invitó recibe dias_auto días (una sola vez por invitado).
@@ -13249,3 +13259,16 @@ revoke all on function public.cfx_modulos_app() from public, anon, authenticated
 create or replace function public.cfx_modulo_plan_app(p_modulo text, n uuid) returns boolean
 language sql stable security definer set search_path = '' as $$ select false $$;
 revoke all on function public.cfx_modulo_plan_app(text, uuid) from public, anon, authenticated;
+
+-- G198 🤝 Referidos en UN solo lugar (CM → Control → 🤝 Referidos): el núcleo (cfx_ref_lista / cfx_ref_config_guardar) lee y guarda
+--   aquí los días de Premium que gana quien invita. Sin p_dias solo lee. Solo lo llama el núcleo (security definer).
+create or replace function public.cfx_ref_dias_app(p_dias int default null) returns int
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_dias is not null then
+    insert into public.app_settings (key, value) values ('regla_dias_referido', greatest(0, least(p_dias, 365))::text)
+      on conflict (key) do update set value = excluded.value;
+  end if;
+  return public.regla('dias_referido');
+end $$;
+revoke all on function public.cfx_ref_dias_app(int) from public, anon, authenticated;

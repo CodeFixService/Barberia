@@ -624,7 +624,8 @@
   }
   function accion(a) {
     if (a === 'cuenta' || a === 'panel') return irA(CFG[a]);
-    if (a === 'invitar') return invitar();
+    // G198 🤝 Una sola invitación: si la app tiene la suya (CFX_INVITAR), Invita y gana abre esa (devuelve false = usar la común).
+    if (a === 'invitar') return typeof window.CFX_INVITAR === 'function' && window.CFX_INVITAR() !== false ? undefined : invitar();
     if (a === 'guia') return guia();
     if (a === 'chat') return chat({ rpc: R });
     if (a === 'falla') return falla();
