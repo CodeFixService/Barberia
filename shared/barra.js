@@ -367,7 +367,8 @@
     dz = null;
     if (e.touches.length !== 1 || e.cfxPropio) return;  // G126: el gesto ya lo tomó otro (páginas del menú)
     const t = e.touches[0], el = e.target;
-    if (!el || !el.closest || el.closest('input, textarea, select, [contenteditable], canvas, video, iframe, dialog, .cfx-hoja-m, .cfx-pnl, .cfx-mv, .cfx-aviso-desl, .cfx-emerg, [data-cfx-sin-deslizar]')) return;
+    // G202 Estaciona #3: dentro de un mapa (Leaflet/MapLibre) deslizar mueve el mapa, nunca cambia de pestaña.
+    if (!el || !el.closest || el.closest('input, textarea, select, [contenteditable], canvas, video, iframe, dialog, .leaflet-container, .maplibregl-map, .cfx-mapa, .cfx-hoja-m, .cfx-pnl, .cfx-mv, .cfx-aviso-desl, .cfx-emerg, [data-cfx-sin-deslizar]')) return;
     if (document.documentElement.classList.contains('cfx-hoja-on') || document.querySelector('dialog[open]')) return;
     if (t.clientX < 18 || t.clientX > innerWidth - 18) return;  // la orilla es del gesto "atrás" del teléfono
     // El menú bajo el dedo (también si algo chico de la cabecera, como la pestañita ⌄ de la cuenta, cuelga encima de su orilla).
