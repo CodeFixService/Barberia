@@ -2262,7 +2262,7 @@
     r.classList.toggle('cfx-col-fondo', !!g.fondo);  // G185: con fondo propio (o tema) se apaga el brillo del color de la app detrás
     r.classList.toggle('cfx-col-ico', !!g.icono); r.classList.toggle('cfx-col-barra', !!g.barra); r.classList.toggle('cfx-col-deg', !!m2);
     COL_PROPS.forEach((p) => { const v = N[p] || ''; if (st.getPropertyValue(p).trim() !== v) { if (v) st.setProperty(p, v); else st.removeProperty(p); } });
-    pedirDeg();
+    if (document.body) degradar(); else pedirDeg();  // G198 #21: color y degradado en el MISMO cuadro
     return ajuste;
   }
   // Al cambiar de modo (claro/oscuro) o de color de la app, se pintan los colores de ese modo.
@@ -2272,12 +2272,19 @@
   var degR = 0;  // var + function: se puede llamar antes de esta línea (pintarCols al cargar)
   function pedirDeg() { if (!degR) degR = requestAnimationFrame(() => { degR = 0; degradar(); }); }
   // G61 f: los botones pintados con el color de la app (y el +) llevan el degradado. Se revisa al cambiar la pantalla.
-  function degradar() {
+  // G198 #21: degradar(lista) revisa solo esos elementos (y lo de adentro): lo nuevo se pinta ANTES del primer cuadro, sin parpadeo.
+  function degradar(lista) {
     const r = document.documentElement, on = r.classList.contains('cfx-col-deg');
     if (!on && !document.querySelector('[data-cfx-deg]')) return;  // ⚡ sin degradado y nada pintado: no hay nada que revisar
+    const sel = on ? 'button,.btn,[role=button],header,.topbar,nav.cfx-barra>.cfx-mas>:first-child,[data-cfx-deg]' : '[data-cfx-deg]';
+    let els;
+    if (Array.isArray(lista)) {
+      const U = new Set();
+      lista.forEach((n) => { if (!n || n.nodeType !== 1 || !n.isConnected) return; if (n.matches(sel)) U.add(n); n.querySelectorAll(sel).forEach((x) => U.add(x)); });
+      if (!U.size) return; els = [...U];
+    } else els = [...document.querySelectorAll(sel)];
     const cs = getComputedStyle(r);
     const marcas = new Set(['--brand', '--marca'].map((v) => cs.getPropertyValue(v).trim()).filter((h) => HEX.test(h)).map((h) => 'rgb(' + rgbDe(h).join(', ') + ')'));
-    const els = [...document.querySelectorAll(on ? 'button,.btn,[role=button],header,.topbar,nav.cfx-barra>.cfx-mas>:first-child,[data-cfx-deg]' : '[data-cfx-deg]')];
     // G181: se mira SIEMPRE el color de fondo real (background-color no lo tapa el degradado). Antes, una vez pintado quedaba
     //   pintado para siempre: al cambiar de pestaña/filtro todas las que tocaste seguían marcadas. Se lee sin la transición
     //   (si no, justo al tocar el color todavía va a medio camino y se pinta la opción anterior).
@@ -2321,12 +2328,14 @@
   addEventListener('scroll', pedirBarraCel, { passive: true }); addEventListener('hashchange', pedirBarraCel); addEventListener('pageshow', pedirBarraCel);
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pedirBarraCel); } catch (e) { /* navegador viejo */ }
   pedirBarraCel();
-  let degT = 0;
   // G181: también cuando un botón cambia de clase (on/alt al elegir pestaña), para que el degradado se mueva a la elegida.
+  // G198 #21: al tiro (el observador corre antes de pintar) y solo sobre lo que cambió: navegar o tocar un menú ya no
+  //   muestra primero el color liso y después el degradado.
   new MutationObserver((ms) => {
     if (!document.documentElement.classList.contains('cfx-col-deg')) return;
-    const pronto = ms.every((m) => m.type === 'attributes');
-    clearTimeout(degT); degT = setTimeout(degradar, pronto ? 0 : 150);
+    const L = [];
+    ms.forEach((m) => { if (m.type === 'attributes') L.push(m.target); else m.addedNodes.forEach((n) => { if (n.nodeType === 1) L.push(n); }); });
+    if (L.length) degradar(L);
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   if (document.body) new MutationObserver(() => pintarCols()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => pintarCols()); } catch (e) { /* navegador viejo */ }

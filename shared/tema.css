@@ -246,6 +246,8 @@ nav.cfx-barra > .cfx-mas .cfx-ico svg { width: 28px !important; height: 28px !im
 .icono[hidden], .icon-btn[hidden], .btn-icono[hidden], .icono-top[hidden] { display: none !important; }
 /* G156: un contador con hidden (0 avisos) NUNCA se ve, aunque la app le ponga display. */
 .badge[hidden], .num[hidden], .punto[hidden] { display: none !important; }
+/* G198: globo con 0 avisos (iconos.js lo marca .cfx-cero) = no se ve, en ninguna app. */
+.cfx-cero.cfx-cero, :is(.badge, .num, .cfx-badge).cfx-cero { display: none !important; }
 .icono > svg, .icon-btn > svg, .btn-icono > svg, .cfx-aj-volver > svg { display: block; margin: 0 !important; }
 /* Los textos siempre caben en su cuadro (palabras largas, correos y links se cortan bien) */
 .card, .tarjeta, .item, .cfx-grilla > *, .kpi, .stats > *, dialog, .modal-caja, .sheet, .hoja { overflow-wrap: anywhere; min-width: 0; }

@@ -279,9 +279,14 @@
   let pendiente = new Set(), programado = false, obs = null;
   // G144 b · Contador (insignia con 1-2 cifras) = círculo perfecto: se marca .cfx-num (tema.css) en las 7 apps.
   const NUM = '.pill, .cfx-fila-dato, .badge, .cfx-badge';
+  // G198 · Globo rojo de avisos (.badge/.num/.cfx-badge) SOLO con avisos: en 0 no se ve nada (arriba y en la barra de abajo, en las 6).
+  //   .pill no: ahí un 0 es un dato (stock, cupos). Con data-cfx-cero el 0 sí se muestra.
+  const GLOBO = '.badge, .num, .cfx-badge';
   function contadores(raiz) {
     const L = raiz.matches(NUM) ? [raiz] : []; raiz.querySelectorAll(NUM).forEach((e) => L.push(e));
     L.forEach((e) => e.classList.toggle('cfx-num', /^\d{1,2}$/.test(e.textContent.trim())));
+    const G = raiz.matches(GLOBO) ? [raiz] : []; raiz.querySelectorAll(GLOBO).forEach((e) => G.push(e));
+    G.forEach((e) => e.classList.toggle('cfx-cero', !e.hasAttribute('data-cfx-cero') && /^0+$/.test(e.textContent.trim())));
   }
   function procesar(raiz) {
     if (!raiz) return;

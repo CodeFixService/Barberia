@@ -40,6 +40,28 @@
     const r = d.documentElement, c = localStorage.getItem('cfx-brand');
     if (/^#[0-9a-f]{6}$/i.test(c || '') && !r.style.getPropertyValue('--brand')) { r.style.setProperty('--brand', c); r.style.setProperty('--marca', c); }
     if (localStorage.getItem('cfx-premium') === '1') r.classList.add('cfx-premium');
+    // G198 #21: los colores a tu gusto (fondo, tarjetas, texto, barra y 2º color del degradado) de la última vez también
+    //   se ponen antes del primer cuadro: al abrir o pasar de página no se ve primero el color de fábrica y después el tuyo.
+    const CP = ['--cfx-fondo', '--cfx-tarjeta', '--cfx-campo', '--cfx-borde', '--cfx-texto', '--cfx-texto-2', '--cfx-icono', '--cfx-mas-ink', '--cfx-barra', '--cfx-barra-ink', '--cfx-barra-on', '--cfx-marca2', '--brand-ink'];
+    const CK = ['cfx-col-fondo', 'cfx-col-ico', 'cfx-col-barra', 'cfx-col-deg'];
+    const tema = () => r.dataset.theme || '';
+    const foto = JSON.parse(localStorage.getItem('cfx-pinta') || 'null');
+    if (foto && foto.v) {
+      const m = localStorage.getItem('cfx-pf:modo'), quiere = tema() || (m === 'claro' ? 'light' : m === 'oscuro' ? 'dark' : '') || foto.t;
+      if (quiere === foto.t) {
+        Object.keys(foto.v).forEach((k) => { if (CP.includes(k) && /^#[0-9a-f]{6}$/i.test(foto.v[k]) && !r.style.getPropertyValue(k)) r.style.setProperty(k, foto.v[k]); });
+        (foto.c || []).forEach((k) => { if (CK.includes(k)) r.classList.add(k); });
+      }
+    }
+    let fotoAnt = '';
+    const guardarFoto = () => {
+      const v = {}; CP.forEach((k) => { const x = r.style.getPropertyValue(k).trim(); if (x) v[k] = x; });
+      const t = tema() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      const j = JSON.stringify({ t, v, c: CK.filter((k) => r.classList.contains(k)) });
+      if (j !== fotoAnt) { fotoAnt = j; try { localStorage.setItem('cfx-pinta', j); } catch (e) { /* lleno */ } }
+    };
+    let fotoT = 0;
+    new MutationObserver(() => { clearTimeout(fotoT); fotoT = setTimeout(guardarFoto, 300); }).observe(r, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
     new MutationObserver(() => { const v = (r.style.getPropertyValue('--brand') || r.style.getPropertyValue('--marca')).trim(); try { if (/^#[0-9a-f]{6}$/i.test(v)) localStorage.setItem('cfx-brand', v); else if (!v) localStorage.removeItem('cfx-brand'); } catch (e) { /* lleno */ } })
       .observe(r, { attributes: true, attributeFilter: ['style'] });
   } catch (e) { /* sin almacenamiento */ }
