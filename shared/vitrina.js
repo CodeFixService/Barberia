@@ -33,6 +33,7 @@
     .pf-pill{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--field);border:1px solid var(--line)}
     .pf-pill.ok{background:color-mix(in srgb,#16a34a 14%,var(--card));color:#15803d;border-color:color-mix(in srgb,#16a34a 35%,var(--line))}
     .pf-pill.no{background:color-mix(in srgb,#dc2626 12%,var(--card));color:#b91c1c;border-color:color-mix(in srgb,#dc2626 30%,var(--line))}
+    .pf-pill.pronto{background:color-mix(in srgb,#d97706 14%,var(--card));color:#b45309;border-color:color-mix(in srgb,#d97706 35%,var(--line))}
     .pf-desc{margin:0;white-space:pre-line;overflow-wrap:anywhere}
     /* G184 (QA 0.11 de Despega): cada línea (📍 🕒 ✉️ 📅) con el mismo espacio ícono–texto y el mismo tamaño de letra. */
     .pf-info{display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
@@ -64,11 +65,19 @@
     const pills = [];
     if (t.vacaciones_hasta) pills.push('<span class="pf-pill no">' + IC('🌴 ', 'planta', 'verde') + 'De vacaciones hasta el ' + esc(fecha(t.vacaciones_hasta, { day: 'numeric', month: 'long' })) + '</span>');
     else if (t.abierto === false) pills.push('<span class="pf-pill no">' + IC('🔴 ', 'punto', 'rojo') + 'Cerrado ahora · puedes pedir igual</span>');
-    else if (t.abierto) pills.push('<span class="pf-pill ok">' + IC('🟢 ', 'punto', 'verde') + 'Abierto</span>');
+    else if (t.abierto && !horarioEstado(t.horario)) pills.push('<span class="pf-pill ok">' + IC('🟢 ', 'punto', 'verde') + 'Abierto</span>');
+    else if (t.abierto) pills.push(estadoPill(horarioEstado(t.horario)));  // G198 #23: según el horario (se pone al día cada minuto)
     if (t.estrellas && t.estrellas.total) pills.push('<span class="pf-pill">' + IC('⭐ ', 'estrella', 'oro') + Number(t.estrellas.promedio).toLocaleString('es-CL') + ' · ' + t.estrellas.total + ' calificaciones</span>');
     // G154 ✓ Negocio verificado (CM → Control → 🪪 aprobó su cédula): check azul junto al nombre + píldora, para que el cliente confíe.
     if (t.verificado) pills.unshift('<span class="pf-pill ok pf-verif-p">' + IC('✅ ', 'ok', 'verde') + 'Identidad verificada</span>');
     partes.push('<div class="pf-pills">' + pills.join('') + '</div>');
+    if (t.abierto && !t.vacaciones_hasta && horarioEstado(t.horario)) {
+      clearInterval(nodo._pfReloj);
+      nodo._pfReloj = setInterval(() => {
+        const el = nodo.querySelector('[data-pf-estado]'); if (!el || !nodo.isConnected) return clearInterval(nodo._pfReloj);
+        const e = horarioEstado(t.horario); if (e && el.dataset.pfEstado !== e.k + e.min) el.outerHTML = estadoPill(e);
+      }, 30000);
+    }
     if (t.vacaciones_hasta && t.vacaciones_msg) partes.push('<p class="pf-desc muted">' + esc(t.vacaciones_msg) + '</p>');
     if (p.descripcion) partes.push('<p class="pf-desc">' + esc(p.descripcion) + '</p>');
     const info = [];
@@ -185,6 +194,32 @@
       dias.forEach((d) => { h[d] = v; });
     }
     return h;
+  }
+  // G198 #23 🕒 Estado según el horario (hora de Chile): abierto · cierra pronto (≤ 10 min) · cerrado · abre pronto (≤ 10 min).
+  //   horarioEstado(texto, ahora?) → { k: 'abierto'|'cierra'|'cerrado'|'abre', min } | null (sin horario o no se entiende).
+  const PRONTO = 10, SEM = 7 * 1440;
+  function ahoraSemana(ahora) {
+    const d = ahora || new Date();
+    try {
+      const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/Santiago', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+      const dia = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday);
+      if (dia >= 0) return dia * 1440 + (+p.hour % 24) * 60 + +p.minute;
+    } catch (e) { /* sin Intl: hora del teléfono */ }
+    return ((d.getDay() + 6) % 7) * 1440 + d.getHours() * 60 + d.getMinutes();
+  }
+  function horarioEstado(txt, ahora) {
+    const h = horarioLeer(txt); if (!h || !h.some(Boolean)) return null;
+    const m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5), n = ahoraSemana(ahora), T = [];
+    h.forEach((d, i) => (d || []).forEach(([a, b]) => { const ini = i * 1440 + m(a); let fin = i * 1440 + m(b); if (fin <= ini) fin += 1440; T.push([ini, fin]); }));
+    for (const [a, b] of T) for (const x of [n, n + SEM]) if (x >= a && x < b) { const min = b - x; return { k: min <= PRONTO ? 'cierra' : 'abierto', min }; }
+    const prox = Math.min(...T.map(([a]) => (a - n + SEM) % SEM));
+    return { k: prox <= PRONTO ? 'abre' : 'cerrado', min: prox };
+  }
+  function estadoPill(e) {
+    const txt = { abierto: 'Abierto', cierra: 'Cierra pronto' + (e.min > 1 ? ' · en ' + e.min + ' min' : ''), cerrado: 'Cerrado ahora · puedes pedir igual', abre: 'Abre pronto' + (e.min > 1 ? ' · en ' + e.min + ' min' : '') }[e.k];
+    const cl = { abierto: 'ok', cierra: 'pronto', cerrado: 'no', abre: 'pronto' }[e.k];
+    const ic = e.k === 'abierto' ? IC('🟢 ', 'punto', 'verde') : e.k === 'cerrado' ? IC('🔴 ', 'punto', 'rojo') : IC('🕒 ', 'reloj');
+    return '<span class="pf-pill ' + cl + '" data-pf-estado="' + e.k + e.min + '">' + ic + esc(txt) + '</span>';
   }
   const BASE_H = () => [0, 1, 2, 3, 4].map(() => [['09:00', '19:00']]).concat([[['10:00', '14:00']], null]);
   let cssF = false;
@@ -557,5 +592,5 @@
       f.append(t, b); nodo.appendChild(f);
     });
   }
-  window.CodeFixVitrina = { redes, montar, editor, leer, horario, transferencia, horarioTexto, horarioLeer, transfTexto, transfLeer, transfCopiable, rutOk, BANCOS };
+  window.CodeFixVitrina = { redes, montar, editor, leer, horario, transferencia, horarioTexto, horarioLeer, horarioEstado, transfTexto, transfLeer, transfCopiable, rutOk, BANCOS };
 })();

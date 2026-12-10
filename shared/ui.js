@@ -940,7 +940,7 @@
    Cerrado = un botón "Servicios · 2 elegidos ▾". Abierto = buscador (si hay más de 6) + categorías plegables → sus elementos.
    CFX_CAJON.montar(cont, {
      titulo: 'Servicios', ico: 'tijera',             // nombre del ícono (iconos.js) o emoji
-     items: [{ id, t, sub?, precio?, cat?, img? }],  // o función que los devuelve (se lee al pintar)
+     items: [{ id, t, sub?, precio?, cat?, img?, extra? }],  // extra: se busca pero no se ve  // o función que los devuelve (se lee al pintar)
      multi: true,                                    // casillas (varios). false = elegir uno y se cierra
      elegidos: [ids], alCambiar(ids, item),          // multi / uno
      sumar: true, alTocar(id, item), cuenta(id)→n,   // en vez de casillas: cada toque agrega (Caja); cuenta = número al lado
@@ -1026,7 +1026,7 @@
       if (!abierto) return;
       const t = sinT(q.trim());
       if (t) {
-        const F = L.filter((x) => sinT(x.t + ' ' + (x.sub || '') + ' ' + (x.cat || '')).includes(t));
+        const F = L.filter((x) => sinT(x.t + ' ' + (x.sub || '') + ' ' + (x.cat || '') + ' ' + (x.extra || '')).includes(t));  // extra: G198 palabras que se buscan sin verse (p. ej. código con/sin ceros)
         cuerpo.innerHTML = F.length ? F.map((x) => fila(x, true)).join('') : '<p class="cj-vacio">Nada coincide con "' + esc(q.trim()) + '"</p>';
       } else {
         const cats = [...new Set(L.map((x) => x.cat || ''))];
