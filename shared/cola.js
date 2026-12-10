@@ -12,6 +12,8 @@
         → { datos, viejo: false } con red · { datos, viejo: true, ts, hace: 'hace 5 min' } sin red (la última respuesta guardada) · { datos: null, viejo: true } si nunca se guardó.
       La función puede devolver la respuesta de Supabase ({ data, error }) o los datos directos.
    4) Indicador arriba: "📴 Sin conexión · N pendientes" (tocar = bandeja). Solo aparece sin red o con algo pendiente/rechazado.
+   Respuesta "ok" que es rechazo (límite, duplicado): CFX_COLA.revisar('mi_rpc', (data) => data.ok === false ? 'Supera el límite' : null) → ⚠️ y r.resultado trae la respuesta.
+   Varias cuentas en el teléfono: CFX_COLA.usar(sb, { app, uid }) → cada op guarda su uid y solo se envía con esa cuenta.
    Otros: CFX_COLA.pendientes(app?) · .al(fn) (avisa cada cambio) · .enviar() · .reintentar(id) · .descartar(id) · .bandeja() · .enLinea() · .hace(ts) · .guardar(k, datos) · .recuperar(k)
    🔴 Lo que necesita red (pagos, boleta, vitrina…): CFX_COLA.necesitaRed(boton, 'Necesita internet') lo deja deshabilitado con nota mientras no hay señal. */
 (function () {
@@ -19,8 +21,8 @@
   if (window.CFX_COLA) return;
   const d = document, w = window;
   const BD = 'cfx-offline', V = 1, CADA = 30000;
-  let cliente = null, appDef = '', enviando = null, sinCfxOp = false, idb = null, memoria = { ops: {}, lecturas: {} };
-  const oyentes = [];
+  let cliente = null, appDef = '', uidDef = '', enviando = null, sinCfxOp = false, idb = null, memoria = { ops: {}, lecturas: {} };
+  const oyentes = [], revisores = {};
 
   // ---------- Guardado en el teléfono (IndexedDB; si no hay, localStorage) ----------
   function abrirBD() {
@@ -100,7 +102,7 @@
   // ---------- Escribir ----------
   async function poner(rpc, args, o) {
     o = o || {};
-    const op = { op_id: o.op_id || uuid(), app: o.app || appDef, rpc: String(rpc), args: Object.assign({}, args || {}), conOpId: o.opId !== false, etiqueta: o.etiqueta || '', creado: Date.now(), intentos: 0, estado: 'pendiente', motivo: '' };
+    const op = { op_id: o.op_id || uuid(), app: o.app || appDef, uid: o.uid || uidDef, rpc: String(rpc), args: Object.assign({}, args || {}), conOpId: o.opId !== false, etiqueta: o.etiqueta || '', creado: Date.now(), intentos: 0, estado: 'pendiente', motivo: '' };
     await poner_('ops', op);  // 1º queda guardado en el teléfono: pase lo que pase, no se pierde
     await avisar();
     if (!cliente || !enLinea()) return { op_id: op.op_id, estado: 'pendiente' };
@@ -123,6 +125,12 @@
     } else res = await directo();
     const error = res && res.error, status = res && res.status, data = res && res.data;
     if (!error && !(data && typeof data === 'object' && !Array.isArray(data) && data.error)) {
+      // La app puede marcar como rechazo una respuesta "ok" (ej.: { ok: false, limite } = supera el límite de fiado) → ⚠️ con motivo.
+      let malo = null; try { malo = revisores[op.rpc] ? revisores[op.rpc](data, op) : null; } catch (e) { malo = null; }
+      if (malo) {
+        op.estado = 'error'; op.motivo = String(malo).slice(0, 300); op.resultado = data; await poner_('ops', op);
+        return { op_id: op.op_id, estado: 'error', motivo: op.motivo, resultado: data };
+      }
       await quitar('ops', op.op_id);
       return { op_id: op.op_id, estado: 'hecho', resultado: data };
     }
@@ -138,7 +146,7 @@
     op.estado = 'error';
     op.motivo = String((error && (error.message || error)) || (data && data.error) || 'El servidor no lo aceptó').slice(0, 300);
     await poner_('ops', op);
-    return { op_id: op.op_id, estado: 'error', motivo: op.motivo };
+    return { op_id: op.op_id, estado: 'error', motivo: op.motivo, error };
   }
 
   // Envía en orden todo lo pendiente (una sola vez a la vez; entre pestañas, navigator.locks).
@@ -151,6 +159,7 @@
       for (const op of ops) {
         if (!enLinea()) break;
         if (op.app && appDef && op.app !== appDef) continue;
+        if (op.uid && uidDef && op.uid !== uidDef) continue;  // de otra cuenta en este teléfono: espera a que esa cuenta vuelva a entrar
         const r = await enviarUna(op);
         if (r.estado === 'pendiente') break;  // se cortó la red: el resto espera su turno (mantiene el orden)
       }
@@ -282,7 +291,7 @@
 
   // ---------- Arranque ----------
   function usar(sb, o) {
-    cliente = sb || null; appDef = (o && o.app) || appDef;
+    cliente = sb || null; appDef = (o && o.app) || appDef; uidDef = (o && o.uid) || uidDef;
     enviar();
   }
   w.addEventListener('online', () => { enviar(); });
@@ -291,7 +300,10 @@
   setInterval(() => { if (ultimo.pendientes && enLinea()) enviar(); }, CADA);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', () => avisar()); else avisar();
 
-  w.CFX_COLA = { usar, poner, enviar, reintentar, descartar, pendientes, leer, guardar, recuperar, bandeja, necesitaRed, enLinea, hace,
+  // La app marca respuestas que en verdad son un rechazo: CFX_COLA.revisar('mi_rpc', (data, op) => data.ok === false ? 'motivo' : null)
+  function revisar(rpc, fn) { if (typeof fn === 'function') revisores[String(rpc)] = fn; else delete revisores[String(rpc)]; }
+
+  w.CFX_COLA = { usar, poner, revisar, enviar, reintentar, descartar, pendientes, leer, guardar, recuperar, bandeja, necesitaRed, enLinea, hace,
     al(fn) { if (typeof fn === 'function') { oyentes.push(fn); try { fn(ultimo); } catch (e) { /* nada */ } } return () => { const i = oyentes.indexOf(fn); if (i >= 0) oyentes.splice(i, 1); }; },
     estado: () => ultimo };
 })();
