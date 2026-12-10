@@ -25,8 +25,53 @@
     return m.replace(/^\w*Error:\s*/, '');
   }
 
+  // G199 📴 Sin internet (bandeja del núcleo CFX_COLA): con sesión, las escrituras 🟢/🟡 pasan por la cola → con red igual que antes
+  //   (cfx_op: nunca se duplica) · sin red quedan ⏳ en el teléfono y se suben solas (error con .cola = aviso, no falla).
+  //   Reservas/horas/stock/giftcards (🟡) se confirman al volver: si el servidor las rechaza (hora tomada…) quedan ⚠️ en la bandeja con el motivo.
+  //   Lecturas clave guardan la última respuesta y sin red la muestran ("📴 datos de hace X"). Lo 🔴 (pagos, chat, fotos, admin, /b/ /r/) va directo.
+  const ESCRIBE = new Set(('anotar_corte bloquear_contacto borrar_corte borrar_oferta borrar_servicio calificar_barberia calificar_cliente descartar_devolucion ' +
+    'guardar_barberia guardar_barbero guardar_cliente guardar_oferta guardar_perfil guardar_servicio guardar_tiempos limpiar_avisos marcar_vistos membresia_guardar ' +
+    'ocultar_aviso portafolio_borrar producto_guardar quitar_lista_negra set_agenda_abierta ' +
+    'anular_mia borrar_bloqueo confirmar_hora crear_hora giftcard_anular giftcard_canjear giftcard_crear guardar_bloqueo marcar_devuelto marcar_hora ' +
+    'membresia_usar mover_hora producto_vender reagendar_mia rechazar_hora reservar unirse_espera ya_abone').split(' '));
+  const LEE = new Set(('ver_barberia mis_pendientes ver_caja mis_clientes productos_lista resumen_mes mis_horas ocupacion mis_avisos espera_resumen ' +
+    'mi_membresia mis_sellos no_vuelven estadisticas giftcard_lista membresia_lista ver_lista_negra portafolio_lista mis_calificaciones avisos_de_reserva').split(' '));
+  const ETIQUETA = { reservar: 'Reservar hora', crear_hora: 'Agendar hora', mover_hora: 'Mover hora', confirmar_hora: 'Confirmar hora', rechazar_hora: 'Anular hora',
+    marcar_hora: 'Marcar hora', anular_mia: 'Anular mi hora', reagendar_mia: 'Cambiar mi hora', anotar_corte: 'Corte en caja', borrar_corte: 'Borrar corte',
+    producto_vender: 'Venta de producto', giftcard_crear: 'Gift card', giftcard_canjear: 'Canje gift card', membresia_usar: 'Uso de membresía',
+    guardar_bloqueo: 'Bloquear horario', borrar_bloqueo: 'Desbloquear horario', unirse_espera: 'Lista de espera', ya_abone: 'Ya aboné' };
+  let colaUid = null, avisoViejo = 0;
+  const COLA = () => (colaUid && cuenta && cuenta.id === colaUid && global.CFX_COLA) || null;
+  function usarCola(a) {
+    const Q = global.CFX_COLA; if (!Q || !sb || !a || !a.id || colaUid === a.id) return;
+    colaUid = a.id; Q.usar(sb, { app: 'barberia', uid: a.id });
+    let antes = 0;
+    Q.al((u) => {
+      const n = (u.ops || []).filter((o) => o.app === 'barberia' && o.uid === colaUid && o.estado === 'pendiente').length;
+      if (n < antes && navigator.onLine) { C.toast('✓ Se subió lo anotado sin internet'); document.dispatchEvent(new CustomEvent('barb-cola-subio')); }
+      antes = n;
+    });
+  }
+  function colaError(m) { const e = new Error(m); e.cola = true; return e; }
+
   async function rpc(nombre, args) {
     if (!sb) throw new Error('Falta configurar el servidor');
+    const Q = COLA();
+    if (Q && ESCRIBE.has(nombre)) {
+      const r = await Q.poner(nombre, args || {}, { etiqueta: ETIQUETA[nombre] || nombre.replace(/_/g, ' ') });
+      if (r.estado === 'hecho') return r.resultado;
+      if (r.estado === 'pendiente') throw colaError('Guardado sin internet ⏳ Se subirá solo.');
+      await Q.descartar(r.op_id, true);  // con red y rechazado: igual que antes (el error de siempre, no queda en la bandeja)
+      throw new Error(amigable(r.error || { message: r.motivo }));
+    }
+    if (Q && LEE.has(nombre)) {
+      let r; try { r = await Q.leer('barb:' + colaUid + ':' + nombre + ':' + JSON.stringify(args || {}), () => sb.rpc(nombre, args || {})); } catch (e) { throw new Error(amigable(e)); }
+      if (r.viejo) {
+        if (r.datos == null) throw new Error('Sin conexión. Revisa tu internet.');
+        if (Date.now() - avisoViejo > 60000) { avisoViejo = Date.now(); C.toast('📴 Sin conexión · datos de ' + (r.hace || 'antes')); }
+      }
+      return r.datos;
+    }
     const { data, error } = await sb.rpc(nombre, args || {});
     if (error) throw new Error(amigable(error));
     return data;
@@ -35,6 +80,7 @@
   function guardarCuenta(a) {
     cuenta = a;
     C.guardar('cuenta', a);
+    usarCola(a);
     if (a) aplicarMarca(a);
   }
 
@@ -91,7 +137,7 @@
       return a;
     } catch (e) {
       // Sin internet: usamos la copia guardada (máx. 3 días).
-      if (cuenta && cuenta.id === data.session.user.id && Date.now() - (cuenta.revisado || 0) < 3 * 864e5) return cuenta;
+      if (cuenta && cuenta.id === data.session.user.id && Date.now() - (cuenta.revisado || 0) < 3 * 864e5) { usarCola(cuenta); return cuenta; }
       throw e;
     }
   }
@@ -102,7 +148,7 @@
   // Al abrir cada página: exige sesión y el rol correcto.
   async function exigir(roles) {
     let a = null;
-    try { a = await refrescar(); } catch (e) { a = cuenta; }
+    try { a = await refrescar(); } catch (e) { a = cuenta; usarCola(a); }
     try { await ajustes(); } catch (e) { /* usa la copia guardada */ }
     if (!a) { location.replace(C.raiz()); return new Promise(() => {}); }
     if (roles && !roles.includes(a.role)) { location.replace(C.raiz() + paginaDe(a.role)); return new Promise(() => {}); }

@@ -163,3 +163,6 @@ Cierre (3.97, sin cambios de BD): todas las pruebas pasan. `correr.sh` (SQL) ✅
 
 ## 🧩 G195 (núcleo 4.00) módulos = derechos de uso
 Fichas en cfx_modulos_registro (bloque G195 al final de instalar.sql: cfx_modulos_fichas(lista, premium) + cfx_modulos_app lee el registro). Módulo nuevo → agregarlo a esa lista (llega APAGADO al precio general). Acceso SOLO con cfx_modulo_de. Precios/ofertas/cupones/regalos: CM → Control → 🧩 Módulos. ⭐ Premium de fábrica: recordatorios, sellos, campanas (15 fichas). cfx_modulo_plan_app → false (Premium sale de la ficha; bar_tiene sigue para planes).
+
+## 📴 G199 Sin internet (CADENA G199 parte 6; aún en rama)
+`shared/cuenta.js` rpc() central: con sesión, las escrituras 🟢/🟡 del inventario (lista ESCRIBE) van por `CFX_COLA.poner` (cfx_op: nunca duplica) y las lecturas clave (LEE: agenda/ocupacion, caja, clientes, pendientes…) por `CFX_COLA.leer` (sin red "📴 datos de hace X"). Con red = igual que antes. Sin red → Error `.cola` "Guardado sin internet ⏳" (C.accion lo muestra sin ⚠️ y cierra la hoja). Reservas/horas 🟡: si al volver el servidor rechaza (hora ocupada) → ⚠️ en la bandeja del núcleo con el motivo. 🔴 directo: pagos, chat, fotos, admin, /b/ y /r/ (invitado). Prueba SaaS/pruebas/g199f.js.

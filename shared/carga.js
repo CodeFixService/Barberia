@@ -19,6 +19,7 @@
     }
     // G24 · 🧹 ?cfx-cero=1 (CM → Apps → 🧹 Limpiar y abrir): además borra lo guardado y la sesión (localStorage, sessionStorage,
     // IndexedDB y cookies): la app abre como recién instalada, igual que en incógnito. Va con cfx-limpio para que una versión vieja igual limpie la caché.
+    // G199: menos la bandeja 'cfx-offline' (lo anotado sin internet que aún no sube: nunca se pierde; cada op tiene su cuenta y sube al volver a entrar).
     if (u.searchParams.has('cfx-cero')) {
       u.searchParams.delete('cfx-cero');
       document.documentElement.style.visibility = 'hidden';
@@ -28,7 +29,7 @@
       Promise.all([
         window.caches ? caches.keys().then((k) => Promise.all(k.map((x) => caches.delete(x)))) : 0,
         navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then((r) => Promise.all(r.map((x) => x.unregister()))) : 0,
-        window.indexedDB && indexedDB.databases ? indexedDB.databases().then((l) => Promise.all(l.map((d) => d.name && new Promise((ok) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = ok; })))) : 0
+        window.indexedDB && indexedDB.databases ? indexedDB.databases().then((l) => Promise.all(l.map((d) => d.name && d.name !== 'cfx-offline' && new Promise((ok) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = ok; })))) : 0
       ]).catch(() => {}).then(() => location.replace(u.toString()));
       return;
     }

@@ -148,7 +148,8 @@
       if (okMsg) toast(okMsg);
       return r;
     } catch (e) {
-      toast('⚠️ ' + errorTxt(e), 4200);
+      toast((e && e.cola ? '' : '⚠️ ') + errorTxt(e), 4200);  // G199: guardado sin internet ⏳ = aviso, no error
+      if (e && e.cola && btn) { const s = btn.closest('.sheet'); if (s && s.cerrar) s.cerrar(); }  // quedó en la bandeja: no se toca 2 veces
       throw e;
     } finally {
       if (btn) { btn.disabled = false; btn.innerHTML = txt; }
