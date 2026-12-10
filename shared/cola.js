@@ -6,7 +6,8 @@
         → r = { op_id, estado: 'hecho', resultado }  (había red y el servidor contestó)
         → r = { op_id, estado: 'pendiente' }          (sin red: queda ⏳ y se envía después; la app lo muestra al tiro)
         → r = { op_id, estado: 'error', motivo }      (el servidor lo rechazó: queda ⚠️ en la bandeja para reintentar o descartar)
-      Cada envío lleva p_op_id (uuid) para que el servidor nunca lo haga dos veces (G199 parte 3: cfx_ops). { opId: false } = sin p_op_id.
+      Cada envío va por cfx_op(p_op_id, p_rpc, p_args) (nucleo/sql/cola.sql): el servidor nunca lo hace dos veces y la RPC no cambia.
+      Base sin cfx_op (aún no actualizada) → llama la RPC directo, como hoy. { opId: false } = siempre directo.
    3) Leer con respaldo:  const r = await CFX_COLA.leer('ventas-hoy', () => sb.rpc('ventas_hoy'))
         → { datos, viejo: false } con red · { datos, viejo: true, ts, hace: 'hace 5 min' } sin red (la última respuesta guardada) · { datos: null, viejo: true } si nunca se guardó.
       La función puede devolver la respuesta de Supabase ({ data, error }) o los datos directos.
@@ -18,7 +19,7 @@
   if (window.CFX_COLA) return;
   const d = document, w = window;
   const BD = 'cfx-offline', V = 1, CADA = 30000;
-  let cliente = null, appDef = '', enviando = null, idb = null, memoria = { ops: {}, lecturas: {} };
+  let cliente = null, appDef = '', enviando = null, sinCfxOp = false, idb = null, memoria = { ops: {}, lecturas: {} };
   const oyentes = [];
 
   // ---------- Guardado en el teléfono (IndexedDB; si no hay, localStorage) ----------
@@ -111,10 +112,15 @@
   async function enviarUna(op) {
     if (!cliente) return { op_id: op.op_id, estado: 'pendiente' };
     const args = Object.assign({}, op.args);
-    if (op.conOpId) args.p_op_id = op.op_id;
     let res;
     op.intentos = (op.intentos || 0) + 1; op.ultimo = Date.now();
-    try { res = await cliente.rpc(op.rpc, args); } catch (e) { res = { error: e, status: 0 }; }
+    const directo = async () => { try { return await cliente.rpc(op.rpc, args); } catch (e) { return { error: e, status: 0 }; } };
+    if (op.conOpId && !sinCfxOp) {
+      try { res = await cliente.rpc('cfx_op', { p_op_id: op.op_id, p_rpc: op.rpc, p_args: args }); } catch (e) { res = { error: e, status: 0 }; }
+      // Base vieja sin cfx_op (PostgREST: PGRST202 / 404) → como hoy, directo
+      const e0 = res && res.error;
+      if (e0 && e0.code === 'PGRST202' && /cfx_op/.test(String(e0.message || ''))) { sinCfxOp = true; res = await directo(); }
+    } else res = await directo();
     const error = res && res.error, status = res && res.status, data = res && res.data;
     if (!error && !(data && typeof data === 'object' && !Array.isArray(data) && data.error)) {
       await quitar('ops', op.op_id);
