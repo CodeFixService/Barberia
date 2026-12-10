@@ -277,27 +277,32 @@
     if (document.querySelector('.cfx-mv, dialog[open], .cfx-hoja-m') || n.contains(a) || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || n.matches(':hover:active')) return;
     if (!asa) {
       asa = document.createElement('button'); asa.type = 'button'; asa.className = 'cfx-barra-asa'; asa.setAttribute('aria-label', 'Mostrar el menú de abajo');
-      asa.addEventListener('click', (e) => { e.preventDefault(); verBarra(); });
+      asa.addEventListener('click', (e) => { e.preventDefault(); verBarra(true); });
       document.body.appendChild(asa);
     }
     n.classList.add('cfx-escondida'); raiz.classList.add('cfx-barra-oculta');
   }
-  function verBarra() {
+  // G202 Despega #24: al mostrarla a mano (asa o deslizar), el cambio de alto movía la página y el scroll la escondía altiro (parpadeo).
+  // Por un momento se ignora el scroll y se toma la posición nueva como punto de partida.
+  let quieta = 0;
+  function verBarra(aMano) {
     const n = barraNav(); if (!n) return;
+    if (aMano === true) { quieta = Date.now() + 900; yDe = new WeakMap(); }
     if (n.classList.contains('cfx-escondida')) { n.classList.remove('cfx-escondida'); raiz.classList.remove('cfx-barra-oculta'); }
   }
-  const yDe = new WeakMap();
+  let yDe = new WeakMap();
   addEventListener('scroll', (e) => {
     const el = e.target === document || e.target === document.documentElement ? document.scrollingElement || document.documentElement : e.target;
     if (!el || el.nodeType !== 1 || !barraNav() || (el !== document.scrollingElement && el.clientHeight < innerHeight * 0.5)) return;  // solo la página o cajas grandes
     const y = el.scrollTop, antes = yDe.has(el) ? yDe.get(el) : y; yDe.set(el, y);
+    if (Date.now() < quieta) return;
     const fin = y + el.clientHeight >= el.scrollHeight - 2;  // el rebote del final (iPhone/Android) no cuenta como subir
     if (y - antes > 6 && y > 60) ocultarBarra();
     else if ((antes - y > 10 && !fin) || y < 20) verBarra();
   }, { passive: true, capture: true });
   // Deslizar el dedo hacia arriba desde el borde de abajo también la muestra.
   addEventListener('touchstart', (e) => { const t = e.touches[0]; yIni = t && t.clientY > innerHeight - 60 ? t.clientY : null; }, { passive: true });
-  addEventListener('touchmove', (e) => { const t = e.touches[0]; if (yIni !== null && t && yIni - t.clientY > 24) { yIni = null; verBarra(); } }, { passive: true });
+  addEventListener('touchmove', (e) => { const t = e.touches[0]; if (yIni !== null && t && yIni - t.clientY > 24) { yIni = null; verBarra(true); } }, { passive: true });
   addEventListener('hashchange', () => verBarra()); addEventListener('popstate', () => verBarra());
   addEventListener('click', (e) => { if (e.target.closest && e.target.closest('nav.cfx-barra')) verBarra(); }, { capture: true, passive: true });
   addEventListener('resize', () => { if (innerWidth >= 900) verBarra(); });
