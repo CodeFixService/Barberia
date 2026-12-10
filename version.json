@@ -1,6 +1,6 @@
 {
-  "version": "4.18",
+  "version": "4.19",
   "bd": "3.42",
   "funcion": "1.5",
-  "notas": "🛠️ Arreglos: los avisos de módulos por vencer ya no fallan si una cuenta fue borrada · el estado del servidor responde rápido."
+  "notas": "🎨 Los colores listos de la rueda de colores ahora se ven redondos (antes salían estirados)."
 }
