@@ -121,6 +121,25 @@
     try { cx = await K.rpc('cfx_pago_estado'); } catch (e) { /* sin red */ }
     const pr = (cx && cx.config && cx.config[esDueno ? 'negocio' : 'cliente']) || {}, u = cx && cx.ultimo;
     const nombre = info.nombre || 'Premium';
+    // G198 ⭐ Mi plan universal (núcleo premium.js → CFX_PLAN): tu plan · Free y Premium lado a lado · abajo 🧩 Módulos (dueño). Igual en las 6 apps.
+    if (global.CFX_PLAN) {
+      const L = (k, p) => K.limite(k, p), fi = K.planInfo(grupo, 'free');
+      const freeBen = (fi.beneficios || []).filter(Boolean).length ? fi.beneficios.filter(Boolean) : esDueno
+        ? ['Agenda y reservas online con tu link', 'Hasta ' + L('barberos', false) + ' ' + K.t('barberos') + ' y ' + L('clientes', false) + ' clientes', L('servicios', false) + ' servicios', 'Caja del día y recordatorio por WhatsApp']
+        : ['Reserva tu hora en línea', 'Reserva hasta ' + L('dias', false) + ' días adelante', 'Hasta ' + L('activas', false) + ' horas activas a la vez'];
+      const extra = document.createElement('div');
+      extra.className = 'btns'; extra.style.flexDirection = 'column';
+      extra.innerHTML = (!a.trial_used && !prem && prueba > 0 ? '<button class="ok full" data-prueba>🎁 Probar ' + prueba + ' días gratis</button>' : '') +
+        (s.whatsapp_admin ? '<a class="btn wsp full" target="_blank" rel="noopener" href="' + C.wa(s.whatsapp_admin, 'Hola, quiero ' + nombre + ' para ' + (esDueno ? K.t('mi_negocio') + ' ' + ((a.barberia || {}).nombre || '') : 'mi cuenta (' + a.email + ')')) + '">💬 Escribir a CodeFix</a>' : '');
+      const bp = extra.querySelector('[data-prueba]');
+      if (bp) bp.onclick = (ev) => C.accion(ev.target, async () => { await K.rpc('probar_premium'); C.toast('🎁 ¡' + prueba + ' días de Premium activados!'); setTimeout(() => location.reload(), 900); });
+      global.CFX_PLAN.pintar(el, { rpc: K.rpc, plan: prem ? 'premium' : 'free', hasta: prem ? a.premium_until : null, nombre, alPagar: () => plan(el),
+        dueno: a.role === 'owner' || a.role === 'client', noDueno: 'Pídele al dueño que active ' + nombre + '.',
+        free: { nombre: fi.nombre || 'Free', descripcion: fi.descripcion, beneficios: freeBen },
+        premium: { nombre, descripcion: info.descripcion || K.texto(esDueno ? 'premium_barberia_texto' : 'premium_cliente_texto'), beneficios: beneficios(esDueno ? 'owner' : 'client'), mensual: pr.mensual || 0, anual: pr.anual || 0 },
+        extra: extra.innerHTML ? extra : null, modulos: esDueno && !!global.CFX_MODULOS_TIENDA && { alCambiar: () => setTimeout(() => location.reload(), 1500) } });
+      return;
+    }
     let html = '<div class="card ' + (prem ? 'oro-marco' : 'upsell') + '"><h2>' + (prem ? '⭐ Eres ' + esc(nombre) : '💎 Hazte ' + esc(nombre)) + '</h2>';
     if (prem && a.premium_until) {
       const q = diasQuedan(a.premium_until);

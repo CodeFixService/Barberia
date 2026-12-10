@@ -10,7 +10,9 @@
    G74 b: 🎁 Campaña del Centro de Mando → los módulos en campaña dicen "🎁 GRATIS N meses" y 🎁 Activar (cfx_modulo_campana) los deja activos al tiro.
    G195: tienda en 3 partes: ✅ Incluidos (Premium o gratis para todos) · 🧩 Tuyos (hasta cuándo y por qué: pago, prueba, regalo, oferta, cupón,
         bienvenida, referido; "para siempre") · 🛒 Disponibles (precio de ESTE negocio con lanzamiento/oferta/cantidad, ⭐ Más vendido,
-        💡 Recomendado, ✨ Nuevo). 🏷️ Tengo un cupón (meses gratis se activan aquí; los de % se pegan al pagar). */
+        💡 Recomendado, ✨ Nuevo). 🏷️ Tengo un cupón (meses gratis se activan aquí; los de % se pegan al pagar).
+   G198 #19: ningún texto se corta letra a letra (tema.css pone overflow-wrap:anywhere; aquí se corta solo por palabras). Va también dentro de
+        CFX_PLAN.pintar (premium.js): Mi plan = planes arriba + Módulos abajo, igual en las apps. */
 (function () {
   'use strict';
   const IC = (e, n, c) => (window.CodeFixIconos ? window.CodeFixIconos.ic(n, c) : e);  // QA 1.7: ícono escrito en el código (emoji si iconos.js aún no cargó)
@@ -52,7 +54,7 @@
   const btnPrueba = (D, clave, x) => '<button type="button" class="si" data-gratis="' + esc(clave) + '">' + IC('🎁 ', 'regalo') + 'Probar ' + diasDe(D, x) + ' días</button>';
   const css = document.createElement('style');
   css.textContent =
-    '.cfxm{display:grid;gap:12px}.cfxm *{box-sizing:border-box}.cfxm p{margin:4px 0}.cfxm .cfxm-sub{color:var(--cfx-texto-2,#5b6472);font-size:13px}' +
+    '.cfxm{display:grid;gap:12px;min-width:0}.cfxm *{box-sizing:border-box}.cfxm.cfxm *{overflow-wrap:break-word;word-break:normal}.cfxm p{margin:4px 0}.cfxm .cfxm-sub{color:var(--cfx-texto-2,#5b6472);font-size:13px}' +
     '.cfxm-per{display:flex;gap:6px;background:var(--cfx-fondo-2,rgba(100,116,139,.12));border-radius:12px;padding:4px}' +
     '.cfxm-per button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}' +
     '.cfxm-per button.on{background:var(--cfx-tarjeta,#fff);box-shadow:0 1px 4px rgba(0,0,0,.12)}' +
@@ -62,7 +64,7 @@
     '.cfxm-pack .cfxm-precio{overflow-wrap:normal}.cfxm-pack .cfxm-precio small,.cfxm-pack .cfxm-precio .cfxm-antes{white-space:nowrap;display:inline-block}.cfxm-pack .cfxm-tag{align-self:flex-start}' +
     '.cfxm-chips span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.cfxm-mas>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--brand,#2563eb);list-style:none;padding:2px 8px}.cfxm-mas>summary::-webkit-details-marker{display:none}.cfxm-mas{flex-basis:100%}.cfxm-mas>summary{display:inline-block;border-radius:99px;background:var(--cfx-fondo-2,rgba(100,116,139,.12))}.cfxm-mas[open]>summary{display:none}.cfxm-mas span{margin:0 4px 4px 0}' +
     '.cfxm-pack,.cfxm-mod{border:1px solid var(--cfx-borde,rgba(100,116,139,.3));border-radius:14px;padding:12px;background:var(--cfx-tarjeta,#fff);min-width:0}' +
-    '.cfxm-pack.cfxm-top{border:2px solid var(--brand,#2563eb)}.cfxm-pack h3,.cfxm-mod h3{margin:0;font-size:16px;overflow-wrap:anywhere}' +
+    '.cfxm-pack.cfxm-top{border:2px solid var(--brand,#2563eb)}.cfxm-pack h3,.cfxm-mod h3{margin:0;font-size:16px}' +
     '.cfxm-tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--brand,#2563eb);color:#fff;margin-bottom:4px}' +
     '.cfxm-precio{font-size:22px;font-weight:800;margin:6px 0 0}.cfxm-precio small{font-size:13px;font-weight:600;color:var(--cfx-texto-2,#5b6472)}' +
     '.cfxm-antes{text-decoration:line-through;color:var(--cfx-texto-2,#5b6472);font-size:13px;margin-left:6px}' +
