@@ -816,9 +816,14 @@
       w.innerHTML = (o.arriba || '') + grupos.map((x) => '<div class="cfx-aj-sec" data-cfx-oi="' + esc(x.g || '-') + '">' + (x.g ? '<div class="cfx-aj-g">' + esc(x.g) + '</div>' : '') +
         '<div class="cfx-aj cfx-lista" data-cfx-orden="' + esc(ck + ':' + (x.g || '-')) + '">' + x.l.map(fila).join('') + '</div></div>').join('') + (o.abajo || '');
       w.querySelectorAll('.cfx-aj > [data-k]').forEach((b) => { b.onclick = () => abrir(b.dataset.k); });
+      filtrarEn(grupos.map((x) => x.g));
       if (o.alPintar) o.alPintar(w);
       anchoPar();
     };
+    // G202 · Despega #25 🔎 o.buscarEn: ['Configuración'] → barra CFX_FILTRO arriba de esa sección (solo donde se pide; busca solo ahí).
+    const filtrarEn = (gs) => { if (!o.buscarEn || !window.CFX_FILTRO) return;
+      w.querySelectorAll('.cfx-aj-sec').forEach((sec, i) => { const g = gs[i] || ''; if (!o.buscarEn.includes(g)) return; const lst = sec.querySelector(':scope > .cfx-aj'); if (!lst || sec.querySelector('.cfx-fx')) return;
+        const b = document.createElement('div'); lst.before(b); window.CFX_FILTRO.montar(b, { en: lst, buscar: g === 'Configuración' ? 'Buscar en ajustes…' : 'Buscar…', vacio: 'Nada coincide' }); }); };
     // G113 e: en computador todas las tarjetas del ancho del nombre más largo (entre 220 y 360 px).
     const anchoPar = () => { if (innerWidth < 900) return; requestAnimationFrame(() => {
       let m = 0; w.querySelectorAll('.cfx-aj > .cfx-fila .cfx-fila-t b').forEach((b) => { const r = document.createRange(); r.selectNodeContents(b); m = Math.max(m, r.getBoundingClientRect().width); });
@@ -857,6 +862,7 @@
       w._mm = { P, ir, n: grupos.length, ini: () => { corriendo = true; P.style.height = ''; } };
       if (!w._mmDesl) { w._mmDesl = 1; deslizarPags(w); }
       w.querySelectorAll('.cfx-aj > [data-k]').forEach((b) => { b.onclick = () => abrir(b.dataset.k); });
+      filtrarEn(grupos.map((x) => x.g));
       if (o.alPintar) o.alPintar(w);
     }
     // G126 · 👆 Deslizar de lado cambia de página: sobre el menú Y en el espacio vacío bajo los puntitos hasta la barra de abajo
@@ -2385,7 +2391,7 @@
       '.cfx-rd-fil{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding:2px 0 4px;scrollbar-width:none}.cfx-rd-fil::-webkit-scrollbar{display:none}' +
       '.cfx-rd-fil button{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:99px;border:1.5px solid var(--cfx-borde,#dce3ea);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
       '.cfx-rd-fil button.on{background:var(--brand,var(--marca,#2563eb));border-color:transparent;color:#fff}.cfx-rd-lis{gap:8px}' +
-      '.cfx-rd-rec{display:flex;flex-wrap:wrap;gap:10px}.cfx-rd-rec button{width:34px!important;height:34px!important;min-width:0!important;min-height:0!important;flex:none;aspect-ratio:1;margin:0;padding:0;border-radius:50%!important;border:3px solid var(--cfx-tarjeta,#fff);box-shadow:0 0 0 1.5px var(--cfx-borde,#dce3ea);cursor:pointer}' +
+      '.cfx-rd-rec{display:flex;flex-wrap:wrap;gap:10px}.cfx-rd-rec button{box-sizing:border-box!important;width:40px!important;height:40px!important;min-width:0!important;min-height:0!important;max-width:40px!important;max-height:40px!important;flex:0 0 40px!important;align-self:center;aspect-ratio:1;margin:0!important;padding:0!important;font-size:0!important;line-height:0!important;border-radius:50%!important;border:3px solid var(--cfx-tarjeta,#fff)!important;box-shadow:0 0 0 1.5px var(--cfx-borde,#dce3ea);cursor:pointer}' +
       '.cfx-rd-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cfx-rd-2 button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 8px;border-radius:14px;cursor:pointer;' +
       'background:var(--cfx-campo,#f1f4f7);color:var(--cfx-texto,#111827);border:1.5px solid var(--cfx-borde,#dce3ea);font:700 13.5px/1.2 inherit}' +
       '.cfx-rd-2 button.on{border-color:var(--cfx-texto,#111827);box-shadow:0 0 0 1.5px var(--cfx-texto,#111827)}.cfx-rd-2 i{flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}' +
@@ -2944,7 +2950,7 @@
     if (op.menu) op.items = (op.items || []).filter((x) => x && !['perfil', 'yo', 'estilo'].includes(x.k) && !PROPIO.test(String(x.t || '').trim()));
     if (op.menu) { const app = (op.items || []).filter(Boolean), esConf = (x) => x.grupo === 'Configuración'; L = app.filter((x) => !esConf(x)).concat(L, app.filter(esConf), app.some((x) => x.k === 'reparar') ? [] : [{ k: 'reparar', ico: '🛠️', t: 'Reparar la app', d: 'Si algo falla o no se actualiza', accion: reparar, grupo: conf }]); L = L.concat(cuentaItems(L.map((x) => x.k))); }
     el.classList.add('cfx-pf-w');
-    const h = ajustes(el, L, { menu: op.menu, arriba: '<div data-pf-cab' + (op.menu ? ' role="button" tabindex="0" aria-label="Mi perfil"' : '') + '></div>' + (valor(P.arriba) || ''),
+    const h = ajustes(el, L, { menu: op.menu, buscarEn: op.buscarEn, arriba: '<div data-pf-cab' + (op.menu ? ' role="button" tabindex="0" aria-label="Mi perfil"' : '') + '></div>' + (valor(P.arriba) || ''),
       alPintar: (w) => { pintarCabeza(); const c = w.querySelector('[data-pf-cab]'); if (c && op.menu) c.onclick = () => abrirPerfil(); } });
     pintarCabeza = () => { const c = el.querySelector('[data-pf-cab]'); if (c) c.innerHTML = cabeza() + (op.menu ? CHEV_D : ''); };
     pintarCabeza();
@@ -2961,7 +2967,7 @@
   window.CFX_PERFIL = { montar: perfil, abrir: abrirPerfil, BASE, pintarModo, pintarColor };
   // Menú "Más" común: CFX_MENU.montar(el, [opciones de la app con grupo], { perfil: extra del adaptador }) → perfil compacto arriba (toca y abre Foto y nombre),
   // las opciones de la app por grupo, Configuración (Foto y nombre, Color y modo, Avanzado y las propias) y Cuenta y ayuda (sin repetidos).
-  window.CFX_MENU = { montar: (el, items, o) => { MENU_USADO = true; return perfil(el, (o || {}).perfil, { items, menu: true }); }, hoja, cerrar: cerrarHojas };
+  window.CFX_MENU = { montar: (el, items, o) => { MENU_USADO = true; return perfil(el, (o || {}).perfil, { items, menu: true, buscarEn: (o || {}).buscarEn }); }, hoja, cerrar: cerrarHojas };
 
   window.CFX_AJUSTES = { montar: ajustes, registro };
   // 🧩 Módulos que el Centro de Mando tiene prendidos en esta app (cfx_modulos). Si la base aún no lo tiene, todo queda prendido.
