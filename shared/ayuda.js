@@ -862,8 +862,16 @@
       w._mm = { P, ir, n: grupos.length, ini: () => { corriendo = true; P.style.height = ''; } };
       if (!w._mmDesl) { w._mmDesl = 1; deslizarPags(w); }
       w.querySelectorAll('.cfx-aj > [data-k]').forEach((b) => { b.onclick = () => abrir(b.dataset.k); });
-      filtrarEn(grupos.map((x) => x.g));
+      buscarArriba();
       if (o.alPintar) o.alPintar(w);
+    }
+    // G203 · Despega #25 ↩️ 🔎 Menú en páginas (Más/Ajustes): UNA sola barra, arriba de las pestañas (nunca dentro de cada página u hoja).
+    //   o.buscar: nodo de la app (ej. su buscador universal del inicio) que se mueve aquí; solo o.buscarEn → barra CFX_BUSCAR propia.
+    function buscarArriba() {
+      if (!o.buscar && !o.buscarEn) return; const cab = w.querySelector('.cfx-mm-cab'); if (!cab) return;
+      let n = o.buscar && o.buscar.nodeType === 1 ? o.buscar : w._cfxBusN;
+      if (!n) { if (!window.CFX_BUSCAR) return; n = w._cfxBusN = document.createElement('div'); window.CFX_BUSCAR.montar(n, { texto: 'Buscar en ajustes…' }); }
+      n.classList.add('cfx-mm-bus'); cab.before(n);
     }
     // G126 · 👆 Deslizar de lado cambia de página: sobre el menú Y en el espacio vacío bajo los puntitos hasta la barra de abajo
     //   (aunque la página sea corta). El dedo arrastra la página; al soltar va a la vecina. El vertical nunca se traba.
@@ -2950,7 +2958,7 @@
     if (op.menu) op.items = (op.items || []).filter((x) => x && !['perfil', 'yo', 'estilo'].includes(x.k) && !PROPIO.test(String(x.t || '').trim()));
     if (op.menu) { const app = (op.items || []).filter(Boolean), esConf = (x) => x.grupo === 'Configuración'; L = app.filter((x) => !esConf(x)).concat(L, app.filter(esConf), app.some((x) => x.k === 'reparar') ? [] : [{ k: 'reparar', ico: '🛠️', t: 'Reparar la app', d: 'Si algo falla o no se actualiza', accion: reparar, grupo: conf }]); L = L.concat(cuentaItems(L.map((x) => x.k))); }
     el.classList.add('cfx-pf-w');
-    const h = ajustes(el, L, { menu: op.menu, buscarEn: op.buscarEn, arriba: '<div data-pf-cab' + (op.menu ? ' role="button" tabindex="0" aria-label="Mi perfil"' : '') + '></div>' + (valor(P.arriba) || ''),
+    const h = ajustes(el, L, { menu: op.menu, buscarEn: op.buscarEn, buscar: op.buscar, arriba: '<div data-pf-cab' + (op.menu ? ' role="button" tabindex="0" aria-label="Mi perfil"' : '') + '></div>' + (valor(P.arriba) || ''),
       alPintar: (w) => { pintarCabeza(); const c = w.querySelector('[data-pf-cab]'); if (c && op.menu) c.onclick = () => abrirPerfil(); } });
     pintarCabeza = () => { const c = el.querySelector('[data-pf-cab]'); if (c) c.innerHTML = cabeza() + (op.menu ? CHEV_D : ''); };
     pintarCabeza();
@@ -2967,7 +2975,7 @@
   window.CFX_PERFIL = { montar: perfil, abrir: abrirPerfil, BASE, pintarModo, pintarColor };
   // Menú "Más" común: CFX_MENU.montar(el, [opciones de la app con grupo], { perfil: extra del adaptador }) → perfil compacto arriba (toca y abre Foto y nombre),
   // las opciones de la app por grupo, Configuración (Foto y nombre, Color y modo, Avanzado y las propias) y Cuenta y ayuda (sin repetidos).
-  window.CFX_MENU = { montar: (el, items, o) => { MENU_USADO = true; return perfil(el, (o || {}).perfil, { items, menu: true, buscarEn: (o || {}).buscarEn }); }, hoja, cerrar: cerrarHojas };
+  window.CFX_MENU = { montar: (el, items, o) => { MENU_USADO = true; return perfil(el, (o || {}).perfil, { items, menu: true, buscarEn: (o || {}).buscarEn, buscar: (o || {}).buscar }); }, hoja, cerrar: cerrarHojas };
 
   window.CFX_AJUSTES = { montar: ajustes, registro };
   // 🧩 Módulos que el Centro de Mando tiene prendidos en esta app (cfx_modulos). Si la base aún no lo tiene, todo queda prendido.
