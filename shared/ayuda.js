@@ -2280,7 +2280,7 @@
     const tinta = (st.getPropertyValue('--brand-ink') || (HEX.test(marca) ? (luz(marca) > 0.36 ? '#0f172a' : '#ffffff') : '')).trim(), m2 = g.marca2 ? legible(g.marca2, [HEX.test(tinta) ? tinta : '#ffffff'], 3) : '';
     if (m2) { if (m2 !== g.marca2) ajuste = true; pon('--cfx-marca2', m2); }
     // G61 e: el + se calcula SIEMPRE al cargar (y cada vez que cambia el color de la app), no al primer toque.
-    const bMas = r.classList.contains('cfx-premium') ? ['#f7d774', '#d9a21b'] : HEX.test(marca) ? (m2 ? [marca, m2] : [marca]) : [];  // Premium: el + es dorado
+    const bMas = HEX.test(marca) ? (m2 ? [marca, m2] : [marca]) : [];  // CM #9 (G203): el + va siempre del color de la app (también con Premium)
     pon('--cfx-mas-ink', bMas.length ? legible(g.icono || '#111827', bMas, 3) : g.icono || '#111827');
     if (g.barra) {
       const ob = luz(g.barra) < 0.18, bi = legible(g.icono || (ob ? '#c4cdd6' : '#5b6472'), [g.barra], 4.5);
