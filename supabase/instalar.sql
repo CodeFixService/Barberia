@@ -5164,6 +5164,30 @@ $$;
 revoke all on function public.cfx_precios() from public;
 grant execute on function public.cfx_precios() to anon, authenticated;
 
+-- G203 🏢 Datos de la empresa que cobra (razón social, RUT, giro, domicilio, correo): se escriben en CM → Pagos → 🏢 Datos de tu empresa
+-- (se copian a las 7 apps) y salen en términos, privacidad y comprobantes (núcleo empresa.js: la base manda; empresa.js es el respaldo).
+create or replace function public.cfx_empresa() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select valor from public.cfx_config where clave = 'empresa'), '{}'::jsonb)
+$$;
+create or replace function public.cfx_empresa_guardar(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v jsonb := '{}'::jsonb; k text;
+begin
+  perform public.cfx_es_admin();
+  if jsonb_typeof(p) is distinct from 'object' then raise exception 'Datos no válidos'; end if;
+  foreach k in array array['razon', 'rut', 'giro', 'domicilio', 'correo'] loop
+    v := v || jsonb_build_object(k, left(btrim(coalesce(p ->> k, '')), 120));
+  end loop;
+  if v ->> 'rut' <> '' and v ->> 'rut' !~ '^[0-9.]{1,12}-[0-9kK]$' then raise exception 'RUT no válido (ej. 77.123.456-7)'; end if;
+  if v ->> 'correo' <> '' and v ->> 'correo' !~ '^[^@ ]+@[^@ ]+\.[^@ ]+$' then raise exception 'Correo no válido'; end if;
+  insert into public.cfx_config (clave, valor) values ('empresa', v) on conflict (clave) do update set valor = excluded.valor;
+  return v;
+end $$;
+revoke all on function public.cfx_empresa(), public.cfx_empresa_guardar(jsonb) from public;
+grant execute on function public.cfx_empresa() to anon, authenticated;
+grant execute on function public.cfx_empresa_guardar(jsonb) to authenticated;
+
 -- ---------- Administrador (lo llama el Centro de Mando) ----------
 create or replace function public.cfx_pagos_config() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

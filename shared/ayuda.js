@@ -1649,6 +1649,8 @@
     R = o.rpc; APP = o.app || APP; NOMBRE_APP = o.nombre || NOMBRE_APP;
     if ('equipo_redes' in o) EQUIPO_REDES = !!o.equipo_redes;  // G142 c: la app dice si esta cuenta atiende en un negocio (barbero, mecánico…)
     if (primera) R('cfx_sitio').then((s) => { try { if (s && typeof s === 'object') localStorage.setItem('cfx:sitio', JSON.stringify({ dominio: s.dominio || '', url: s.url || '', activo: !!s.activo })); } catch (e) { /* nada */ } }).catch(() => { /* base sin la función todavía */ });
+    // G203 🏢 Datos de la empresa escritos en CM → Pagos (base vieja sin cfx_empresa → queda empresa.js).
+    if (primera && window.CFX_EMPRESA && window.CFX_EMPRESA.usar) Promise.resolve().then(() => R('cfx_empresa')).then((b) => window.CFX_EMPRESA.usar(b)).catch(() => { /* base vieja */ });
     if (primera) { pinRevisar(); pushAbri(); setTimeout(peTraer, 0); if (window.CFX_PAGOS && window.CFX_PAGOS.mpVolver) window.CFX_PAGOS.mpVolver(R);  // G85 vuelta de Mercado Pago
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pushAbri(); }); }
     Object.assign(CFG, o);
