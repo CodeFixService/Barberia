@@ -5864,6 +5864,24 @@ begin
   perform public.cfx_anotar('premium', 'prueba gratis ' || d || ' días · ' || u);
   return jsonb_build_object('ok', true, 'hasta', h, 'dias', d);
 end $$;
+-- G203 BiciTaller #22: ⭐ Premium del CLIENTE con precio $0 (promoción del CM: mensual y anual en 0) → se activa al tiro 30 días, sin pago.
+--   Re-ejecutable. Solo cliente; si ya tiene Premium con más de 5 días por delante, no suma (evita acumular sin fin).
+create or replace function public.cfx_premium_gratis() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare y jsonb := public.cfx_yo(); u uuid := (y ->> 'id')::uuid; c jsonb := (select valor from public.cfx_config where clave = 'pagos'); h timestamptz;
+begin
+  if u is null or u <> auth.uid() then raise exception 'Inicia sesión'; end if;
+  if coalesce(y ->> 'rol', '') <> 'cliente' then raise exception 'Solo las cuentas de cliente'; end if;
+  if coalesce(nullif(c #>> '{cliente,mensual}', '')::numeric, 0) >= 1 or coalesce(nullif(c #>> '{cliente,anual}', '')::numeric, 0) >= 1 then raise exception 'Premium ya no es gratis: elige un plan y paga'; end if;
+  if coalesce((y ->> 'premium_hasta')::timestamptz > now() + interval '5 days', false) then
+    raise exception 'Ya eres Premium hasta el %', to_char((y ->> 'premium_hasta')::timestamptz at time zone 'America/Santiago', 'DD/MM/YYYY'); end if;
+  h := public.cfx_dar_premium(u, 'cliente', 30);
+  if h is null then raise exception 'No se pudo activar Premium'; end if;
+  perform public.cfx_anotar('premium', 'premium gratis (precio $0) 30 días · ' || u);
+  return jsonb_build_object('ok', true, 'hasta', h, 'dias', 30);
+end $$;
+revoke all on function public.cfx_premium_gratis() from public, anon;
+grant execute on function public.cfx_premium_gratis() to authenticated;
 -- Centro de Mando → Control → 🎁 Pruebas: quién probó qué y cuándo (correo solo si la cuenta sigue existiendo).
 create or replace function public.cfx_pruebas_admin() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

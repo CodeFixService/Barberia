@@ -10,6 +10,7 @@
    G85: ⚡ Mercado Pago automático (si CodeFix lo conectó en CM → Pagos): paga y se activa solo, sin comprobante (aviso push).
         Solo 3 formas: ⚡ Mercado Pago · 🔗 link general (abierto) · 🏦 transferencia. Cupón a la vista. Ya no hay links de monto fijo ni tarjeta aparte.
    G38: ⚡ Flow (Webpay débito/crédito, transferencia o MACH) como 2.º pago automático, igual que Mercado Pago (cfx_flow_pagar).
+   G203: Premium del cliente con precio $0 (promoción) → botón "Activar Premium gratis" (cfx_premium_gratis), sin pago.
    G95: arriba de la hoja ⭐ Premium, "🎁 Probar Premium N días gratis" (cfx_pro_probar) si la cuenta nunca lo usó con su correo; al Continuar recarga.
    G108: 🔁 "Renovar solo cada mes/año" (1 mes o 1 año con ⚡ Mercado Pago): cfx_mp_suscribir → MP autoriza la tarjeta 1 vez y cobra solo;
         arriba se ve "🔁 Se renueva solo · Quitar" (cfx_mp_sub_quitar). Cada cobro = pago aprobado (cfx_mp_sub_cobro).
@@ -196,6 +197,13 @@
       });
     } else if (u && u.estado === 'pendiente') {
       caja.innerHTML = '<h2>' + IC('⏳ ', 'arena') + 'Pago en revisión</h2><div class="cp-ok">Recibimos tu comprobante de <b>' + pesos(u.monto) + '</b>. Normalmente lo revisamos en 5 a 10 minutos y te llega un aviso apenas se active.</div>' + pie;
+    } else if (!pr && !obligatorio && !L.length && e.yo && e.yo.rol === 'cliente') {
+      // G203 BiciTaller #22: Premium del cliente a $0 (promoción) → se activa al tiro, sin pago ni comprobante (cfx_premium_gratis).
+      caja.innerHTML = '<h2>' + IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium</h2>' + lib + '<div class="cp-ok" style="text-align:center"><b>' + IC('🎁 ', 'regalo') + 'Premium gratis por promoción</b><br><small>Hoy cuesta $0: no pagas nada ni subes comprobante. Te da 30 días de Premium.</small>' +
+        '<button type="button" class="cp-si" data-gratis style="width:100%;margin-top:8px">' + IC('⭐ ', 'estrella', 'oro') + 'Activar Premium gratis</button><p class="cp-err" id="cpGratisErr" style="margin:4px 0 0;min-height:0"></p></div>' + keyHtml + pie;
+    } else if (!L.length) {
+      // Sin precio configurado: mensaje claro (antes la hoja se caía al pintar y quedaba pegada).
+      caja.innerHTML = '<h2>' + (pr ? esc(pr.nombre) : IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium') + '</h2>' + lib + prueba() + '<p>Este plan aún no tiene precio. Escríbenos y te ayudamos.</p>' + keyHtml + pie;
     } else if (!medios.length) {
       caja.innerHTML = '<h2>' + (obligatorio ? 'Activa tu cuenta' : pr ? esc(pr.nombre) : IC('⭐ ', 'estrella', 'oro') + 'Hazte Premium') + '</h2>' + lib + prueba() + '<p>Los pagos aún no están configurados. Escríbenos y te ayudamos.</p>' + keyHtml + pie;
     } else {
@@ -374,6 +382,17 @@
           caja.innerHTML = '<h2>' + IC('🎉 ', 'chispa') + '¡Listo!</h2><div class="cp-ok">' + esc(r.nombre || 'Premium') + ' activo por ' + r.dias + ' días.</div><button type="button" data-x style="width:100%;margin-top:10px">Continuar</button>';
           obligatorio = false; clearInterval(vigia); if (o.alPagar) o.alPagar();
         } catch (x) { caja.querySelector('#cpKeyErr').textContent = (x && x.message) || String(x); }
+        return;
+      }
+      const gr = ev.target.closest('[data-gratis]');
+      if (gr) {
+        gr.disabled = true;
+        try {
+          const r = await o.rpc('cfx_premium_gratis');
+          caja.innerHTML = '<h2>' + IC('🎉 ', 'chispa') + '¡Listo!</h2><div class="cp-ok">' + IC('⭐ ', 'estrella', 'oro') + 'Eres Premium hasta el <b>' + new Date(r.hasta).toLocaleDateString('es-CL') + '</b>. ¡Gracias!</div>' +
+            '<button type="button" class="cp-si" data-x style="width:100%;margin-top:10px">Continuar</button>';
+          recargar = true; if (o.alPagar) o.alPagar();
+        } catch (x) { gr.disabled = false; const er = caja.querySelector('#cpGratisErr'); if (er) er.textContent = (x && x.message) || String(x); }
         return;
       }
       const pp = ev.target.closest('[data-propro]');
