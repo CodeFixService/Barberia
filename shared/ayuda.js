@@ -1838,6 +1838,17 @@
       return cargaCt.then(() => window.CFX_CONTADOR.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
     }, cargador: true };
   }
+  // G205 c ⭐ Reseñas en Google (módulo 'resenas'): resenas.js se carga recién al usarlo (Despega, Barbería, BiciTaller).
+  // Uso: CFX_RESENAS.pedir(link, { nombre? }) al cliente feliz · CFX_RESENAS.panel(zona, { rpc, probar?(k) }) para el dueño.
+  if (!window.CFX_RESENAS) {
+    let cargaRs = null;
+    const cargarRs = () => (cargaRs = cargaRs || new Promise((ok, no) => { const s = document.createElement('script'); s.src = String(yo || '').replace(/[^/]*$/, '') + 'resenas.js';
+      s.onload = () => (window.CFX_RESENAS.cargador ? no(new Error('Actualiza la app')) : ok()); s.onerror = () => { cargaRs = null; no(new Error('No se pudo cargar. Revisa tu conexión.')); }; document.head.appendChild(s); }));
+    window.CFX_RESENAS = {
+      pedir(link, o) { if (!/^https:\/\//.test(String(link || '').trim())) return false; cargarRs().then(() => window.CFX_RESENAS.pedir(link, o)).catch(() => {}); return true; },
+      panel(z, o) { return cargarRs().then(() => window.CFX_RESENAS.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; }); },
+      cargador: true };
+  }
 
   // ---------- Flechas siempre al centro de su cuadro ----------
   // Los botones que solo tienen una flecha de texto (‹ › ← →) pasan a un dibujo: así queda centrada en todas las letras y celulares.
