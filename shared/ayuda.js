@@ -1849,6 +1849,16 @@
       panel(z, o) { return cargarRs().then(() => window.CFX_RESENAS.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; }); },
       cargador: true };
   }
+  // G205 d 🎁 Gift cards (módulo 'giftcards'): giftcards.js se carga recién al abrirlo (Despega, Barbería, BiciTaller).
+  // Uso: CFX_GIFTCARDS.panel(zona, { rpc, probar?(k), dueno? }).
+  if (!window.CFX_GIFTCARDS) {
+    let cargaGc = null;
+    window.CFX_GIFTCARDS = { panel(z, o) {
+      cargaGc = cargaGc || new Promise((ok, no) => { const s = document.createElement('script'); s.src = String(yo || '').replace(/[^/]*$/, '') + 'giftcards.js';
+        s.onload = () => (window.CFX_GIFTCARDS.cargador ? no(new Error('Actualiza la app')) : ok()); s.onerror = () => { cargaGc = null; no(new Error('No se pudo cargar. Revisa tu conexión.')); }; document.head.appendChild(s); });
+      return cargaGc.then(() => window.CFX_GIFTCARDS.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
+    }, cargador: true };
+  }
 
   // ---------- Flechas siempre al centro de su cuadro ----------
   // Los botones que solo tienen una flecha de texto (‹ › ← →) pasan a un dibujo: así queda centrada en todas las letras y celulares.

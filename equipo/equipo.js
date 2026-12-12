@@ -1542,6 +1542,7 @@
   // 🎁 Gift cards (dueño: vende · equipo: canjea con el código).
   async function secGiftcards() {
     const z = seccion('🎁 Gift cards');
+    if (window.CFX_GIFTCARDS) return CFX_GIFTCARDS.panel(z, { rpc: K.rpc, dueno: dueno() });  // G205 d 🎁 pantalla del núcleo (venta con CFX_VENTA)
     z.innerHTML = '<div class="card"><h2>🔎 Canjear</h2><p class="muted chico" style="margin-top:-6px">El cliente te muestra su código. Descuenta lo que gastó: ' + K.t('el_corte') + (K.rubro === 'spa' ? ' anótala' : ' anótalo') + ' en la caja solo por la diferencia (la plata entró al vender la gift card).</p>' +
       '<div class="row"><div style="flex:2"><label>Código</label><input id="gcCod" maxlength="12" placeholder="GC1A2B3C" autocapitalize="characters"></div>' +
       '<div><label>Monto</label><input id="gcMon" type="number" inputmode="numeric" min="1" placeholder="$"></div></div>' +
