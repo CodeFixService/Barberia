@@ -1859,6 +1859,16 @@
       return cargaGc.then(() => window.CFX_GIFTCARDS.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
     }, cargador: true };
   }
+  // G205 e 🏷️ Cupones del negocio (módulo 'cupones'): cupones.js se carga recién al abrirlo (Barbería; sirve a cualquier app).
+  // Uso: CFX_CUPONES.panel(zona, { rpc, probar?(k) }).
+  if (!window.CFX_CUPONES) {
+    let cargaCu = null;
+    window.CFX_CUPONES = { panel(z, o) {
+      cargaCu = cargaCu || new Promise((ok, no) => { const s = document.createElement('script'); s.src = String(yo || '').replace(/[^/]*$/, '') + 'cupones.js';
+        s.onload = () => (window.CFX_CUPONES.cargador ? no(new Error('Actualiza la app')) : ok()); s.onerror = () => { cargaCu = null; no(new Error('No se pudo cargar. Revisa tu conexión.')); }; document.head.appendChild(s); });
+      return cargaCu.then(() => window.CFX_CUPONES.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
+    }, cargador: true };
+  }
 
   // ---------- Flechas siempre al centro de su cuadro ----------
   // Los botones que solo tienen una flecha de texto (‹ › ← →) pasan a un dibujo: así queda centrada en todas las letras y celulares.

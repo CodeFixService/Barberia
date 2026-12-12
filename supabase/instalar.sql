@@ -18,7 +18,7 @@ create or replace function public.tz() returns text
 language sql immutable as $$ select 'America/Santiago'::text $$;
 
 create or replace function public.db_version() returns text
-language sql immutable as $$ select '3.47'::text $$;
+language sql immutable as $$ select '3.48'::text $$;
 
 -- Lo nuevo de esta versión (llega en el push a todos al actualizar).
 create or replace function public.notas_version() returns text
@@ -119,7 +119,7 @@ $$;
 -- (Centro de Mando → Apps → 🧩) todo sigue como antes: solo Premium.
 -- G53 (2.82): módulos NUEVOS. NO vienen en Premium (Premium paga -20 %). Venta apagada = gratis para todos (como el núcleo).
 create or replace function public.bar_nuevos() returns text[]
-language sql immutable as $$ select array['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio'] $$;  -- G188: + 🔀 otro_negocio  -- G96 b: + 📣 promos · G112 d: + 🎬 estudio
+language sql immutable as $$ select array['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio', 'cupones'] $$;  -- G205 e: + 🏷️ cupones  -- G188: + 🔀 otro_negocio  -- G96 b: + 📣 promos · G112 d: + 🎬 estudio
 create or replace function public.bar_modulo_clave(p_clave text) returns text
 language sql immutable as $$
   select case when p_clave in ('recordatorios', 'recordar_wsp') then 'recordatorios' when p_clave = 'sellos' then 'sellos'
@@ -632,7 +632,7 @@ begin
       -- v2.1: abono para clientes Premium, regalo de cumpleaños y mensaje para los que no vuelven.
       'abono_premium', case when me.role <> 'barber' then b.abono_premium end, 'regalo_cumple', b.regalo_cumple, 'mensaje_volver', b.mensaje_volver,
       'premium', public.is_premium(b.owner_id), 'premium_until', o.premium_until, 'owner_id', b.owner_id,
-      'modulos', public.bar_modulos(b.id), 'sueltos', public.bar_sueltos(b.id),
+      'modulos', public.bar_modulos(b.id), 'sueltos', public.bar_sueltos(b.id), 'cupones', public.bar_tiene('cupones', b.id),  -- G205 e 🏷️
       -- G53 ⭐: link de reseñas en Google (el dueño lo ve siempre para editarlo; los demás solo si la barbería tiene el módulo).
       'google_resenas', case when me.role = 'owner' or public.bar_tiene('resenas', b.id) then coalesce(nullif(b.google_resenas, ''), public._cfx_resenas_de(b.owner_id)) end,  -- G205 c: el de esta barbería o el del núcleo
       -- G53b 💳 Anti-falta (solo el dueño lo configura).
@@ -2534,7 +2534,7 @@ begin
   return jsonb_build_object(
     'codigo', b.codigo, 'nombre', b.nombre, 'rubro', b.rubro, 'logo', b.logo, 'color', b.color,
     'portada', case when prem then b.portada end, 'direccion', b.direccion, 'whatsapp', b.whatsapp, 'bienvenida', b.bienvenida,
-    'horario', b.horario, 'abono', b.abono, 'suspendida', susp,
+    'horario', b.horario, 'abono', b.abono, 'suspendida', susp, 'cupones', public.bar_tiene('cupones', b.id),  -- G205 e 🏷️
     'recibe', not susp and (b.abono = 0 or b.link_pago is not null or b.datos_transferencia is not null),
     'calificacion', public.nota_barberia(b.id),
     -- G53b 🖼️ Portafolio (módulo): fotos de los mejores cortes.
@@ -14254,7 +14254,7 @@ create or replace function public.giftcard_canjear(p_codigo text, p_monto int) r
 language sql security definer set search_path = '' as $$ select public.cfx_giftcard_canjear(p_codigo, p_monto) $$;
 create or replace function public.giftcard_anular(p_id uuid) returns void
 language sql security definer set search_path = '' as $$ select public.cfx_giftcard_anular(p_id) $$;
-do $$ begin perform public.cfx_modulos_fichas(array['recordatorios', 'sellos', 'campanas', 'espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio', 'cierre_caja', 'contador'], array['recordatorios', 'sellos', 'campanas']); end $$;  -- G205 b: + 🧮 contador (llega APAGADO)
+do $$ begin perform public.cfx_modulos_fichas(array['recordatorios', 'sellos', 'campanas', 'espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio', 'cierre_caja', 'contador', 'cupones'], array['recordatorios', 'sellos', 'campanas']); end $$;  -- G205 b: + 🧮 contador (llega APAGADO)  -- G205 e: + 🏷️ cupones (llega APAGADO)
 -- G198 #20 💵 Caja universal (núcleo sql/caja.sql): lo cobrado en la caja de la barbería en el rango (cuándo se anotó).
 -- Lo que entra al cajón = precio − abono pagado antes por link/transferencia + propina.
 create or replace function public.cfx_caja_efectivo_app(p_neg uuid, p_desde timestamptz, p_hasta timestamptz) returns jsonb
@@ -14284,3 +14284,47 @@ begin
   return public.regla('dias_referido');
 end $$;
 revoke all on function public.cfx_ref_dias_app(int) from public, anon, authenticated;
+
+-- G205 e 🏷️ CUPONES del negocio (núcleo sql/fidelidad.sql: cfx_descuentos; UI del dueño: nucleo/cupones.js = CFX_CUPONES).
+-- Negocio = dueño de la barbería (como el módulo: cfx_modulo_de(…, owner_id)); el cliente pone el código al reservar
+-- y reserva_cupon(token, código) le rebaja el total (una vez por reserva). Re-ejecutable.
+alter table public.reservas add column if not exists cupon text;
+alter table public.reservas add column if not exists descuento int not null default 0;
+create or replace function public.cfx_fid_dueno(u uuid) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare me public.profiles;
+begin
+  if u is null or u is distinct from auth.uid() then return null; end if;
+  me := public.yo_activo();
+  if me.barberia_id is null or me.role not in ('owner', 'admin', 'socio') then return null; end if;
+  return (select b.owner_id from public.barberias b where b.id = me.barberia_id);
+end $$;
+create or replace function public.cfx_fid_activo(n uuid, p_modulo text) returns boolean
+language sql stable security definer set search_path = '' as $$ select public.cfx_modulo_de(p_modulo, n) $$;
+create or replace function public.cfx_fid_cliente(u uuid, n uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles p join public.barberias b on b.id = p.barberia_id where p.id = u and b.owner_id = n)
+$$;
+revoke all on function public.cfx_fid_dueno(uuid), public.cfx_fid_activo(uuid, text), public.cfx_fid_cliente(uuid, uuid) from public, anon, authenticated;
+-- El cliente (con cuenta o con su link) pone un cupón a su reserva: rebaja el total. Devuelve {pct, descuento, total}.
+create or replace function public.reserva_cupon(p_token text, p_codigo text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare r public.reservas; o uuid; pct int; d int;
+begin
+  select * into r from public.reservas where token = p_token and coalesce(p_token, '') <> '';
+  if r.id is null then raise exception 'Reserva no encontrada'; end if;
+  if r.cupon is not null then raise exception 'Esta reserva ya tiene el cupón %', r.cupon; end if;
+  if r.estado not in ('esperando_abono', 'en_revision', 'por_aprobar', 'agendada', 'confirmada') or r.inicio < now() then
+    raise exception 'Esta reserva ya no admite cupón';
+  end if;
+  select b.owner_id into o from public.barberias b where b.id = r.barberia_id;
+  if not public.bar_tiene('cupones', r.barberia_id) then raise exception 'Cupón no válido o vencido'; end if;
+  pct := public.cfx_desc_pct(o, p_codigo);
+  if pct is null then raise exception 'Cupón no válido o vencido'; end if;
+  d := round(r.total * pct / 100.0)::int;
+  update public.reservas set cupon = public.cfx_desc_codigo(p_codigo), descuento = d, total = greatest(0, total - d) where id = r.id returning * into r;
+  perform public.cfx_desc_usar(o, p_codigo);
+  return jsonb_build_object('pct', pct, 'descuento', d, 'total', r.total);
+end $$;
+revoke all on function public.reserva_cupon(text, text) from public;
+grant execute on function public.reserva_cupon(text, text) to anon, authenticated;

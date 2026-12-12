@@ -29,7 +29,7 @@
   const REVISION = ['en_revision', 'por_aprobar'];
   const tiene = (k) => K.barberiaTiene(k);
   const MOD53 = { portafolio: ['portafolio', 'Portafolio'], redes: ['agenda_redes', 'Reservas por WhatsApp e Instagram'], productos: ['productos', 'Productos y stock'],
-    giftcards: ['giftcards', 'Gift cards'], membresias: ['membresia', 'Membresía'] };
+    giftcards: ['giftcards', 'Gift cards'], membresias: ['membresia', 'Membresía'], cupones: ['cupones', 'Cupones'] };  // G205 e: + 🏷️
   const estrellas = (n) => n && n.total ? '<span class="nota">' + n.promedio + '</span>' : '';
   const alertaNegra = (ln) => ln ? '<div class="alerta-negra">⚠️ <span>Lista negra' + (ln.motivo ? ': ' + esc(ln.motivo) : '') + '</span></div>' : '';
 
@@ -62,7 +62,7 @@
     if (v === 'agenda' && q.get('r')) { mostrar('agenda'); abrirReserva(q.get('r'), true); return; }
     if (v === 'chat' && q.get('con')) { mostrar('chat'); Chat.abrir(q.get('con')); return; }
     if (v === 'avisos') { Avisos.abrir(); return; }
-    if (['misredes', 'portafolio', 'redes', 'productos', 'giftcards', 'membresias', 'plan', 'perfil', 'equipo', 'servicios', 'ajustes', 'estadisticas', 'ofertas', 'caja', 'links', 'horario', 'negocio', 'calificaciones', 'enlace', 'tiempos', 'resumen', 'volver', 'invitar', 'milink', 'respaldo', 'modulos', 'promos', 'recurrentes', 'negocios'].includes(v)) {
+    if (['misredes', 'portafolio', 'redes', 'productos', 'giftcards', 'cupones', 'membresias', 'plan', 'perfil', 'equipo', 'servicios', 'ajustes', 'estadisticas', 'ofertas', 'caja', 'links', 'horario', 'negocio', 'calificaciones', 'enlace', 'tiempos', 'resumen', 'volver', 'invitar', 'milink', 'respaldo', 'modulos', 'promos', 'recurrentes', 'negocios'].includes(v)) {
       mostrar('mas'); abrirSeccion(v === 'ajustes' ? 'negocio' : v); return;
     }
     mostrar(VISTAS[v] ? v : 'hoy');
@@ -851,6 +851,7 @@
       ['redes', '🤖', 'WhatsApp e Instagram', 'Respuestas listas para reservar'],
       ['productos', '🛍️', 'Productos y stock', 'Vende pomadas en la caja'],
       ['giftcards', '🎁', 'Gift cards', 'Tarjetas de regalo con código'],
+      ['cupones', '🏷️', 'Cupones', 'Códigos de descuento al reservar'],  // G205 e (núcleo CFX_CUPONES)
       ['membresias', '🔁', 'Membresías', 'Plan mensual de ' + K.t('cortes')],
       ...(window.CFX_ANUNCIOS && CFX_ANUNCIOS.promos ? [['promos', '📣', 'Promo destacada', 'Tarjeta al abrir la app de tus clientes']] : []),
       ...(window.CFX_ESTUDIO ? [['estudio', '🎬', 'Estudio de contenido', 'Ideas para tus redes listas para copiar']] : []),  // G112 d (núcleo)
@@ -878,7 +879,7 @@
     // G168 · #4: grupos claros (nada cae en "Tu trabajo", que es del barbero) y en orden: barbería → ventas → vender más → plan → configuración.
     const G = dueno() ? { negocio: K.t('Tu_negocio'), negocios: K.t('Tu_negocio'), misredes: K.t('Tu_negocio'), horario: K.t('Tu_negocio'), tiempos: K.t('Tu_negocio'), servicios: K.t('Tu_negocio'), equipo: K.t('Tu_negocio'),
       enlace: K.t('Tu_negocio'), portafolio: K.t('Tu_negocio'),
-      caja: 'Ventas y clientes', boleta: 'Ventas y clientes', links: 'Ventas y clientes', productos: 'Ventas y clientes', giftcards: 'Ventas y clientes', membresias: 'Ventas y clientes',
+      caja: 'Ventas y clientes', boleta: 'Ventas y clientes', links: 'Ventas y clientes', productos: 'Ventas y clientes', giftcards: 'Ventas y clientes', cupones: 'Vender más', membresias: 'Ventas y clientes',
       recurrentes: 'Ventas y clientes', estadisticas: 'Ventas y clientes', resumen: 'Ventas y clientes', volver: 'Ventas y clientes', calificaciones: 'Ventas y clientes',
       ofertas: 'Vender más', promos: 'Vender más', redes: 'Vender más', estudio: 'Vender más',
       plan: 'Tu plan', modulos: 'Tu plan', invitar: 'Tu plan', verificar: 'Tu plan', respaldo: 'Configuración' } : {};
@@ -926,14 +927,15 @@
     if (s === 'soporte') { if (window.CFX_AYUDA) window.CFX_AYUDA.chat(); return; }  // chat común de soporte (llega al Centro de Mando)
     if (s === 'clientes') { mostrar('clientes'); return; }
     if (s === 'verificar') { CFX_VERIFICAR.abrir({ rpc: K.rpc }); return; }
-    const soloDueno = ['negocio', 'negocios', 'horario', 'servicios', 'links', 'ofertas', 'equipo', 'calificaciones', 'enlace', 'plan', 'modulos', 'resumen', 'invitar', 'respaldo', 'redes', 'boleta', 'promos', 'recurrentes'];
+    const soloDueno = ['negocio', 'negocios', 'horario', 'servicios', 'links', 'ofertas', 'equipo', 'calificaciones', 'enlace', 'plan', 'modulos', 'resumen', 'invitar', 'respaldo', 'redes', 'boleta', 'promos', 'recurrentes', 'cupones'];
     if (!dueno() && soloDueno.includes(s)) { mas(); return; }
     if (MOD53[s] && !tiene(MOD53[s][0])) { P.upsell(MOD53[s][1], MOD53[s][0]); return; }
     if (vistaActual !== 'mas') { vistaActual = 'mas'; document.querySelectorAll('.view').forEach((x) => x.classList.toggle('on', x.id === 'v-mas')); document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === 'mas')); mas(); }
     const F = { equipo: secEquipo, servicios: secServicios, ofertas: secOfertas, estadisticas: secEstadisticas, negocio: secNegocio, negocios: secNegocios, horario: secHorario, links: secLinks,
       respaldo: secRespaldo, modulos: secModulos, caja, boleta: secBoleta, tiempos: secTiempos, calificaciones: secCalificaciones, enlace: enlaceClientes, resumen: secResumen, volver: secVolver, invitar: secInvitar,
       misredes: () => CodeFixVitrina.redes.editor(seccion('📱 Mis redes'), { rpc: K.rpc }),  // G141 a (núcleo)
-      portafolio: secPortafolio, redes: secRedes, productos: secProductos, giftcards: secGiftcards, membresias: secMembresias,
+      portafolio: secPortafolio, redes: secRedes, productos: secProductos, giftcards: secGiftcards,
+      cupones: () => CFX_CUPONES.panel(seccion('🏷️ Cupones'), { rpc: K.rpc, probar: (k) => P.upsell('Cupones', k) }),  // G205 e (núcleo) membresias: secMembresias,
       promos: () => CFX_ANUNCIOS.promos(seccion('📣 Promo destacada'), { rpc: K.rpc, probar: (k) => P.upsell('Promo destacada', k) }),  // G96 b (núcleo)
       estudio: () => CFX_ESTUDIO.montar(seccion('🎬 Estudio de contenido'), { rpc: K.rpc, probar: (k) => P.upsell('Estudio de contenido', k), nombre: (bar() || {}).nombre || '' }),  // G112 d (núcleo)
       // G162 🔁 Compras recurrentes (núcleo): sus clientes con cuenta + servicios y productos de la barbería.

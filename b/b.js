@@ -247,6 +247,7 @@
       '<label>Tu WhatsApp</label><input data-t inputmode="tel" autocomplete="tel" placeholder="+56 9 1234 5678" value="' + esc(yoInv.telefono || '') + '">' +
       '<p class="muted chico">' + esc(V.abono ? K.texto('reserva_pago') : K.t('Tu_barbero') + ' revisará la reserva y te confirmará.') + '</p>' +
       '<p class="muted chico">' + esc(K.texto('reserva_politica')) + '</p>' +
+      (V.cupones ? '<label>🏷️ Cupón <span class="opc">(opcional)</span></label><input data-cupon maxlength="20" autocapitalize="characters" placeholder="Ej: VERANO10">' : '') +  // G205 e
       '<p class="err" data-err></p><div class="btns"><button class="grande full" data-ok>' + (V.abono ? '✅ Reservar y pagar el abono' : '✅ Reservar') + '</button></div>');
     h.q('[data-ok]').onclick = (ev) => C.accion(ev.target, async () => {
       const nombre = h.q('[data-n]').value.trim(), telefono = h.q('[data-t]').value.trim();
@@ -258,6 +259,8 @@
       lista.unshift({ token: r.token, codigo: V.codigo, inicio: slot.t.toISOString(), fin: new Date(slot.t.getTime() + durCon(x) * 60000).toISOString(),
         texto: items.map((s) => s.nombre).join(' + ') + ' con ' + x.nombre });
       C.guardar('tokens', lista.slice(0, 20));
+      const cup = h.q('[data-cupon]') && h.q('[data-cupon]').value.trim();  // G205 e 🏷️ cupón: rebaja el total (si no sirve, la hora queda igual)
+      if (cup) await K.rpc('reserva_cupon', { p_token: r.token, p_codigo: cup }).catch(() => {});
       location.href = '../r/?t=' + r.token + '&nueva=1';
     }).catch(async (e) => { h.q('[data-err]').textContent = e.message; try { await cargarDatos(); pintarSlots(); } catch (err) { /* nada */ } });
   }

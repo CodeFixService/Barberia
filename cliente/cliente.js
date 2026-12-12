@@ -432,9 +432,15 @@
       '<div class="muted"><span>Pagas en ' + K.t('el_negocio') + '</span><span>' + C.plata(Math.max(0, carroTotal() - abono)) + '</span></div></div>' +
       '<p class="muted chico">' + (abono === 0 ? 'No necesitas abonar: tu hora queda agendada al tiro.' : usaSaldo ? 'Usaremos tu saldo a favor como abono.' : esc(K.texto('reserva_pago'))) + '</p>' +
       '<p class="muted chico">' + esc(K.texto('reserva_politica')) + '</p>' +
+      (K.barberiaTiene('cupones') ? '<label>🏷️ Cupón <span class="opc">(opcional)</span></label><input data-cupon maxlength="20" autocapitalize="characters" placeholder="Ej: VERANO10">' : '') +  // G205 e
       '<div class="btns"><button class="grande full" data-ok>' + (usaSaldo ? '✅ Reservar' : '✅ Reservar y abonar') + '</button></div>');
     h.q('[data-ok]').onclick = (ev) => C.accion(ev.target, async () => {
       const r = await K.rpc('reservar', { p_barbero: x.id, p_inicio: slot.t.toISOString(), p_servicios: [...carro] });
+      const cup = h.q('[data-cupon]') && h.q('[data-cupon]').value.trim();  // G205 e 🏷️ cupón: rebaja el total de la hora ya creada
+      if (cup && r.token) {
+        try { const c = await K.rpc('reserva_cupon', { p_token: r.token, p_codigo: cup }); r.total = c.total; C.toast('🏷️ Cupón aplicado: −' + c.pct + '%'); }
+        catch (e) { C.toast('🏷️ ' + e.message); }
+      }
       h.cerrar();
       carro.clear();
       await Promise.all([cargarHoras(), cargarDatos(true), K.refrescar().then((a) => { if (a) yo = a; })]);

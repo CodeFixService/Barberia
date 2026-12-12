@@ -307,7 +307,7 @@
   const MODULO_DE = { recordatorios: 'recordatorios', recordar_wsp: 'recordatorios', sellos: 'sellos', recuperar: 'campanas', cumpleanos: 'campanas',
     espera: 'espera', resenas: 'resenas', antifalta: 'antifalta', portafolio: 'portafolio', giftcards: 'giftcards', membresia: 'membresia',
     productos: 'productos', agenda_redes: 'agenda_redes', otro_negocio: 'otro_negocio' };
-  const NUEVOS = ['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'otro_negocio'];  // G188: + 🔀
+  const NUEVOS = ['espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'otro_negocio', 'cupones'];  // G188: + 🔀
   const barberiaTiene = (clave) => {
     const b = (cuenta && cuenta.barberia) || {};
     if (NUEVOS.includes(clave)) return !!(b.sueltos && b.sueltos[clave]);
