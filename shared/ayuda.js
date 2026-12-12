@@ -2281,7 +2281,12 @@
     if (m2) { if (m2 !== g.marca2) ajuste = true; pon('--cfx-marca2', m2); }
     // G61 e: el + se calcula SIEMPRE al cargar (y cada vez que cambia el color de la app), no al primer toque.
     const bMas = HEX.test(marca) ? (m2 ? [marca, m2] : [marca]) : [];  // CM #9 (G203): el + va siempre del color de la app (también con Premium)
-    pon('--cfx-mas-ink', bMas.length ? legible(g.icono || '#111827', bMas, 3) : g.icono || '#111827');
+    // Despega #28 (G204): el color que ELIGES para el + se respeta. Antes se exigía 3:1 contra los DOS extremos del degradado
+    // y cualquier color (hasta el blanco) terminaba plomo. Ahora se mide contra el centro del botón y solo se corrige si casi no se ve.
+    const centro = bMas.length ? (bMas[1] ? mezcla(bMas[0], bMas[1], 0.5) : bMas[0]) : '';
+    const masInk = !bMas.length ? g.icono || '#111827' : g.icono ? legible(g.icono, [centro], 1.6) : legible('#111827', bMas, 3);
+    if (g.icono && masInk !== g.icono) ajuste = true;
+    pon('--cfx-mas-ink', masInk);
     if (g.barra) {
       const ob = luz(g.barra) < 0.18, bi = legible(g.icono || (ob ? '#c4cdd6' : '#5b6472'), [g.barra], 4.5);
       pon('--cfx-barra', g.barra); pon('--cfx-barra-ink', bi); pon('--cfx-barra-on', HEX.test(marca) ? legible(marca, [g.barra], 3) : bi);
