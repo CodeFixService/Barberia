@@ -1827,6 +1827,17 @@
       return cargaCie.then(() => window.CFX_CIERRE.montar(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
     }, cargador: true };
   }
+  // G205 b 🧮 Link para el contador (módulo 'contador'): contador.js se carga recién al abrirlo. La página pública es <raíz>/contador/?t=…
+  // Uso: CFX_CONTADOR.panel(zona, { rpc, probar?(k) }).
+  if (!window.CFX_CONTADOR) {
+    let cargaCt = null;
+    window.CFX_CONTADOR = { panel(z, o) {
+      o = Object.assign({ base: RAIZ + 'contador/' }, o);
+      cargaCt = cargaCt || new Promise((ok, no) => { const s = document.createElement('script'); s.src = String(yo || '').replace(/[^/]*$/, '') + 'contador.js';
+        s.onload = () => (window.CFX_CONTADOR.cargador ? no(new Error('Actualiza la app')) : ok()); s.onerror = () => { cargaCt = null; no(new Error('No se pudo cargar. Revisa tu conexión.')); }; document.head.appendChild(s); });
+      return cargaCt.then(() => window.CFX_CONTADOR.panel(z, o)).catch((e) => { z.innerHTML = '<p class="muted">⚠️ ' + esc(e.message || e) + '</p>'; });
+    }, cargador: true };
+  }
 
   // ---------- Flechas siempre al centro de su cuadro ----------
   // Los botones que solo tienen una flecha de texto (‹ › ← →) pasan a un dibujo: así queda centrada en todas las letras y celulares.

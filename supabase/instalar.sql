@@ -13897,7 +13897,31 @@ grant execute on function public.cambiar_negocio(uuid), public.crear_negocio(tex
 -- ---------- G195 🧩 MÓDULOS COMERCIALES: las fichas de Barbería en el registro del núcleo (CM → Control → 🧩 Módulos) ----------
 -- Se registran 1 vez (insert … on conflict do nothing: lo que Josué edite en el CM nunca se pisa). Orden = el de la lista.
 -- ⭐ Premium de fábrica: ⏰ recordatorios · 🎟️ sellos · 📣 campañas (los mismos de G53: no se le quita nada a quien paga). Módulo nuevo: agregarlo al final de la lista (llega APAGADO, de pago, con el precio general).
-do $$ begin perform public.cfx_modulos_fichas(array['recordatorios', 'sellos', 'campanas', 'espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio', 'cierre_caja'], array['recordatorios', 'sellos', 'campanas']); end $$;
+-- G205 b 🧮 Link para el contador (núcleo contador.sql · módulo 'contador'): gancho con la caja de sus barberías (servicio, medio y propina; sin nombres de clientes).
+create or replace function public.cfx_contador_app(p_negocio uuid, p_mes date) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare d timestamp := date_trunc('month', p_mes)::timestamp; h timestamp := date_trunc('month', p_mes)::timestamp + interval '1 month';
+begin
+  if p_negocio is null or p_mes is null then return jsonb_build_object('error', 'Link no válido'); end if;
+  return (with r (fecha, tipo, categoria, descripcion, medio, monto) as (
+    select c.fecha at time zone 'America/Santiago', 'ingreso', coalesce(nullif(left(btrim(c.servicio), 40), ''), 'Servicios'), '', c.medio, c.monto::bigint
+    from public.caja c join public.barberias b on b.id = c.barberia_id where b.owner_id = p_negocio
+    union all
+    select c.fecha at time zone 'America/Santiago', 'ingreso', 'Propinas', '', c.medio, c.propina::bigint
+    from public.caja c join public.barberias b on b.id = c.barberia_id where b.owner_id = p_negocio and c.propina > 0
+  ),
+  m as (select * from r where r.fecha >= d and r.fecha < h)
+  select jsonb_build_object('negocio', (select coalesce(string_agg(b.nombre, ' · ' order by b.nombre), 'Mi barbería') from public.barberias b where b.owner_id = p_negocio),
+    'caja', coalesce((select jsonb_agg(jsonb_build_object('tipo', q.tipo, 'categoria', q.categoria, 'total', q.total, 'n', q.n) order by q.tipo desc, q.total desc)
+      from (select m.tipo, m.categoria, sum(m.monto)::bigint total, count(*) n from m group by 1, 2) q), '[]'),
+    'cobros', coalesce((select jsonb_agg(jsonb_build_object('t', 'Cobrado · ' || q.medio, 'v', q.v) order by q.v desc)
+      from (select coalesce(nullif(m.medio, ''), 'otro') medio, sum(m.monto)::bigint v from m where m.tipo = 'ingreso' group by 1) q), '[]') || jsonb_build_array(
+      jsonb_build_object('t', 'Abonos de reservas', 'v', (select coalesce(sum(c.abono), 0)::bigint from public.caja c join public.barberias b on b.id = c.barberia_id where b.owner_id = p_negocio and c.fecha at time zone 'America/Santiago' >= d and c.fecha at time zone 'America/Santiago' < h))),
+    'filas', coalesce((select jsonb_agg(jsonb_build_object('fecha', to_char(f.fecha, 'YYYY-MM-DD'), 'tipo', f.tipo, 'categoria', f.categoria, 'descripcion', coalesce(f.descripcion, ''), 'medio', coalesce(f.medio, ''), 'monto', f.monto) order by f.fecha)
+      from (select * from m order by m.fecha limit 3000) f), '[]')));
+end $$;
+revoke all on function public.cfx_contador_app(uuid, date) from public, anon, authenticated;
+do $$ begin perform public.cfx_modulos_fichas(array['recordatorios', 'sellos', 'campanas', 'espera', 'resenas', 'antifalta', 'portafolio', 'giftcards', 'membresia', 'productos', 'agenda_redes', 'promos', 'estudio', 'suscripciones', 'otro_negocio', 'cierre_caja', 'contador'], array['recordatorios', 'sellos', 'campanas']); end $$;  -- G205 b: + 🧮 contador (llega APAGADO)
 -- G198 #20 💵 Caja universal (núcleo sql/caja.sql): lo cobrado en la caja de la barbería en el rango (cuándo se anotó).
 -- Lo que entra al cajón = precio − abono pagado antes por link/transferencia + propina.
 create or replace function public.cfx_caja_efectivo_app(p_neg uuid, p_desde timestamptz, p_hasta timestamptz) returns jsonb

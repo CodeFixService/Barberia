@@ -632,8 +632,10 @@
       '</div><div id="cajaZona"><p class="muted centro">Cargando…</p></div>' +
       '<div class="btns"><button class="grande full" id="bAnotar">+ Anotar ' + K.t('corte') + '</button></div>' +
       (tiene('productos') ? '<div class="btns"><button class="gris full" id="bVenderProd">🛍️ Vender producto</button></div>' : '') +
-      (plata && window.CFX_CIERRE ? '<div class="card" id="cajaCaja"><h3 style="margin-top:0">💵 Abrir y cerrar caja</h3><div id="cajaCierre"></div></div>' : '');  // G198 #20 (núcleo)
+      (plata && window.CFX_CIERRE ? '<div class="card" id="cajaCaja"><h3 style="margin-top:0">💵 Abrir y cerrar caja</h3><div id="cajaCierre"></div></div>' : '') +  // G198 #20 (núcleo)
+      (plata && window.CFX_CONTADOR ? '<div class="card" id="cajaContador"></div>' : '');  // G205 b 🧮 link para el contador (núcleo)
     if ($('cajaCierre')) CFX_CIERRE.montar($('cajaCierre'), { rpc: K.rpc });
+    if ($('cajaContador')) CFX_CONTADOR.panel($('cajaContador'), { rpc: K.rpc, probar: window.CFX_MODULOS_TIENDA ? (k) => CFX_MODULOS_TIENDA.probar(k, { rpc: K.rpc, alCambiar: () => setTimeout(() => location.reload(), 1500) }) : null });
     el.querySelectorAll('[data-r]').forEach((b) => {
       b.classList.toggle('on', b.dataset.r === cajaRango);
       if (!reportes && b.dataset.r !== 'hoy') P.bloquear(b, 'Reportes de caja');
